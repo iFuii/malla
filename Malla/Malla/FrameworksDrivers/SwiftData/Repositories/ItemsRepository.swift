@@ -8,8 +8,8 @@
 import Foundation
 
 protocol ItemsRepository: Sendable {
-    func add()
-    func delete()
-    func deleteAll(id Trip: UUID)
+    func add(item: CreateItemRequest)
+    func delete(id: UUID)
     func update(number Items: Int)
+    func getItems() -> GetItensResponse
 }
