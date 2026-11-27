@@ -8,9 +8,9 @@
 import Foundation
 
 protocol TripRepository: Sendable{
-    func add()
-    func delete()
-    func deleteAllReminders(_ Reminder:[ReminderModel])// TODO: mudar o tipo do aray
-    func update()
-    func get()
+    func add(trip: CreateTripRequest)
+    func delete(tripId: UUID)
+    // func deleteAllReminders(_ Reminder:[ReminderModel])// TODO: mudar o tipo do aray
+    func update(tripId: UUID)
+    func get() -> [GetTripResponse]
 }

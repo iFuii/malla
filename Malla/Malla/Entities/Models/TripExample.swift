@@ -14,7 +14,7 @@ import Foundation
 ///
 /// - Note: Só importa `Foundation`. Se aparecer `SwiftUI`, `SwiftData` ou
 ///   `Observation` aqui, a camada vazou.
-struct Trip: Identifiable, Sendable {
+struct TripExample: Identifiable, Sendable {
     /// Identidade da viagem. É o que diferencia duas viagens ao mesmo destino.
     let id: UUID
 
