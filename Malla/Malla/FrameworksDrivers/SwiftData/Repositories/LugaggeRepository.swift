@@ -7,12 +7,11 @@
 
 import Foundation
 
-protocol LugaggeRepository: Sendable{
-    func add()
-    func delete()
-    func updateName()
-    func updateItens(_ itens:[ItemModel]) // TODO: mudar nome do [ItemModel] para o do DTO
-    func getLugagge()
-    func getItensInLugagge()
-    
+protocol LugaggeRepository: Sendable {
+    func add(_ luggage: Luggage) async throws
+    func delete(id: UUID) async throws
+    func updateName(lugaggeID: UUID, name: String) async throws
+    func updateItens(lugaggeID: UUID, itens: [Items]) async throws
+    func getLugagge(id: UUID) async throws -> Luggage?
+    func getItensInLugagge(lugaggeID: UUID) async throws -> [Items]
 }
