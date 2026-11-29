@@ -7,7 +7,7 @@
 
 import Foundation
 
-struct UpdateLuggageItemsRequest: Equatable, Sendable {
+struct UpdateLuggageItemsRequest: Sendable {
     var lugaggeID: UUID
     var items: [Items]
 }
