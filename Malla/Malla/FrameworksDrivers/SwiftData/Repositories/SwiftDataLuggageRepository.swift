@@ -40,11 +40,31 @@ actor SwiftDataLuggageRepository: LuggageRepository {
     }
     
     func updateName(luggageID: UUID, name: String) async throws {
-        <#code#>
+        let targetId = luggageID
+        let descriptor = FetchDescriptor<LuggageModel>(
+            predicate: #Predicate { $0.id == targetId}
+        )
+        guard let luggageModel = try modelContext.fetch(descriptor).first else {
+            throw LuggageError.notFound
+        }
+        luggageModel.name = name
+        try modelContext.save()
     }
     
-    func updateItens(luggageID: UUID, itens: [LuggageItems]) async throws {
-        <#code#>
+    func updateItens(luggageID: UUID, items: [PersistentIdentifier]) async throws {
+        let targetId = luggageID
+        
+        let resolvedItems: [ItemModel] = items.compactMap { identifier in modelContext.model(for: identifier) as? ItemModel }
+
+        
+        let descriptor = FetchDescriptor<LuggageModel>(
+            predicate: #Predicate { $0.id == targetId}
+        )
+        guard let luggageModel = try modelContext.fetch(descriptor).first else {
+            throw LuggageError.notFound
+        }
+        luggageModel.itens = resolvedItems
+        try modelContext.save()
     }
     
     func getLuggage(id: UUID) async throws -> Luggage? {

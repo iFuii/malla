@@ -12,7 +12,7 @@ protocol LuggageRepository: Sendable {
     func add(_ luggage: Luggage, ads: [PersistentIdentifier]) async throws
     func delete(id: UUID) async throws
     func updateName(luggageID: UUID, name: String) async throws
-    func updateItens(luggageID: UUID, itens: [LuggageItems]) async throws
+    func updateItens(luggageID: UUID, items: [PersistentIdentifier]) async throws
     func getLuggage(id: UUID) async throws -> Luggage?
     func getItensInLuggage(luggageID: UUID) async throws -> [LuggageItems]
 }
