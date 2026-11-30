@@ -9,8 +9,8 @@ import Observation
 
 @Observable
 class Coordinator: CoordinatorProtocol {
-    //para usar o coordinator na tela primeiro crie a variavel @Environment(Coordinator.self) private var coordinator
-    //para usar as funções: coordinator.push(.nomeDaTela)
+    // To use the coordinator in a view, first create the variable @Environment(Coordinator.self) private var coordinator
+    // To use the functions: coordinator.push(.screenName)
     
     var tripPath = NavigationPath()
     var luggagePath = NavigationPath()
@@ -100,7 +100,7 @@ class Coordinator: CoordinatorProtocol {
     func build(_ route: AppRouter) -> some View {
         switch route {
         case .tripHome:
-            //Chame a tela aqui
+            //Bring up the screen here
             EmptyView()
         case .luggageHome:
             EmptyView()
