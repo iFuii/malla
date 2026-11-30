@@ -1,5 +1,5 @@
 //
-//  Cordinator.swift
+//  Coordinator.swift
 //  Malla
 //
 //  Created by Pedro Monge Silveira on 26/11/26.
@@ -8,7 +8,7 @@ import SwiftUI
 import Observation
 
 @Observable
-class Cordinator: CoordinatorProtocol {
+class Coordinator: CoordinatorProtocol {
     //para usar o coordinator na tela primeiro crie a variavel @Environment(Coordinator.self) private var coordinator
     //para usar as funções: coordinator.push(.nomeDaTela)
     
@@ -16,7 +16,7 @@ class Cordinator: CoordinatorProtocol {
     var luggagePath = NavigationPath()
     var searchPath = NavigationPath()
     var sheet: AppRouter?
-    
+    var currentTab: TabModel = .trip
     
     var path: NavigationPath {
         get{
@@ -41,8 +41,6 @@ class Cordinator: CoordinatorProtocol {
             }
         }
     }
-    var currentTab: TabModel = .trip
-        
         
     func push(_ route: AppRouter) {
         switch currentTab {
@@ -71,6 +69,7 @@ class Cordinator: CoordinatorProtocol {
             }
         }
     }
+    
     func pop(count: Int) {
         guard count > 0 else {return}
         for _ in 0..<count {

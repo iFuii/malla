@@ -26,7 +26,7 @@ final class TripModel: Sendable {
     var Origin: String
     var Destination: String
     
-    init(name: String, deta: Data, photo: Data, lugagge: [UUID]? = nil, itens: [ItemModel], Duration: Int, UfOrigin: UFModel, UfDestination: UFModel, Origin: String, Destination: String) {
+    init(name: String, deta: Data, photo: Data, lugagge: [UUID]? = nil, itens: [ItemModel], Duration: Int, UfOrigin: UFModel, UfDestination: UFModel, Origin: String, Destination: String, type: TripType) {
         self.id = UUID()
         self.name = name
         self.deta = deta
