@@ -7,7 +7,7 @@
 
 import Foundation
 
-struct CreateLugaggeRequest: Sendable {
+struct CreateLuggageRequest: Sendable {
     var id: UUID = UUID()
     var name: String
     var liters: LitersModel
