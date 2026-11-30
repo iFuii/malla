@@ -1,5 +1,5 @@
 //
-//  CreateReminderResponse.swift
+//  ReminderResponse.swift
 //  Malla
 //
 //  Created by Julio Sampaio on 29/11/26.
@@ -7,7 +7,7 @@
 
 import Foundation
 
-struct CreateReminderResponse: Codable, Equatable, Sendable {
+struct ReminderResponse: Codable, Equatable, Sendable {
     var id: UUID
     var date: Date
     var time: Date
