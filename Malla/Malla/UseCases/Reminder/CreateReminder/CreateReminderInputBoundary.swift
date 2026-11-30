@@ -9,4 +9,6 @@ import Foundation
 
 protocol CreateReminderInputBoundary: Sendable {
     func createReminder(reminder: CreateReminderRequest) async throws -> CreateReminderResponse
+    
+    
 }
