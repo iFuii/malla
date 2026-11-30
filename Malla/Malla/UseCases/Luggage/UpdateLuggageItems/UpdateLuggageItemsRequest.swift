@@ -9,7 +9,7 @@ import Foundation
 
 struct UpdateLuggageItemsResponse: Sendable {
     var lugaggeID: UUID
-    var updatedItems: [Items]
+    var updatedItems: [LuggageItems]
     var totalItemsCount: Int
     var updatedOccupation: Double
 }
