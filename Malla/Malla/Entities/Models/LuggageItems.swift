@@ -8,7 +8,7 @@
 import Foundation
 import SwiftUI
 
-struct LuggageItems: Identifiable {
+struct LuggageItems: Identifiable, Sendable {
     var id: UUID
     var name: String
     var quantity: Int
