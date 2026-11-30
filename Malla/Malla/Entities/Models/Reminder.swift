@@ -10,9 +10,9 @@ import SwiftUI
 
 struct Reminder: Identifiable {
     var id: UUID
-    var data: Data
-    var time: Data
+    var data: Date
+    var time: Date
     var title: String
     var reminderDescription: String
-    var trip: TripModel
+    var tripID: UUID
 }
