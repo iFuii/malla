@@ -27,7 +27,16 @@ actor SwiftDataLuggageRepository: LuggageRepository {
     }
     
     func delete(id: UUID) async throws {
-        <#code#>
+        let targetId = id
+        let descriptor = FetchDescriptor<LuggageModel>(
+            predicate: #Predicate { $0.id == targetId}
+        )
+        guard let luggageModel = try modelContext.fetch(descriptor).first else {
+            throw LuggageError.notFound
+        }
+        modelContext.delete(luggageModel)
+        try modelContext.save()
+        
     }
     
     func updateName(luggageID: UUID, name: String) async throws {
