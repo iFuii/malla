@@ -1,5 +1,5 @@
 //
-//  Item.swift
+//  LuggageItems.swift
 //  Malla
 //
 //  Created by Julio Sampaio on 29/11/26.
@@ -8,7 +8,7 @@
 import Foundation
 import SwiftUI
 
-struct Items: Identifiable {
+struct LuggageItems: Identifiable {
     var id: UUID
     var name: String
     var quantity: Int

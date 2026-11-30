@@ -6,7 +6,7 @@
 //
 //
 enum AppRouter: Hashable, Identifiable{
-    //TODO: Colocar as rotas corretas
+    //TODO: Set the correct routes
     case tripHome
     case luggageHome
     
