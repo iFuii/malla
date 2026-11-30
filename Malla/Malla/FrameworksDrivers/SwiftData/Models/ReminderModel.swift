@@ -12,17 +12,18 @@ import SwiftData
 final class ReminderModel{
    
     var id: UUID
-    var data: Data
-    var time: Data
+    var data: Date
+    var time: Date
     var title: String
-    var reminderDescription: String
-    var trip: TripModel?
+    var reminderDescription: String?
+    var trip: TripModel
     
-    init(id: UUID, data: Data, time: Data, title: String, reminderDescription: String) {
-        self.id = id
+    init(data: Date, time: Date, title: String, reminderDescription: String?, trip: TripModel) {
+        self.id = UUID()
         self.data = data
         self.time = time
         self.title = title
         self.reminderDescription = reminderDescription
+        self.trip = trip
     }
 }
