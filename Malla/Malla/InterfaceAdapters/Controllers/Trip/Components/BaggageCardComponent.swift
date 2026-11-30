@@ -51,10 +51,10 @@ struct BaggageCardComponent: View {
 
                 // Use `liters.formattedLabel` para "M - 40L"
                 // ou `liters.rawValue` para apenas "40L"
-//                Text(liters.formattedLabel)
-//                    .font(.caption)
-//                    .fontWeight(.medium)
-//                    .foregroundStyle(Color(red: 0.22, green: 0.36, blue: 0.29))
+                Text(liters.formattedLabel)
+                    .font(.caption)
+                    .fontWeight(.medium)
+                    .foregroundStyle(Color(red: 0.22, green: 0.36, blue: 0.29))
             }
         }
         .frame(width: 170)

@@ -77,6 +77,7 @@ struct CoordinatorTests {
         let tripView = coordinator.build(.tripHome)
         let luggageView = coordinator.build(.luggageHome)
         
+        //TODO: Change EmptyView to the real screen name
         #expect(String(describing: type(of: tripView)).contains("EmptyView"))
         #expect(String(describing: type(of: luggageView)).contains("EmptyView"))
     }
