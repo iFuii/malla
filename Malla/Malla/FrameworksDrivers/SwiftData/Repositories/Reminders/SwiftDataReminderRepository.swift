@@ -49,13 +49,21 @@ actor SwiftDataReminderRepository: ReminderRepository {
         try modelContext.save()
     }
 
-    func update(_ reminder: Reminder) async throws {
-        <#code#>
+    func update(reminder: Reminder) async throws {
+        let targetID = reminder.id
+        let descriptor = FetchDescriptor<ReminderModel>(
+            predicate: #Predicate { $0.id == targetID }
+        )
+        
+        guard var reminderModel = try modelContext.fetch(descriptor).first else {
+            throw ReminderError.reminderNotFound
+        }
+        
+        reminderModel.data = reminder.data
+        reminderModel.time = reminder.time
+        reminderModel.title = reminder.title
+        reminderModel.reminderDescription = reminder.reminderDescription
+        
+        try modelContext.save()
     }
-
-    func deleteAll(tripID: UUID) async throws {
-        <#code#>
-    }
-
-
 }
