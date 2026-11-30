@@ -7,6 +7,7 @@
 import SwiftUI
 import Observation
 
+
 @Observable
 class Cordinator: CoordinatorProtocol {
     //para usar o coordinator na tela primeiro crie a variavel @Environment(Coordinator.self) private var coordinator
