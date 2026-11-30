@@ -9,6 +9,8 @@ import Observation
 
 @Observable
 class Cordinator: CoordinatorProtocol {
+    //para usar o coordinator na tela primeiro crie a variavel @Environment(Coordinator.self) private var coordinator
+    //para usar as funções: coordinator.push(.nomeDaTela)
     
     var tripPath = NavigationPath()
     var luggagePath = NavigationPath()
