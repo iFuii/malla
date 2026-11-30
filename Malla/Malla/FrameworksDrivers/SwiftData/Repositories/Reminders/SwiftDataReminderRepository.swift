@@ -17,7 +17,7 @@ actor SwiftDataReminderRepository: ReminderRepository {
         )
         
         guard let tripModel = try modelContext.fetch(descriptor).first else {
-            throw CreateReminderError.tripNotFound
+            throw ReminderError.tripNotFound
         }
         
         let model = ReminderModel(
@@ -34,7 +34,19 @@ actor SwiftDataReminderRepository: ReminderRepository {
     }
     
     func delete(id: UUID) async throws {
+        let targetID = id
+        let descriptor = FetchDescriptor<ReminderModel>(
+            predicate: #Predicate { $0.id == targetID }
+        )
         
+        guard let reminderModel = try modelContext.fetch(descriptor).first else {
+            throw ReminderError.reminderNotFound
+        }
+        
+        reminderModel.trip.reminders?.removeAll { $0.id == targetID }
+
+        modelContext.delete(reminderModel)
+        try modelContext.save()
     }
 
     func update(_ reminder: Reminder) async throws {

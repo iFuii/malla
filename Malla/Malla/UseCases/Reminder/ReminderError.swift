@@ -7,9 +7,10 @@
 
 import Foundation
 
-enum CreateReminderError: Error, Equatable, Sendable {
+enum ReminderError: Error, Equatable, Sendable {
     case emptyTitle
     case tripNotFound
     case reminderAfterTripEnd
     case storageFailure
+    case reminderNotFound
 }
