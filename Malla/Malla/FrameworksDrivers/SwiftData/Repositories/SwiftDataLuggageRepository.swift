@@ -67,12 +67,37 @@ actor SwiftDataLuggageRepository: LuggageRepository {
         try modelContext.save()
     }
     
-    func getLuggage(id: UUID) async throws -> Luggage? {
-        <#code#>
+    func getLuggage(id: UUID) async throws -> LuggageResponse? {
+        let targetId = id
+        let descriptor = FetchDescriptor<LuggageModel>(
+            predicate: #Predicate { $0.id == targetId}
+        )
+        guard let luggageModel = try modelContext.fetch(descriptor).first else {
+            throw LuggageError.notFound
+        }
+        return LuggageResponse(id: luggageModel.id, name: luggageModel.name, liters: luggageModel.liters, occupation: luggageModel.occupation, itemsCount: luggageModel.itens.count)
     }
     
-    func getItensInLuggage(luggageID: UUID) async throws -> [LuggageItems] {
-        <#code#>
+    func getItensInLuggage(luggageID: UUID) async throws -> [ItemResponse] {
+        let targetId = luggageID
+
+        
+        let descriptor = FetchDescriptor<LuggageModel>(
+            predicate: #Predicate { $0.id == targetId}
+        )
+        guard let luggageModel = try modelContext.fetch(descriptor).first else {
+            throw LuggageError.notFound
+        }
+        return luggageModel.itens.map { item in
+            ItemResponse(
+                id: item.id,
+                name: item.name,
+                quantity: item.quantity,
+                size: item.size,
+                isInLuggage: item.isInLuggage,
+                isEssencial: item.isEssencial
+            )
+        }
     }
     
     
