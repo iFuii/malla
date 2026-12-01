@@ -4,8 +4,7 @@
 //
 //  Created by Leonardo Gonçalves da Silva on 29/11/26.
 //
-
-enum TabModel: Hashable {
+nonisolated enum TabModel: Sendable {
     case trip
     case luggage
     case search

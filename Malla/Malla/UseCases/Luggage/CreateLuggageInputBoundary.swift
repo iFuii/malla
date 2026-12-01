@@ -7,7 +7,7 @@
 import Foundation
 
 protocol CreateLuggageInputBoundary: Sendable {
-    func createLuggage(luggage: CreateLuggageRequest) async throws -> CreateLuggageResponse
+    func createLuggage(luggage: CreateLuggageRequest) async throws -> LuggageResponse
     
     
 }

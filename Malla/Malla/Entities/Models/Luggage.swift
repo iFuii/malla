@@ -13,6 +13,5 @@ struct Luggage: Identifiable, Sendable {
     var name: String
     var liters: LitersModel
     var occupation: Double
-    var trip: TripModel?
-    var itens: [ItemModel]
+    var trip: Trip?
 }

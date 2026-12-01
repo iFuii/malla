@@ -9,7 +9,7 @@ import SwiftUI
 
 struct RootView: View {
 
-    @Environment(Cordinator.self)
+    @Environment(Coordinator.self)
     private var coordinator
 
     var body: some View {

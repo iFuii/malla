@@ -1,15 +1,15 @@
+////
+////  CreateReminderUseCase.swift
+////  Malla
+////
+////  Created by Julio Sampaio on 30/11/26.
+////
 //
-//  CreateReminderUseCase.swift
-//  Malla
+//import Foundation
 //
-//  Created by Julio Sampaio on 30/11/26.
-//
-
-import Foundation
-
-final class CreateReminderUseCase: CreateReminderInputBoundary, Sendable {
-    
-    func createReminder(reminder: CreateReminderRequest) async throws -> CreateReminderResponse {
-        
-    }
-}
+//final class CreateReminderUseCase: CreateReminderInputBoundary, Sendable {
+//    
+//    func createReminder(reminder: CreateReminderRequest) async throws -> CreateReminderResponse {
+//        
+//    }
+//}
