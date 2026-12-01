@@ -22,7 +22,6 @@ actor SwiftDataReminderRepository: ReminderRepository {
         
         let model = ReminderModel(
             data: reminder.data,
-            time: reminder.time,
             title: reminder.title,
             reminderDescription: reminder.reminderDescription,
             trip: tripModel
@@ -34,7 +33,6 @@ actor SwiftDataReminderRepository: ReminderRepository {
         return Reminder(
             id: model.id,
             data: model.data,
-            time: model.time,
             title: model.title,
             reminderDescription: model.reminderDescription ?? "",
             tripID: model.trip.id
@@ -69,7 +67,6 @@ actor SwiftDataReminderRepository: ReminderRepository {
         }
         
         reminderModel.data = reminder.data
-        reminderModel.time = reminder.time
         reminderModel.title = reminder.title
         reminderModel.reminderDescription = reminder.reminderDescription
         
@@ -78,7 +75,6 @@ actor SwiftDataReminderRepository: ReminderRepository {
         return Reminder(
             id: reminderModel.id,
             data: reminderModel.data,
-            time: reminderModel.time,
             title: reminderModel.title,
             reminderDescription: reminderModel.reminderDescription ?? "",
             tripID: reminderModel.trip.id
