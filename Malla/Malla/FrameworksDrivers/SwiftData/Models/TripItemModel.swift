@@ -19,7 +19,7 @@ final class TripItemModel {
     var trip: TripModel?
     var luggage: TripLuggageModel?
 
-    init(name: String, quantity: Int = 1, size: Double? = nil, isEssencial: Bool = false) {
+    init(id: UUID,name: String, quantity: Int = 1, size: Double? = nil, isEssencial: Bool = false) {
         self.id = UUID()
         self.name = name
         self.quantity = quantity
@@ -28,6 +28,6 @@ final class TripItemModel {
     }
 
     convenience init(copying template: ItemModel) {
-        self.init(name: template.name, size: template.size)
+        self.init(id: template.id,name: template.name, size: template.size)
     }
 }

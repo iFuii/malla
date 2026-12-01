@@ -18,8 +18,8 @@ final class LuggageModel {
     var trip: TripModel?
     var itens: [ItemModel]
     
-    init(name: String, liters: LitersModel, occupation: Double, trip: TripModel, itens: [ItemModel]) {
-        self.id = UUID()
+    init(id: UUID,name: String, liters: LitersModel, occupation: Double, trip: TripModel, itens: [ItemModel]) {
+        self.id = id
         self.name = name
         self.liters = liters
         self.occupation = occupation
