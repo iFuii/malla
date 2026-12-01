@@ -64,7 +64,7 @@ actor SwiftDataReminderRepository: ReminderRepository {
             predicate: #Predicate { $0.id == targetID }
         )
         
-        guard var reminderModel = try modelContext.fetch(descriptor).first else {
+        guard let reminderModel = try modelContext.fetch(descriptor).first else {
             throw ReminderError.reminderNotFound
         }
         
