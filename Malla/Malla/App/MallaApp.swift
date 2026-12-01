@@ -11,7 +11,7 @@ import SwiftData
 @main
 struct MallaApp: App {
 
-    @State private var coordinator = Cordinator()
+    @State private var coordinator = Coordinator()
 
     var sharedModelContainer: ModelContainer = {
 

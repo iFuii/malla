@@ -10,7 +10,7 @@ struct TripListView: View {
 
     @State private var presenter: TripListPresenter
 
-    @Environment(Cordinator.self)
+    @Environment(Coordinator.self)
     private var coordinator
 
     init(presenter: TripListPresenter) {

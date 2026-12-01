@@ -7,9 +7,9 @@
 import SwiftUI
 import Observation
 
-@MainActor
 @Observable
-final class Cordinator: CoordinatorProtocol {
+@MainActor
+final class Coordinator: CoordinatorProtocol {
 
     // MARK: Navigation Paths
 
@@ -23,19 +23,19 @@ final class Cordinator: CoordinatorProtocol {
 
     // MARK: Dependencies
 
-    private let tripListPresenter: TripListPresenter
-
-    init(
-        tripRepository: TripRepository = EmptyTripRepository()
-    ) {
-        let getTrips = GetTripsUseCase(
-            repository: tripRepository
-        )
-
-        self.tripListPresenter = TripListPresenter(
-            getTrips: getTrips
-        )
-    }
+//    private let tripListPresenter: TripListPresenter
+//
+//    init(
+//        tripRepository: TripRepository = EmptyTripRepository()
+//    ) {
+//        let getTrips = GetTripsUseCase(
+//            repository: tripRepository
+//        )
+//
+//        self.tripListPresenter = TripListPresenter(
+//            getTrips: getTrips
+//        )
+//    }
 
     // MARK: Active Navigation Path
 
@@ -148,11 +148,7 @@ final class Cordinator: CoordinatorProtocol {
         switch route {
 
         case .tripHome:
-
-            TripListView(
-                presenter: tripListPresenter
-            )
-
+            EmptyView()
         case .luggageHome:
 
             BagsView()

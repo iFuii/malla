@@ -55,7 +55,7 @@ struct CardTripComponent: View {
                 Text(interval)
                     .font(.subheadline)
                 //TODO: trocar essa cor
-                    .foregroundStyle(Color.tertiary)
+                    .foregroundStyle(Color(.tertiary))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
