@@ -26,19 +26,3 @@ enum AppRouter: Hashable, Identifiable {
         String(describing: self)
     }
 }
-
-
-/*
-enum AppRouter: Hashable, Identifiable{
-    //TODO: Set the correct routes
-    case tripHome
-    case luggageHome
-    
-    
-    var id: String {
-        String(describing: self)
-    }
-    
-    
-}
-*/

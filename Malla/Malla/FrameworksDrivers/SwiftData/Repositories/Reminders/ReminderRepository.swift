@@ -8,8 +8,7 @@
 import Foundation
 
 protocol ReminderRepository: Sendable {
-    func create(reminder: Reminder) async throws
+    func create(reminder: Reminder) async throws -> Reminder
     func delete(id: UUID) async throws
-    func update(reminder: Reminder) async throws
-    func deleteAll(tripID: UUID) async throws
+    func update(reminder: Reminder) async throws -> Reminder
 }

@@ -10,7 +10,7 @@ import SwiftData
 
 @ModelActor
 actor SwiftDataReminderRepository: ReminderRepository {
-    func create(reminder: Reminder) async throws {
+    func create(reminder: Reminder) async throws -> Reminder {
         let tripID = reminder.tripID
         let descriptor = FetchDescriptor<TripModel>(
             predicate: #Predicate { $0.id == tripID }
@@ -31,6 +31,15 @@ actor SwiftDataReminderRepository: ReminderRepository {
         modelContext.insert(model)
         try modelContext.save()
         
+        return Reminder(
+            id: model.id,
+            data: model.data,
+            time: model.time,
+            title: model.title,
+            reminderDescription: model.reminderDescription ?? "",
+            tripID: model.trip.id
+        )
+        
     }
     
     func delete(id: UUID) async throws {
@@ -49,7 +58,7 @@ actor SwiftDataReminderRepository: ReminderRepository {
         try modelContext.save()
     }
 
-    func update(reminder: Reminder) async throws {
+    func update(reminder: Reminder) async throws -> Reminder{
         let targetID = reminder.id
         let descriptor = FetchDescriptor<ReminderModel>(
             predicate: #Predicate { $0.id == targetID }
@@ -65,5 +74,14 @@ actor SwiftDataReminderRepository: ReminderRepository {
         reminderModel.reminderDescription = reminder.reminderDescription
         
         try modelContext.save()
+        
+        return Reminder(
+            id: reminderModel.id,
+            data: reminderModel.data,
+            time: reminderModel.time,
+            title: reminderModel.title,
+            reminderDescription: reminderModel.reminderDescription ?? "",
+            tripID: reminderModel.trip.id
+        )
     }
 }
