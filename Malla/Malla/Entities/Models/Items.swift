@@ -8,7 +8,7 @@
 import Foundation
 import SwiftUI
 
-struct Items: Identifiable {
+struct Items: Sendable ,Identifiable {
     var id: UUID
     var name: String
     var quantity: Int
