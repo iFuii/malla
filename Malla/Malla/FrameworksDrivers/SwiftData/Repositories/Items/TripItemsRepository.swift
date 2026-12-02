@@ -1,5 +1,5 @@
 //
-//  TripItemModel.swift
+//  TripItemsModel.swift
 //  Malla
 //
 //  Created by Pedro Monge Silveira on 02/12/26.
