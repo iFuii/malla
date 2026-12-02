@@ -95,6 +95,7 @@ struct SwiftDataLuggageRepositoryTests {
     @Test("It should be throw Not Found for non-existent id's")
     func notFoundErrors() async throws {
         let (repository, _) = try makeSUT()
+        
         let randomID = UUID()
         
         await #expect(throws: LuggageError.notFound) {
