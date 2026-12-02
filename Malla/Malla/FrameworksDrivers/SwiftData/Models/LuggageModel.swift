@@ -15,15 +15,11 @@ final class LuggageModel {
     var name: String
     var liters: LitersModel
     var occupation: Double
-    var trip: TripModel?
-    var itens: [ItemModel]
     
-    init(id: UUID,name: String, liters: LitersModel, occupation: Double, trip: TripModel, itens: [ItemModel]) {
+    init(id: UUID, name: String, liters: LitersModel, occupation: Double) {
         self.id = id
         self.name = name
         self.liters = liters
         self.occupation = occupation
-        self.trip = trip
-        self.itens = itens
     }
 }

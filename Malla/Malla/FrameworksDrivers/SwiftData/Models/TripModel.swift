@@ -13,12 +13,15 @@ final class TripModel {
     
     var id: UUID
     var name: String
-    var deta: Data
+    var date: Date
     var photo: Data
     var type: TripType
-    var lugagge: [UUID]?
-    var itens: [ItemModel]
-    var reminders: [ReminderModel]?
+    var luggage: [UUID]?
+    var itens: [ItemModel]?
+    
+    @Relationship(deleteRule: .cascade, inverse: \ReminderModel.trip)
+    var reminders: [ReminderModel]? = []
+    
     var duration: Int
     var recurrence: RecurrenceModel?
     var ufOrigin:  UFModel
@@ -26,15 +29,34 @@ final class TripModel {
     var origin: String
     var destination: String
     
-    init(name: String, deta: Data, photo: Data,type: TripType, lugagge: [UUID]? = nil, itens: [ItemModel], duration: Int, ufOrigin: UFModel, ufDestination: UFModel, origin: String, destination: String) {
-        self.id = UUID()
+    
+    
+    init(
+        id: UUID,
+        name: String,
+        date: Date,
+        photo: Data,
+        type: TripType,
+        luggage: [UUID]? = nil,
+        itens: [ItemModel],
+        reminders: [ReminderModel]? = nil,
+        duration: Int,
+        recurrence: RecurrenceModel? = nil,
+        ufOrigin: UFModel,
+        ufDestination: UFModel,
+        origin: String,
+        destination: String
+    ) {
+        self.id = id
         self.name = name
-        self.deta = deta
+        self.date = date
         self.photo = photo
         self.type = type
-        self.lugagge = lugagge
+        self.luggage = luggage
         self.itens = itens
+        self.reminders = reminders
         self.duration = duration
+        self.recurrence = recurrence
         self.ufOrigin = ufOrigin
         self.ufDestination = ufDestination
         self.origin = origin

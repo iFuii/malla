@@ -14,3 +14,4 @@ protocol TripRepository: Sendable {
     func update(_ trip: Trip) async throws
     func get() async throws -> [Trip]
 }
+

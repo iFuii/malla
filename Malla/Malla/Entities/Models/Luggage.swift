@@ -8,11 +8,18 @@
 import Foundation
 import SwiftUI
 
-struct Luggage: Identifiable {
+struct Luggage: Identifiable, Sendable {
     var id: UUID
     var name: String
     var liters: LitersModel
     var occupation: Double
-    var trip: TripModel?
-    var itens: [ItemModel]
+    var trip: Trip?
+    
+    init(id: UUID, name: String, liters: LitersModel, occupation: Double, trip: Trip? = nil) {
+        self.id = id
+        self.name = name
+        self.liters = liters
+        self.occupation = occupation
+        self.trip = trip
+    }
 }

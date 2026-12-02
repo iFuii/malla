@@ -1,0 +1,70 @@
+//
+//  SwiftDataLuggageRepository.swift
+//  Malla
+//
+//  Created by Leonardo Gonçalves da Silva on 30/11/26.
+//
+import Foundation
+import SwiftData
+
+@ModelActor
+actor SwiftDataLuggageRepository: LuggageRepository {
+    
+    func add(_ luggage: Luggage) async throws {
+            
+            let model = LuggageModel(
+                id: luggage.id,
+                name: luggage.name,
+                liters: luggage.liters,
+                occupation: luggage.occupation,
+            )
+        
+
+        
+            
+            modelContext.insert(model)
+            try modelContext.save()
+        }
+    
+    func delete(id: UUID) async throws {
+        let targetId = id
+        let descriptor = FetchDescriptor<LuggageModel>(
+            predicate: #Predicate { $0.id == targetId}
+        )
+        guard let luggageModel = try modelContext.fetch(descriptor).first else {
+            throw LuggageError.notFound
+        }
+        modelContext.delete(luggageModel)
+        try modelContext.save()
+        
+    }
+    
+    func update(_ luggage: Luggage) async throws {
+        let targetId = luggage.id
+        let descriptor = FetchDescriptor<LuggageModel>(
+            predicate: #Predicate { $0.id == targetId}
+        )
+        guard let luggageModel = try modelContext.fetch(descriptor).first else {
+            throw LuggageError.notFound
+        }
+        luggageModel.name = luggage.name
+        luggageModel.liters = luggage.liters
+        luggageModel.occupation = luggage.occupation
+        
+        try modelContext.save()
+    }
+    
+    
+    func getLuggage(id: UUID) async throws -> Luggage? {
+        let targetId = id
+        let descriptor = FetchDescriptor<LuggageModel>(
+            predicate: #Predicate { $0.id == targetId}
+        )
+        guard let luggageModel = try modelContext.fetch(descriptor).first else {
+            throw LuggageError.notFound
+        }
+        return await Luggage(id: luggageModel.id, name: luggageModel.name, liters: luggageModel.liters, occupation: luggageModel.occupation)
+    }
+    
+    
+}

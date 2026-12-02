@@ -13,4 +13,5 @@ struct UpdateReminderRequest: Sendable {
     var time: Date
     var title: String
     var reminderDescription: String
+    var tripID: UUID
 }

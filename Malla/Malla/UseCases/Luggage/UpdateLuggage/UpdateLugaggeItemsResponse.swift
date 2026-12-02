@@ -9,5 +9,5 @@ import Foundation
 
 struct UpdateLuggageItemsRequest: Sendable {
     var lugaggeID: UUID
-    var items: [Items]
+    var items: [LuggageItems]
 }
