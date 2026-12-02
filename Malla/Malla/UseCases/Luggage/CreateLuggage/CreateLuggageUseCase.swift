@@ -25,6 +25,9 @@ class CreateLuggageUseCase:  CreateLuggageInputBoundary, Sendable {
         
         let trimmedName = luggage.name.trimmingCharacters(in: .whitespacesAndNewlines)
         
+        let saveLuggage = Luggage(id: luggage.id, name: trimmedName, liters: luggage.liters, occupation: luggage.occupation)
+        
+        try await luggageRepository.add(saveLuggage)
         
         return LuggageResponse(id: luggage.id, name: trimmedName, liters: luggage.liters, occupation: luggage.occupation)
     }

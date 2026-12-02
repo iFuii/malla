@@ -14,4 +14,12 @@ struct Luggage: Identifiable, Sendable {
     var liters: LitersModel
     var occupation: Double
     var trip: Trip?
+    
+    init(id: UUID, name: String, liters: LitersModel, occupation: Double, trip: Trip? = nil) {
+        self.id = id
+        self.name = name
+        self.liters = liters
+        self.occupation = occupation
+        self.trip = trip
+    }
 }

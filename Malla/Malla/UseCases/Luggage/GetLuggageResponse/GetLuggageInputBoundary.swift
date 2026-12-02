@@ -7,7 +7,7 @@
 import Foundation
 
 protocol GetLuggageInputBoundary: Sendable {
-    func getLuggage(id: UUID) async throws -> LuggageResponse
+    func getLuggage(id: UUID) async throws -> LuggageResponse?
     
     
 }

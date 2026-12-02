@@ -11,4 +11,5 @@ enum LuggageError: Error, Sendable, Equatable {
     case notFound
     case emptyLitters
     case InvalidOccupation
+    case InvalidID
 }

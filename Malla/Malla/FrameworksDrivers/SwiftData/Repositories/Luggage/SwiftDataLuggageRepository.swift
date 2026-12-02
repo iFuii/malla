@@ -13,10 +13,14 @@ actor SwiftDataLuggageRepository: LuggageRepository {
     func add(_ luggage: Luggage) async throws {
             
             let model = LuggageModel(
+                id: luggage.id,
                 name: luggage.name,
                 liters: luggage.liters,
                 occupation: luggage.occupation,
             )
+        
+
+        
             
             modelContext.insert(model)
             try modelContext.save()
