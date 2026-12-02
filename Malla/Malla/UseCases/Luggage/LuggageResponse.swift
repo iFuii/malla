@@ -12,5 +12,4 @@ struct LuggageResponse: Sendable {
     var name: String
     var liters: LitersModel
     var occupation: Double
-    var itemsCount: Int
 }
