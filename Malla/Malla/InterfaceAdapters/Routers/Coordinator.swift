@@ -11,7 +11,7 @@ import Observation
 @MainActor
 final class Coordinator: CoordinatorProtocol {
 
-    // MARK: Navigation Paths
+    // Navigation paths
 
     var tripPath = NavigationPath()
     var luggagePath = NavigationPath()
@@ -20,8 +20,7 @@ final class Coordinator: CoordinatorProtocol {
     var sheet: AppRouter?
 
     var currentTab: TabModel = .trip
-
-    // MARK: Dependencies
+    //  Dependencies
 
 //    private let tripListPresenter: TripListPresenter
 //
@@ -37,7 +36,7 @@ final class Coordinator: CoordinatorProtocol {
 //        )
 //    }
 
-    // MARK: Active Navigation Path
+    // Active Navigation Path
 
     var path: NavigationPath {
 
@@ -68,7 +67,7 @@ final class Coordinator: CoordinatorProtocol {
         }
     }
 
-    // MARK: Navigation Methods
+    // Navigation Methods
 
     func push(_ route: AppRouter) {
 
@@ -130,7 +129,7 @@ final class Coordinator: CoordinatorProtocol {
         }
     }
 
-    // MARK: Sheets
+    // Sheets
 
     func presentSheet(_ route: AppRouter) {
         sheet = route
@@ -138,41 +137,5 @@ final class Coordinator: CoordinatorProtocol {
 
     func dismissSheet() {
         sheet = nil
-    }
-
-    // MARK: View Factory
-
-    @ViewBuilder
-    func build(_ route: AppRouter) -> some View {
-
-        switch route {
-
-        case .tripHome:
-            EmptyView()
-        case .luggageHome:
-
-            BagsView()
-
-        case .createTrip:
-
-            PlaceholderView(
-                title: "Nova Viagem",
-                description: "Implementar formulário de criação de viagem."
-            )
-
-        case .tripDetails(let id):
-
-            PlaceholderView(
-                title: "Detalhes da Viagem",
-                description: "Implementar checklist e detalhes da viagem. ID: \(id)"
-            )
-
-        case .bagDetails(let id):
-
-            PlaceholderView(
-                title: "Detalhes da Bagagem",
-                description: "Implementar detalhes da bagagem. ID: \(id)"
-            )
-        }
     }
 }

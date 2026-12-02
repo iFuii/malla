@@ -1,4 +1,4 @@
- //
+//
 //  CoordinatorProtocol.swift
 //  Malla
 //
@@ -9,18 +9,12 @@
 import SwiftUI
 
 protocol CoordinatorProtocol{
-    associatedtype Destination: View
-    
-    var path: NavigationPath { get set }
-    var sheet: AppRouter? { get set }
-    
-    func push(_ route: AppRouter)
-    func pop()
-    func popToRoot()
-    func presentSheet(_ route: AppRouter)
-    func dismissSheet()
-    
-    
-    
-    func build(_ route: AppRouter) -> Destination
+   var path: NavigationPath { get set }
+   var sheet: AppRouter? { get set }
+   
+   func push(_ route: AppRouter)
+   func pop()
+   func popToRoot()
+   func presentSheet(_ route: AppRouter)
+   func dismissSheet()
 }

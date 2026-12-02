@@ -13,6 +13,8 @@ struct MallaApp: App {
 
     @State private var coordinator = Coordinator()
 
+    private let viewFactory = AppViewFactory(dependencies: .live)
+
     var sharedModelContainer: ModelContainer = {
 
         let schema = Schema([
@@ -40,8 +42,10 @@ struct MallaApp: App {
 
         WindowGroup {
 
-            RootView()
-                .environment(coordinator)
+            RootView { route in
+                viewFactory.makeView(for: route)
+            }
+            .environment(coordinator)
         }
         .modelContainer(sharedModelContainer)
     }
