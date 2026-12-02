@@ -21,7 +21,8 @@ actor SwiftDataReminderRepository: ReminderRepository {
         }
         
         let model = ReminderModel(
-            data: reminder.data,
+            id: reminder.id,
+            date: reminder.date,
             time: reminder.time,
             title: reminder.title,
             reminderDescription: reminder.reminderDescription,
@@ -33,7 +34,7 @@ actor SwiftDataReminderRepository: ReminderRepository {
         
         return Reminder(
             id: model.id,
-            data: model.data,
+            date: model.date,
             time: model.time,
             title: model.title,
             reminderDescription: model.reminderDescription ?? "",
@@ -68,7 +69,7 @@ actor SwiftDataReminderRepository: ReminderRepository {
             throw ReminderError.reminderNotFound
         }
         
-        reminderModel.data = reminder.data
+        reminderModel.date = reminder.date
         reminderModel.time = reminder.time
         reminderModel.title = reminder.title
         reminderModel.reminderDescription = reminder.reminderDescription
@@ -77,7 +78,7 @@ actor SwiftDataReminderRepository: ReminderRepository {
         
         return Reminder(
             id: reminderModel.id,
-            data: reminderModel.data,
+            date: reminderModel.date,
             time: reminderModel.time,
             title: reminderModel.title,
             reminderDescription: reminderModel.reminderDescription ?? "",

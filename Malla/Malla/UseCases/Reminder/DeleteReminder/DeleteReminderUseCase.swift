@@ -7,6 +7,17 @@
 
 import Foundation
 
-class DeleteReminderUseCase: ReminderRepository, Sendable {
+final class DeleteReminderUseCase: DeleteReminderInputBoundary, Sendable {
+    private let reminderRepository: ReminderRepository
+    
+    init(reminderRepository: ReminderRepository) {
+        self.reminderRepository = reminderRepository
+    }
+    
+    func deleteReminder(id: UUID) async throws {
+        try await reminderRepository.delete(id: id)
+        
+    }
+
     
 }

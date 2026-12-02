@@ -15,4 +15,20 @@ struct Reminder: Identifiable {
     var title: String
     var reminderDescription: String
     var tripID: UUID
+    
+    init(
+        id: UUID,
+        date: Date,
+        time: Date,
+        title: String,
+        reminderDescription: String,
+        tripID: UUID
+    ) {
+        self.id = id
+        self.date = date
+        self.time = time
+        self.title = title
+        self.reminderDescription = reminderDescription
+        self.tripID = tripID
+    }
 }
