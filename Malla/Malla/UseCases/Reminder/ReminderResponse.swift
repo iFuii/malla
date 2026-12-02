@@ -12,6 +12,6 @@ struct ReminderResponse: Codable, Equatable, Sendable {
     var date: Date
     var time: Date
     var title: String
-    var reminderDescription: String
+    var reminderDescription: String?
     var tripID: UUID
 }

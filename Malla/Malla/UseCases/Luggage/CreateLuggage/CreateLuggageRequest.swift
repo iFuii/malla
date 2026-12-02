@@ -12,5 +12,4 @@ struct CreateLuggageRequest: Sendable {
     var name: String
     var liters: LitersModel
     var occupation: Double = 0.0
-    var tripID: UUID
 }

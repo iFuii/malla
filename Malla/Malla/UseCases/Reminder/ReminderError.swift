@@ -13,4 +13,5 @@ enum ReminderError: Error, Equatable, Sendable {
     case reminderAfterTripEnd
     case storageFailure
     case reminderNotFound
+    case dateNotAllowed
 }
