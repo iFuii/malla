@@ -47,19 +47,22 @@ struct SwiftDataLuggageRepositoryTests {
     }
     
     @Test("It should be able to update luggage name")
-    func updateLuggageName() async throws{
+    func updateLuggage() async throws{
         let (repository, container) = try makeSUT()
         
         try await repository.add(luggage)
         
         let savedID = try fetchFirstLuggageID(in: container)
         
-        let newName = "Maleta Grande"
         
-        try await repository.updateName(luggageID: savedID, name: newName)
+        let newLuggage = Luggage(id: savedID, name: "Maleta Grande", liters: .s, occupation: 2.0)
+        
+        try await repository.update(newLuggage)
         let fetched = try await repository.getLuggage(id: savedID)
 
-        #expect(fetched?.name == newName)
+        #expect(fetched?.name == newLuggage.name)
+        #expect(fetched?.liters == newLuggage.liters)
+        #expect(fetched?.occupation == newLuggage.occupation)
     }
     
     @Test("It should be able to delete luggage")
@@ -101,7 +104,7 @@ struct SwiftDataLuggageRepositoryTests {
             try await repository.delete(id: randomID)
         }
         await #expect(throws: LuggageError.notFound) {
-            try await repository.updateName(luggageID: randomID, name: "Any name")
+            try await repository.update(Luggage(id: randomID, name: "Any", liters: .s, occupation: 1.0))
         }
     }
 }
