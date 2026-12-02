@@ -57,24 +57,21 @@ struct SwiftDataReminderRepositoryTests {
     
     @Test("It should be able to delete a reminder")
     func delete() async throws {
-//        let (repository, container) = try tripMock.makeSUT()
-//        let savedTripID = try tripMock.seedTrip(in: container)
-//        var reminder = tripMock.makeReminder(tripID: savedTripID)
-//        
-//        try await repository.delete(id: reminder.id)
-        
-        
         let (repository, container) = try tripMock.makeSUT()
         let savedTripID = try tripMock.seedTrip(in: container)
-        var reminder = tripMock.makeReminder(tripID: savedTripID)
-
+        let reminder = tripMock.makeReminder(tripID: savedTripID)
+        let createdReminder = try await repository.create(reminder: reminder)
         
-        try await repository.delete(id: reminder.id)
+        try await repository.delete(id: createdReminder.id)
         
-//        await #expect(throws: LuggageError.notFound){
-//            try await repository.getLuggage(id: savedID)
-//        }
-//        
+        let verificationContext = ModelContext(container)
+        let reminderID = createdReminder.id
+        let descriptor = FetchDescriptor<ReminderModel>(
+            predicate: #Predicate { $0.id == reminderID }
+        )
+        
+        let remainingReminders = try verificationContext.fetch(descriptor)
+        #expect(remainingReminders.isEmpty)
     }
     
     
