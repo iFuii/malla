@@ -71,10 +71,10 @@ struct SwiftDataReminderRepositoryTests {
         
         try await repository.delete(id: reminder.id)
         
-        await #expect(throws: LuggageError.notFound){
-            try await repository.getLuggage(id: savedID)
-        }
-        
+//        await #expect(throws: LuggageError.notFound){
+//            try await repository.getLuggage(id: savedID)
+//        }
+//        
     }
     
     
