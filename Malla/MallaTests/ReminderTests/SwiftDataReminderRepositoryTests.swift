@@ -39,7 +39,7 @@ struct SwiftDataReminderRepositoryTests {
         #expect(savedModel.trip.reminders?.count == 1)
     }
     
-    @Test("It should be able to update da reminder")
+    @Test("It should be able to update a reminder")
     func update() async throws {
         let (repository, container) = try tripMock.makeSUT()
         let savedTripID = try tripMock.seedTrip(in: container)
@@ -53,6 +53,30 @@ struct SwiftDataReminderRepositoryTests {
         #expect(updatedReminder.tripID == savedTripID)
         
     }
+    
+    
+    @Test("It should be able to delete a reminder")
+    func delete() async throws {
+//        let (repository, container) = try tripMock.makeSUT()
+//        let savedTripID = try tripMock.seedTrip(in: container)
+//        var reminder = tripMock.makeReminder(tripID: savedTripID)
+//        
+//        try await repository.delete(id: reminder.id)
+        
+        
+        let (repository, container) = try tripMock.makeSUT()
+        let savedTripID = try tripMock.seedTrip(in: container)
+        var reminder = tripMock.makeReminder(tripID: savedTripID)
+
+        
+        try await repository.delete(id: reminder.id)
+        
+        await #expect(throws: LuggageError.notFound){
+            try await repository.getLuggage(id: savedID)
+        }
+        
+    }
+    
     
     @Test("It should throw tripNotFound when creating a reminder for a non-existent trip")
     func createWithInvalidTrip() async throws {
