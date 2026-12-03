@@ -58,43 +58,9 @@ final class CreateTripUseCase: CreateTripInputBoundary, Sendable {
             origin: trip.origin,
             destination: trip.destination
         )
-
         
-//        return Trip(
-//            id: trip.id,
-//            name: trip.name,
-//            date: trip.date,
-//            photoData: trip.photoData ?? Data(),
-//            type: trip.type,
-//            duration: trip.duration,
-//            recurrence: trip.recurrence,
-//            ufOrigin: trip.ufOrigin,
-//            ufDestination: trip.ufDestination,
-//            origin: trip.origin,
-//            destination: trip.destination
-//        )
+        let savedTrip = try await tripRepository.create(tripEntity)
         
-        
-//        let scheduledDate = combine(date: reminder.date, time: reminder.time)
-//        guard scheduledDate >= Date.now else {
-//            throw ReminderError.dateNotAllowed
-//        }
-        
-//        let trips = try await tripRepository.get()
-//        guard trips.contains(where: { $0.id == reminder.tripID }) else {
-//            throw ReminderError.tripNotFound
-//        }
-        
-//        let reminderEntity = Reminder(
-//            id: reminder.id,
-//            date: reminder.date,
-//            time: reminder.time,
-//            title: trimmedTitle,
-//            reminderDescription: reminder.reminderDescription ?? "",
-//            tripID: reminder.tripID
-//        )
-        
-//        let savedReminder = try await reminderRepository.create(reminder: reminderEntity)
     }
 
     
