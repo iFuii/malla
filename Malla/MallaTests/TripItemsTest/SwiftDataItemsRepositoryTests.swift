@@ -1,5 +1,5 @@
 //
-//  TripItemsTests.swift
+//  SwiftDataItemsRepositoryTests.swift
 //  MallaTests
 //
 //  Created by Pedro Monge Silveira on 03/12/26.
