@@ -17,7 +17,6 @@ final class TripModel {
     var photo: Data
     var type: TripType
     var luggage: [UUID]?
-    var itens: [ItemModel]?
     
     @Relationship(deleteRule: .cascade, inverse: \ReminderModel.trip)
     var reminders: [ReminderModel]? = []
@@ -38,7 +37,6 @@ final class TripModel {
         photo: Data,
         type: TripType,
         luggage: [UUID]? = nil,
-        itens: [ItemModel],
         reminders: [ReminderModel]? = nil,
         duration: Int,
         recurrence: RecurrenceModel? = nil,
@@ -53,7 +51,6 @@ final class TripModel {
         self.photo = photo
         self.type = type
         self.luggage = luggage
-        self.itens = itens
         self.reminders = reminders
         self.duration = duration
         self.recurrence = recurrence
