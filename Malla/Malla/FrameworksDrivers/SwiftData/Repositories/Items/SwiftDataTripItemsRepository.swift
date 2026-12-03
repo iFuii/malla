@@ -25,7 +25,6 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
         
         return model
       }
-    
 
     func create(_ item: Items,luggage id: UUID) async throws {
         let luggage = try getLuggage(by: id)
@@ -44,8 +43,9 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
     }
     
     func delete(item ids: [UUID], luggage id: UUID) async throws {
-        guard !ids.isEmpty else { return }
-
+        guard !ids.isEmpty else {
+            throw  ItemsUseCaseError.emptyIds
+        }
         let luggage = try getLuggage(by: id)
         let object = Set(ids)
 
@@ -58,15 +58,18 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
     
     
     func updateQuantity(id: UUID, quantity: Int) async throws {
-        let luggage = try getLuggage(by: id)
+        var descriptor = FetchDescriptor<TripItemModel>(
+        predicate: #Predicate { $0.id == id }
+        )
+            
+        descriptor.fetchLimit = 1
+
+        guard let model = try modelContext.fetch(descriptor).first else {
+            throw ItemsUseCaseError.notFound
+        }
         
-        guard let index = luggage.items.firstIndex(where: { $0.id == id }) else {
-             throw ItemsUseCaseError.notFound
-         }
-        let model = luggage.items[index]
-        model.quantity = quantity
-        
-        try modelContext.save()
+       model.quantity = quantity
+       try modelContext.save()
 
     }
     

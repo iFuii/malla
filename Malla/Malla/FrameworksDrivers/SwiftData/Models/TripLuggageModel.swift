@@ -19,13 +19,13 @@ final class TripLuggageModel {
     @Relationship(deleteRule: .nullify, inverse: \TripItemModel.luggage)
     var items: [TripItemModel] = []
 
-    init(name: String, litersTotal: LitersModel) {
-        self.id = UUID()
+    init(id: UUID, name: String, litersTotal: LitersModel) {
+        self.id = id
         self.name = name
         self.litersTotal = litersTotal
     }
 
     convenience init(copying template: LuggageModel) {
-        self.init(name: template.name, litersTotal: template.liters)
+        self.init(id: template.id, name: template.name, litersTotal: template.liters)
     }
 }

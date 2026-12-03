@@ -28,6 +28,7 @@ final class TripItemMock {
     @discardableResult
     func seedLuggage(in container: ModelContainer) throws -> UUID {
         let model = TripLuggageModel(
+            id: UUID(),
             name: "Mala de bordo",
             litersTotal: .s
         )
