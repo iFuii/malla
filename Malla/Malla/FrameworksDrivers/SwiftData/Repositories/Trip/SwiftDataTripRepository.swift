@@ -29,8 +29,6 @@ actor SwiftDataTripRepository: TripRepository {
         modelContext.insert(trip)
         try modelContext.save()
         
-        _ = try await get()
-        
     }
 
     func delete(tripID: UUID) async throws {
@@ -84,8 +82,7 @@ actor SwiftDataTripRepository: TripRepository {
             origin: trip.origin,
             destination: trip.destination
         )
-        
-
+    
     }
 
     func get() async throws -> [Trip] {
