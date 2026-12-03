@@ -16,7 +16,9 @@ final class MockLuggageRepository: LuggageRepository {
         addedLuggages.append(luggage)
     }
     
-    func delete(id: UUID) async throws {}
+    func delete(id: UUID) async throws {
+        addedLuggages.removeAll(where: { $0.id == id })
+    }
     func update(_ luggage: Luggage) async throws {}
     func getLuggage(id: UUID) async throws -> Luggage? {
         addedLuggages.first { $0.id == id }

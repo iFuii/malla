@@ -59,9 +59,24 @@ struct UseCaseLuggageTests {
         let create = try await createUseCase.createLuggage(luggage: luggage)
         
         try await deleteUseCase.deleteLuggage(create.id)
+
         
         await #expect(throws: LuggageError.notFound){
             try await get.getLuggage(id: create.id)
+        }
+        
+    }
+    @Test("It should be possible to get a luggage")
+    func get() async throws {
+        let get = await GetLuggageUseCase(luggageRepository: mockRepository)
+        
+        let createUseCase = await CreateLuggageUseCase(luggageRepository: mockRepository)
+        let luggage = CreateLuggageRequest(name: "nothing", liters: .s, occupation: 2.0)
+        let create = try await createUseCase.createLuggage(luggage: luggage)
+        
+        #expect(try await get.getLuggage(id: create.id)?.name == create.name)
+        await #expect(throws: LuggageError.notFound){
+            try await get.getLuggage(id: UUID())
         }
     }
 }
