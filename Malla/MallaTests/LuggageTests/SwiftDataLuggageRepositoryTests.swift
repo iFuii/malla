@@ -12,63 +12,55 @@ import Testing
 @MainActor
 struct SwiftDataLuggageRepositoryTests {
     
-    private func makeSUT() throws -> (repository: SwiftDataLuggageRepository, container: ModelContainer) {
-        let schema = Schema([LuggageModel.self])
-        let configuration = ModelConfiguration(isStoredInMemoryOnly: true)
-        let container = try ModelContainer(for: schema, configurations: [configuration])
-        let repository = SwiftDataLuggageRepository(modelContainer: container)
-        return (repository, container)
-    }
+    private let luggageMock = LuggageMock()
     
-    
-    let luggage = Luggage(id: UUID(), name: "Mala de Bordo", liters: .s, occupation: 2.0)
-    
-    @MainActor
-    private func fetchFirstLuggageID(in container: ModelContainer) throws -> UUID {
-        let descriptor = FetchDescriptor<LuggageModel>()
-        return try container.mainContext.fetch(descriptor).first!.id
-    }
-    
+    //let luggage = LuggageMock.seedTrip()
+
     
     @Test("It should be able to create luggage")
     func addLuggage() async throws{
         
-        let (repository, container) = try makeSUT()
-       
-        try await repository.add(luggage)
+        let (repository, container) = try luggageMock.makeSUT()
         
-        let savedID = try fetchFirstLuggageID(in: container)
+        let savedLuggage = try luggageMock.seedLuggage(in: container)
+        try await repository.add(savedLuggage)
+        
+        let savedID = try luggageMock.fetchFirstLuggageID(in: container)
         let fetched = try await repository.getLuggage(id: savedID)
 
-        #expect(fetched?.name == "Mala de Bordo")
+        #expect(fetched?.name == "Small Luggage")
         #expect(fetched?.liters == .s)
         #expect(fetched?.occupation == 2.0)
         
     }
     
     @Test("It should be able to update luggage name")
-    func updateLuggageName() async throws{
-        let (repository, container) = try makeSUT()
+    func updateLuggage() async throws{
+        let (repository, container) = try luggageMock.makeSUT()
         
-        try await repository.add(luggage)
+        let savedLuggage = try luggageMock.seedLuggage(in: container)
+        try await repository.add(savedLuggage)
         
-        let savedID = try fetchFirstLuggageID(in: container)
+        let savedID = try luggageMock.fetchFirstLuggageID(in: container)
         
-        let newName = "Maleta Grande"
+        let newLuggage = Luggage(id: savedID, name: "Big Luggage", liters: .s, occupation: 2.0)
         
-        try await repository.updateName(luggageID: savedID, name: newName)
+        try await repository.update(newLuggage)
         let fetched = try await repository.getLuggage(id: savedID)
 
-        #expect(fetched?.name == newName)
+        #expect(fetched?.name == newLuggage.name)
+        #expect(fetched?.liters == newLuggage.liters)
+        #expect(fetched?.occupation == newLuggage.occupation)
     }
     
     @Test("It should be able to delete luggage")
     func deleteLuggage() async throws{
-        let (repository, container) = try makeSUT()
+        let (repository, container) = try luggageMock.makeSUT()
         
-        try await repository.add(luggage)
+        let savedLuggage = try luggageMock.seedLuggage(in: container)
+        try await repository.add(savedLuggage)
         
-        let savedID = try fetchFirstLuggageID(in: container)
+        let savedID = try luggageMock.fetchFirstLuggageID(in: container)
         
         try await repository.delete(id: savedID)
         
@@ -79,19 +71,21 @@ struct SwiftDataLuggageRepositoryTests {
     
     @Test("It should be able to get luggage")
     func getLuggage() async throws{
-        let (repository, container) = try makeSUT()
+        let (repository, container) = try luggageMock.makeSUT()
         
-        try await repository.add(luggage)
+        let savedLuggage = try luggageMock.seedLuggage(in: container)
+        try await repository.add(savedLuggage)
         
-        let savedID = try fetchFirstLuggageID(in: container)
+        let savedID = try luggageMock.fetchFirstLuggageID(in: container)
         let fetched = try await repository.getLuggage(id: savedID)
         
-        #expect(fetched?.name == luggage.name)
+        #expect(fetched?.name == savedLuggage.name)
     }
     
     @Test("It should be throw Not Found for non-existent id's")
     func notFoundErrors() async throws {
-        let (repository, _) = try makeSUT()
+        let (repository, _) = try luggageMock.makeSUT()
+        
         let randomID = UUID()
         
         await #expect(throws: LuggageError.notFound) {
@@ -101,7 +95,7 @@ struct SwiftDataLuggageRepositoryTests {
             try await repository.delete(id: randomID)
         }
         await #expect(throws: LuggageError.notFound) {
-            try await repository.updateName(luggageID: randomID, name: "Any name")
+            try await repository.update(Luggage(id: randomID, name: "Any", liters: .s, occupation: 1.0))
         }
     }
 }

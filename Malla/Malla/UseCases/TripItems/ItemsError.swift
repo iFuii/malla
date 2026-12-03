@@ -1,0 +1,28 @@
+//
+//  ItemsError.swift
+//  Malla
+//
+//  Created by Pedro Monge Silveira on 01/12/26.
+//
+
+import Foundation
+
+enum ItemsUseCaseError: LocalizedError {
+    case emptyName
+    case invalidQuantity
+    case emptyLuggage
+    case emptyTrip
+    case notFound
+    case emptyIds
+
+    var errorDescription: String? {
+        switch self {
+        case .emptyName: "O nome do item não pode ficar vazio."
+        case .invalidQuantity: "A quantidade deve ser maior que zero."
+        case .emptyLuggage: "bagagem não encontrada"
+        case .emptyTrip: "viagem não encontra"
+        case .notFound: ""
+        case .emptyIds: "espero reseber um id"
+        }
+    }
+}

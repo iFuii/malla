@@ -1,0 +1,103 @@
+//
+//  SwiftDataItemsRepository.swift
+//  Malla
+//
+//  Created by Pedro Monge Silveira on 30/11/26.
+//
+
+import Foundation
+import SwiftData
+
+@ModelActor
+actor SwiftDataTripItemsRepository: TripItemsRepository {
+   
+    
+    
+    private func getLuggage(by id: UUID) throws -> TripLuggageModel {
+          var descriptor = FetchDescriptor<TripLuggageModel>(
+              predicate: #Predicate { $0.id == id }
+          )
+          descriptor.fetchLimit = 1
+        
+        guard let model = try modelContext.fetch(descriptor).first else {
+            throw ItemsUseCaseError.notFound
+          }
+        
+        return model
+      }
+
+    func create(_ item: Items,luggage id: UUID) async throws {
+        let luggage = try getLuggage(by: id)
+        
+        let model = TripItemModel(
+            id: item.id,
+             name: item.name,
+             quantity: item.quantity,
+             size: item.size,
+             isEssencial: item.isEssencial
+         )
+        
+        luggage.items.append(model)
+        try modelContext.save()
+        
+    }
+    
+    func delete(item ids: [UUID], luggage id: UUID) async throws {
+        guard !ids.isEmpty else {
+            throw  ItemsUseCaseError.emptyIds
+        }
+        let luggage = try getLuggage(by: id)
+        let object = Set(ids)
+
+        for item in luggage.items where object.contains(item.id) {
+            modelContext.delete(item)
+        }
+
+        try modelContext.save()
+    }
+    
+    
+    func updateQuantity(id: UUID, quantity: Int) async throws {
+        var descriptor = FetchDescriptor<TripItemModel>(
+        predicate: #Predicate { $0.id == id }
+        )
+            
+        descriptor.fetchLimit = 1
+
+        guard let model = try modelContext.fetch(descriptor).first else {
+            throw ItemsUseCaseError.notFound
+        }
+        
+       model.quantity = quantity
+       try modelContext.save()
+
+    }
+    
+    func getItems(ids: [UUID]) async throws -> [Items] {
+        guard !ids.isEmpty else { return [] }
+
+        let descriptor = FetchDescriptor<TripItemModel>(
+            predicate: #Predicate { ids.contains($0.id) }
+        )
+
+        let modelos = try modelContext.fetch(descriptor)
+
+           var resultado: [Items] = []
+        for modelo in modelos {
+            let item = await Items(
+                   id: modelo.id,
+                   name: modelo.name,
+                   quantity: modelo.quantity,
+                   size: modelo.size,
+                   isEssencial: modelo.isEssencial
+               )
+               resultado.append(item)
+           }
+
+           return resultado
+
+    }
+    
+}
+
+

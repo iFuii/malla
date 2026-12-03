@@ -8,8 +8,8 @@
 import Foundation
 
 protocol ItemsRepository: Sendable {
-    func add(_ item: Item) async throws
-    func delete(id: UUID) async throws
+    func create(_ item: Items,luggage id: UUID) async throws
+    func delete(item ids: [UUID], luggage id: UUID) async throws
     func updateQuantity(id: UUID, quantity: Int) async throws
-    func getItems() async throws -> [Item]
+    func getItems(ids: [UUID]) async throws -> [Items]
 }
