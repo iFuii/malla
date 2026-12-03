@@ -15,10 +15,6 @@ class DeleteLuggageUseCase: DeleteLuggageInputBoundary {
     }
     
     func deleteLuggage(_ id: UUID) async throws {
-        if id.uuidString.isEmpty {
-            throw LuggageError.InvalidID
-        }
-        
         try await luggageRepository.delete(id: id)
     }
     
