@@ -11,7 +11,7 @@ struct Trip: Identifiable, Equatable, Sendable {
     let id: UUID
     let name: String
     let date: Date
-    let photoData: Data?
+    let ufPicture: UFModel
     let type: TripType
     let duration: Int
     let recurrence: RecurrenceModel?
@@ -19,4 +19,29 @@ struct Trip: Identifiable, Equatable, Sendable {
     let ufDestination: UFModel
     let origin: String
     let destination: String
+    
+    init(
+        name: String,
+        date: Date,
+        ufPicture: UFModel,
+        type: TripType,
+        duration: Int,
+        recurrence: RecurrenceModel?,
+        ufOrigin: UFModel,
+        ufDestination: UFModel,
+        origin: String,
+        destination: String
+    ) {
+        self.id = UUID()
+        self.name = name
+        self.date = date
+        self.ufPicture = ufPicture
+        self.type = type
+        self.duration = duration
+        self.recurrence = recurrence
+        self.ufOrigin = ufOrigin
+        self.ufDestination = ufDestination
+        self.origin = origin
+        self.destination = destination
+    }
 }
