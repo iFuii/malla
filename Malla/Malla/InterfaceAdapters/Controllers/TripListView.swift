@@ -10,11 +10,19 @@ struct TripListView: View {
 
     @State private var presenter: TripListPresenter
 
+    /// Filtro por motivo. Estado puramente visual: apenas filtra o que o presenter já entregou.
+    @State private var typeFilter: TripType?
+
     @Environment(Coordinator.self)
     private var coordinator
 
     init(presenter: TripListPresenter) {
         _presenter = State(initialValue: presenter)
+    }
+
+    private var filteredTrips: [Trip] {
+        guard let typeFilter else { return presenter.trips }
+        return presenter.trips.filter { $0.type == typeFilter }
     }
 
     var body: some View {
@@ -25,29 +33,27 @@ struct TripListView: View {
 
                 // MARK: Header
 
-                HStack {
+                ScreenHeader(title: "Minhas Viagens") {
 
-                    Text("Minhas Viagens")
-                        .font(.system(
-                            size: 26,
-                            weight: .bold,
-                            design: .serif
-                        ))
-
-                    Spacer()
+                    Menu {
+                        Picker("Motivo", selection: $typeFilter) {
+                            Text("Todas").tag(TripType?.none)
+                            Text(TripType.freeTime.rawValue).tag(TripType?.some(.freeTime))
+                            Text(TripType.work.rawValue).tag(TripType?.some(.work))
+                        }
+                    } label: {
+                        CircleIconButton(systemName: "line.3.horizontal.decrease")
+                    }
+                    .accessibilityLabel("Filtrar por motivo")
 
                     Button {
                         coordinator.push(.createTrip)
                     } label: {
-                        Image(systemName: "plus")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(.primary)
-                            .frame(width: 40, height: 40)
-                            .background(Color(.secondarySystemBackground))
-                            .clipShape(Circle())
+                        CircleIconButton(systemName: "plus")
                     }
+                    .accessibilityLabel("Planejar viagem")
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, MallaTheme.margin)
 
                 // MARK: Banner
 
@@ -59,13 +65,8 @@ struct TripListView: View {
 
                 // MARK: Trips Section
 
-                Text("Próximas viagens")
-                    .font(.system(
-                        size: 18,
-                        weight: .semibold,
-                        design: .serif
-                    ))
-                    .padding(.horizontal, 16)
+                SectionLabel("Próximas viagens")
+                    .padding(.horizontal, MallaTheme.margin)
 
                 if presenter.isLoading {
 
@@ -76,11 +77,12 @@ struct TripListView: View {
                 } else if let error = presenter.errorMessage {
 
                     Text(error)
-                        .foregroundStyle(.secondary)
+                        .font(.jakarta(14))
+                        .foregroundStyle(MallaTheme.textSecondary)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 40)
 
-                } else if presenter.trips.isEmpty {
+                } else if filteredTrips.isEmpty {
 
                     emptyState
 
@@ -88,7 +90,7 @@ struct TripListView: View {
 
                     LazyVStack(spacing: 16) {
 
-                        ForEach(presenter.trips) { trip in
+                        ForEach(filteredTrips) { trip in
 
                             Button {
                                 coordinator.push(.tripDetails(trip.id))
@@ -112,7 +114,7 @@ struct TripListView: View {
             }
             .padding(.vertical, 16)
         }
-        .background(Color(.systemBackground))
+        .background(MallaTheme.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .task {
             await presenter.loadTrips()
@@ -121,24 +123,24 @@ struct TripListView: View {
 
     // MARK: Empty State
 
+    @ViewBuilder
     private var emptyState: some View {
 
-        VStack(spacing: 12) {
+        if typeFilter != nil {
 
-            Image(systemName: "airplane")
-                .font(.system(size: 32))
-                .foregroundStyle(.secondary)
+            EmptyStateView(
+                systemName: "line.3.horizontal.decrease",
+                title: "Nenhuma viagem neste filtro",
+                message: "Escolha outro motivo para ver suas viagens."
+            )
 
-            Text("Nenhuma viagem por aqui")
-                .font(.headline)
+        } else {
 
-            Text("Toque em + para começar a planejar sua próxima viagem.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+            EmptyStateView(
+                systemName: "airplane",
+                title: "Sua próxima viagem começa aqui!",
+                message: "Adicione uma viagem para organizar seu destino, datas, bagagens e tudo o que precisa levar."
+            )
         }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, 30)
-        .padding(.vertical, 40)
     }
 }
