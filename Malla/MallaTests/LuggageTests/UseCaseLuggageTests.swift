@@ -14,69 +14,97 @@ struct UseCaseLuggageTests {
     let mockRepository = MockLuggageRepository()
     
     
-    @Test("It should be possible to create a new luggage")
-    func create() async throws {
-        let createUseCase = await CreateLuggageUseCase(luggageRepository: mockRepository)
+    @Test("It should create a luggage and trim whitespace from name")
+    func createSuccess() async throws {
+        let sut = await CreateLuggageUseCase(luggageRepository: mockRepository)
+        let request = CreateLuggageRequest(name: "  Mala Grande  ", liters: .s, occupation: 2.0)
         
-        let luggage = CreateLuggageRequest(name: "nothing", liters: .s, occupation: 0.0)
-        let luggage2 = CreateLuggageRequest(name: " ", liters: .s, occupation: 2.0)
+        let response = try await sut.createLuggage(luggage: request)
         
-        await #expect(throws: LuggageError.InvalidOccupation){
-            try await createUseCase.createLuggage(luggage: luggage)
-        }
-        await #expect(throws: LuggageError.emptyName){
-            try await createUseCase.createLuggage(luggage: luggage2)
-        }
-        
+        #expect(response.name == "Mala Grande")
+        let saved = try await mockRepository.getLuggage(id: response.id)
+        #expect(saved?.name == "Mala Grande")
     }
     
-    @Test("It should be possible to update a luggage")
-    func update() async throws {
-        let updateUseCase = await UpdateLuggageUseCase(luggageRepository: mockRepository)
-        
-        let luggage = UpdateLuggageRequest(id: UUID(), name: "nothing", liters: .s, occupation: 0.0)
-        let luggage2 = UpdateLuggageRequest(id: UUID(), name: " ", liters: .s, occupation: 2.0)
-        
-        
-        
-        await #expect(throws: LuggageError.InvalidOccupation){
-            try await updateUseCase.updateLuggage(luggage: luggage)
-        }
-        await #expect(throws: LuggageError.emptyName){
-            try await updateUseCase.updateLuggage(luggage: luggage2)
-        }
-        
-    }
     
-    @Test("It should be possible to delete a luggage")
-    func delete() async throws {
-        let createUseCase = await CreateLuggageUseCase(luggageRepository: mockRepository)
-        let deleteUseCase = await DeleteLuggageUseCase(luggageRepository: mockRepository)
-        let get = await GetLuggageUseCase(luggageRepository: mockRepository)
-        
-        let luggage = CreateLuggageRequest(name: "nothing", liters: .s, occupation: 2.0)
-        
-        let create = try await createUseCase.createLuggage(luggage: luggage)
-        
-        try await deleteUseCase.deleteLuggage(create.id)
-
-        
-        await #expect(throws: LuggageError.notFound){
-            try await get.getLuggage(id: create.id)
+    @Test("It should throw errors when creating luggage with invalid fields")
+        func createValidationErrors() async throws {
+            let sut = await CreateLuggageUseCase(luggageRepository: mockRepository)
+            
+            let invalidOccupation = CreateLuggageRequest(name: "Mala", liters: .s, occupation: 0.0)
+            let emptyName = CreateLuggageRequest(name: "   ", liters: .s, occupation: 2.0)
+            
+            await #expect(throws: LuggageError.InvalidOccupation) {
+                try await sut.createLuggage(luggage: invalidOccupation)
+            }
+            await #expect(throws: LuggageError.emptyName) {
+                try await sut.createLuggage(luggage: emptyName)
+            }
         }
-        
-    }
-    @Test("It should be possible to get a luggage")
-    func get() async throws {
-        let get = await GetLuggageUseCase(luggageRepository: mockRepository)
-        
-        let createUseCase = await CreateLuggageUseCase(luggageRepository: mockRepository)
-        let luggage = CreateLuggageRequest(name: "nothing", liters: .s, occupation: 2.0)
-        let create = try await createUseCase.createLuggage(luggage: luggage)
-        
-        #expect(try await get.getLuggage(id: create.id)?.name == create.name)
-        await #expect(throws: LuggageError.notFound){
-            try await get.getLuggage(id: UUID())
+    
+    
+    
+    @Test("It should update an existing luggage")
+        func updateSuccess() async throws {
+            let existing = await Luggage(id: UUID(), name: "Antiga", liters: .s, occupation: 2.0)
+            try await mockRepository.add(existing)
+            
+            let sut = await UpdateLuggageUseCase(luggageRepository: mockRepository)
+            let request = await UpdateLuggageRequest(id: existing.id, name: "  Nova  ", liters: .m, occupation: 5.0)
+            
+            _ = try await sut.updateLuggage(luggage: request)
+            
+            let updated = try await mockRepository.getLuggage(id: existing.id)
+            #expect(updated?.name == "Nova")
+            #expect(updated?.liters == .m)
+            #expect(updated?.occupation == 5.0)
         }
-    }
+    
+    
+    @Test("It should throw errors when updating luggage with invalid fields")
+        func updateValidationErrors() async throws {
+            let sut = await UpdateLuggageUseCase(luggageRepository: mockRepository)
+            
+            let invalidOccupation = UpdateLuggageRequest(id: UUID(), name: "Mala", liters: .s, occupation: 0.0)
+            let emptyName = UpdateLuggageRequest(id: UUID(), name: "   ", liters: .s, occupation: 2.0)
+            
+            await #expect(throws: LuggageError.InvalidOccupation) {
+                try await sut.updateLuggage(luggage: invalidOccupation)
+            }
+            await #expect(throws: LuggageError.emptyName) {
+                try await sut.updateLuggage(luggage: emptyName)
+            }
+        }
+    
+    
+    
+    
+    @Test("It should delete an existing luggage")
+        func deleteSuccess() async throws {
+            let existing = await Luggage(id: UUID(), name: "Mala", liters: .s, occupation: 2.0)
+            try await mockRepository.add(existing)
+            
+            let sut = await DeleteLuggageUseCase(luggageRepository: mockRepository)
+            
+            try await sut.deleteLuggage(existing.id)
+            
+            await #expect(throws: LuggageError.notFound) {
+                try await mockRepository.getLuggage(id: existing.id)
+            }
+        }
+    
+    @Test("It should get an existing luggage and throw notFound for unknown id")
+        func getLuggage() async throws {
+            let existing = await Luggage(id: UUID(), name: "Mala", liters: .s, occupation: 2.0)
+            try await mockRepository.add(existing)
+            
+            let sut = await GetLuggageUseCase(luggageRepository: mockRepository)
+            
+            let fetched = try await sut.getLuggage(id: existing.id)
+            #expect(fetched?.name == existing.name)
+            
+            await #expect(throws: LuggageError.notFound) {
+                try await sut.getLuggage(id: UUID())
+            }
+        }
 }
