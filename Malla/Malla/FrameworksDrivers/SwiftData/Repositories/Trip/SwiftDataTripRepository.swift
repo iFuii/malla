@@ -10,7 +10,7 @@ import SwiftData
 
 @ModelActor
 actor SwiftDataTripRepository: TripRepository {
-    func add(_ trip: Trip) async throws -> Trip {
+    func add(_ trip: Trip) async throws {
         
         let trip = TripModel(
             id: trip.id,
@@ -28,6 +28,8 @@ actor SwiftDataTripRepository: TripRepository {
         
         modelContext.insert(trip)
         try modelContext.save()
+        
+        _ = try await get()
         
     }
 
@@ -61,6 +63,7 @@ actor SwiftDataTripRepository: TripRepository {
         tripModel.photo = trip.photoData ?? Data()
         tripModel.type = trip.type
         tripModel.duration = trip.duration
+        tripModel.recurrence = trip.recurrence
         tripModel.ufOrigin = trip.ufOrigin
         tripModel.ufDestination = trip.ufDestination
         tripModel.origin = trip.origin
@@ -86,7 +89,27 @@ actor SwiftDataTripRepository: TripRepository {
     }
 
     func get() async throws -> [Trip] {
-        <#code#>
+        let descriptor = FetchDescriptor<TripModel>(
+            sortBy: [SortDescriptor(\.date, order: .forward)]
+        )
+        
+        let tripModels = try modelContext.fetch(descriptor)
+        
+        return tripModels.map { model in
+            Trip(
+                id: model.id,
+                name: model.name,
+                date: model.date,
+                photoData: model.photo,
+                type: model.type,
+                duration: model.duration,
+                recurrence: model.recurrence,
+                ufOrigin: model.ufOrigin,
+                ufDestination: model.ufDestination,
+                origin: model.origin,
+                destination: model.destination
+            )
+        }
     }
 
     

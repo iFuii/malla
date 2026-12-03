@@ -8,7 +8,7 @@
 import Foundation
 
 protocol TripRepository: Sendable {
-    func add(_ trip: Trip) async throws -> Trip
+    func add(_ trip: Trip) async throws
     func delete(tripID: UUID) async throws
     func update(_ trip: Trip) async throws -> Trip
     func get() async throws -> [Trip]
