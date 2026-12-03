@@ -19,6 +19,7 @@ actor SwiftDataTripRepository: TripRepository {
             photo: trip.photoData ?? Data(),
             type: trip.type,
             duration: trip.duration,
+            recurrence: trip.recurrence,
             ufOrigin: trip.ufOrigin,
             ufDestination: trip.ufDestination,
             origin: trip.origin,
@@ -45,8 +46,43 @@ actor SwiftDataTripRepository: TripRepository {
         try modelContext.save()
     }
 
-    func update(_ trip: Trip) async throws {
-        <#code#>
+    func update(_ trip: Trip) async throws -> Trip {
+        let targetID = trip.id
+        let descriptor = FetchDescriptor<TripModel>(
+            predicate: #Predicate { $0.id == targetID }
+        )
+        
+        guard let tripModel = try modelContext.fetch(descriptor).first else {
+            throw TripError.notFound
+        }
+        
+        tripModel.name = trip.name
+        tripModel.date = trip.date
+        tripModel.photo = trip.photoData ?? Data()
+        tripModel.type = trip.type
+        tripModel.duration = trip.duration
+        tripModel.ufOrigin = trip.ufOrigin
+        tripModel.ufDestination = trip.ufDestination
+        tripModel.origin = trip.origin
+        tripModel.destination = trip.destination
+        
+        try modelContext.save()
+        
+        return Trip(
+            id: trip.id,
+            name: trip.name,
+            date: trip.date,
+            photoData: trip.photoData ?? Data(),
+            type: trip.type,
+            duration: trip.duration,
+            recurrence: trip.recurrence,
+            ufOrigin: trip.ufOrigin,
+            ufDestination: trip.ufDestination,
+            origin: trip.origin,
+            destination: trip.destination
+        )
+        
+
     }
 
     func get() async throws -> [Trip] {
