@@ -31,7 +31,18 @@ actor SwiftDataTripRepository: TripRepository {
     }
 
     func delete(tripID: UUID) async throws {
-        <#code#>
+        
+        let tripID = tripID
+        let descriptor = FetchDescriptor<TripModel>(
+            predicate: #Predicate { $0.id == tripID }
+        )
+        
+        guard let tripModel = try modelContext.fetch(descriptor).first else {
+            throw TripError.notFound
+        }
+
+        modelContext.delete(tripModel)
+        try modelContext.save()
     }
 
     func update(_ trip: Trip) async throws {
