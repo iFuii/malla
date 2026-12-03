@@ -55,15 +55,15 @@ actor SwiftDataLuggageRepository: LuggageRepository {
     }
     
     
-    func getLuggage(id: UUID) async throws -> Luggage? {
-        let targetId = id
-        let descriptor = FetchDescriptor<LuggageModel>(
-            predicate: #Predicate { $0.id == targetId}
-        )
-        guard let luggageModel = try modelContext.fetch(descriptor).first else {
-            throw LuggageError.notFound
+    func getAllLuggages() async throws -> [Luggage]? {
+        let descriptor = FetchDescriptor<LuggageModel>()
+        let fetchedLuggages = try modelContext.fetch(descriptor)
+        
+        var luggages: [Luggage] = fetchedLuggages.map{ model in
+            Luggage(id: model.id, name: model.name, liters: model.liters, occupation: model.occupation)
         }
-        return await Luggage(id: luggageModel.id, name: luggageModel.name, liters: luggageModel.liters, occupation: luggageModel.occupation)
+        
+        return luggages
     }
     
     
