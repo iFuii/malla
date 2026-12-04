@@ -51,7 +51,7 @@ final class CreateTripUseCase: CreateTripInputBoundary, Sendable {
             date: trip.date,
             ufPicture: trip.ufPicture,
             type: trip.type,
-            duration: trip.duration,
+            duration: trip.duration, 
             recurrence: trip.recurrence,
             ufOrigin: trip.ufOrigin,
             ufDestination: trip.ufDestination,
