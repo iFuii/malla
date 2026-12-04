@@ -14,7 +14,7 @@ final class TripModel {
     var id: UUID
     var name: String
     var date: Date
-    var photo: Data
+    var UFPicture: UFModel
     var type: TripType
     var luggage: [UUID]?
     
@@ -23,7 +23,7 @@ final class TripModel {
     
     var duration: Int
     var recurrence: RecurrenceModel?
-    var ufOrigin:  UFModel
+    var ufOrigin: UFModel
     var ufDestination: UFModel
     var origin: String
     var destination: String
@@ -34,7 +34,7 @@ final class TripModel {
         id: UUID,
         name: String,
         date: Date,
-        photo: Data,
+        UFPicture: UFModel,
         type: TripType,
         luggage: [UUID]? = nil,
         reminders: [ReminderModel]? = nil,
@@ -48,7 +48,7 @@ final class TripModel {
         self.id = id
         self.name = name
         self.date = date
-        self.photo = photo
+        self.UFPicture = UFPicture
         self.type = type
         self.luggage = luggage
         self.reminders = reminders

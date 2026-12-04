@@ -10,4 +10,5 @@ import Foundation
 enum TripError: Error, Sendable, Equatable {
     case emptyName
     case notFound
+    case dateNotAllowed
 }

@@ -9,7 +9,7 @@ import Foundation
 
 struct EmptyTripRepository: TripRepository {
 
-    func add(_ trip: Trip) async throws {
+    func create(_ trip: Trip) async throws {
         // Implementação temporária: não salva a viagem.
     }
 
@@ -17,12 +17,9 @@ struct EmptyTripRepository: TripRepository {
         // Implementação temporária.
     }
 
-    func deleteAllReminders(_ reminders: [Reminder]) async throws {
-        // Implementação temporária.
-    }
-
-    func update(_ trip: Trip) async throws {
-        // Implementação temporária.
+    func update(_ trip: Trip) async throws -> Trip{
+       
+        return trip
     }
 
     func get() async throws -> [Trip] {

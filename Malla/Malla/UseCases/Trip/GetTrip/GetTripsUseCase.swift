@@ -7,14 +7,14 @@
 
 import Foundation
 
-struct GetTripsUseCase {
-    private let repository: TripRepository
-
-    init(repository: TripRepository) {
+struct GetTripsUseCase: GetTripInputBoudary, Sendable {
+    private let repository: any TripRepository
+    
+    init(repository: any TripRepository) {
         self.repository = repository
     }
-
-    func execute() async throws -> [Trip] {
+    
+    func getTrip() async throws -> [Trip] {
         try await repository.get()
     }
 }

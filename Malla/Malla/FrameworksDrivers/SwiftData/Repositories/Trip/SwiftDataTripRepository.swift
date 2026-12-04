@@ -10,13 +10,13 @@ import SwiftData
 
 @ModelActor
 actor SwiftDataTripRepository: TripRepository {
-    func add(_ trip: Trip) async throws {
+    func create(_ trip: Trip) async throws {
         
         let trip = TripModel(
             id: trip.id,
             name: trip.name,
             date: trip.date,
-            photo: trip.photoData ?? Data(),
+            UFPicture: trip.ufPicture,
             type: trip.type,
             duration: trip.duration,
             recurrence: trip.recurrence,
@@ -58,7 +58,7 @@ actor SwiftDataTripRepository: TripRepository {
         
         tripModel.name = trip.name
         tripModel.date = trip.date
-        tripModel.photo = trip.photoData ?? Data()
+        tripModel.UFPicture = trip.ufPicture
         tripModel.type = trip.type
         tripModel.duration = trip.duration
         tripModel.recurrence = trip.recurrence
@@ -70,10 +70,9 @@ actor SwiftDataTripRepository: TripRepository {
         try modelContext.save()
         
         return Trip(
-            id: trip.id,
             name: trip.name,
             date: trip.date,
-            photoData: trip.photoData ?? Data(),
+            ufPicture: trip.ufPicture,
             type: trip.type,
             duration: trip.duration,
             recurrence: trip.recurrence,
@@ -94,10 +93,9 @@ actor SwiftDataTripRepository: TripRepository {
         
         return tripModels.map { model in
             Trip(
-                id: model.id,
                 name: model.name,
                 date: model.date,
-                photoData: model.photo,
+                ufPicture: model.UFPicture,
                 type: model.type,
                 duration: model.duration,
                 recurrence: model.recurrence,
