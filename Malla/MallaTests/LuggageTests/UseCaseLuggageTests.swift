@@ -46,11 +46,11 @@ struct UseCaseLuggageTests {
     
     @Test("It should update an existing luggage")
         func updateSuccess() async throws {
-            let existing = await Luggage(id: UUID(), name: "Antiga", liters: .s, occupation: 2.0)
+            let existing = Luggage(id: UUID(), name: "Antiga", liters: .s, occupation: 2.0)
             try await mockRepository.add(existing)
             
             let sut = await UpdateLuggageUseCase(luggageRepository: mockRepository)
-            let request = await UpdateLuggageRequest(id: existing.id, name: "  Nova  ", liters: .m, occupation: 5.0)
+            let request = UpdateLuggageRequest(id: existing.id, name: "  Nova  ", liters: .m, occupation: 5.0)
             
             _ = try await sut.updateLuggage(luggage: request)
             
@@ -81,7 +81,7 @@ struct UseCaseLuggageTests {
     
     @Test("It should delete an existing luggage")
         func deleteSuccess() async throws {
-            let existing = await Luggage(id: UUID(), name: "Mala", liters: .s, occupation: 2.0)
+            let existing = Luggage(id: UUID(), name: "Mala", liters: .s, occupation: 2.0)
             try await mockRepository.add(existing)
             
             let sut = await DeleteLuggageUseCase(luggageRepository: mockRepository)
@@ -95,7 +95,7 @@ struct UseCaseLuggageTests {
     
     @Test("It should get an existing luggage and throw notFound for unknown id")
         func getLuggage() async throws {
-            let existing = await Luggage(id: UUID(), name: "Mala", liters: .s, occupation: 2.0)
+            let existing = Luggage(id: UUID(), name: "Mala", liters: .s, occupation: 2.0)
             try await mockRepository.add(existing)
             
             let sut = await GetLuggageUseCase(luggageRepository: mockRepository)
@@ -108,3 +108,4 @@ struct UseCaseLuggageTests {
             }
         }
 }
+
