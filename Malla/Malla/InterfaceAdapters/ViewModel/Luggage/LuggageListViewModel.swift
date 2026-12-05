@@ -12,10 +12,6 @@ class LuggageListViewModel {
     private let get: GetLuggageUseCase
     
     var luggage: [Luggage] = []
-    let screenTitle: String = "Minha Bagagens"
-    let bannerTitle: String = "Cada mala uma história"
-    let bannerMessage: String = "Escolha e confirme os pertences que você irá levar."
-    let luggageTitle: String = "Bagagens"
     
     init(delete: DeleteLuggageUseCase, get: GetLuggageUseCase, luggage: [Luggage]) {
         self.delete = delete
