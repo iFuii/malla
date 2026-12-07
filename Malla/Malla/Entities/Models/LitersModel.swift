@@ -17,7 +17,10 @@
 
 import Foundation
 
-enum LitersModel: String, Codable {
+/// [ALTERADO] Base do Monge. `Hashable` (grade de seleção de tamanho) e `CaseIterable`
+/// (lista os 4 tamanhos sem repetir os casos na View). A imagem de cada tamanho é decisão de
+/// apresentação e fica em `LitersModel+Image.swift` (camada Controllers), não aqui.
+nonisolated enum LitersModel: String, Codable, Hashable, CaseIterable, Sendable {
     case s = "22L"
     case m = "40L"
     case l = "70L"

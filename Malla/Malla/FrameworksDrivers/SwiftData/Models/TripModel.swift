@@ -27,6 +27,15 @@ final class TripModel {
     var ufDestination: UFModel
     var origin: String
     var destination: String
+
+    // [NOVO] Campos opcionais com default `nil`: o SwiftData faz migração leve em bases já
+    // existentes (colunas novas anuláveis) e os testes que chamam `TripModel(...)` sem esses
+    // parâmetros continuam compilando.
+    // Checklist de ida/volta guardado como JSON de `[ChecklistItem]`. Motivo: `TripItemModel`
+    // (Monge) não tem estado "marcado" nem a noção de lista de ida e de volta.
+    var checklistData: Data? = nil
+    var returnChecklistData: Data? = nil
+    var isReturnCompleted: Bool? = nil
     
     
     
@@ -43,7 +52,10 @@ final class TripModel {
         ufOrigin: UFModel,
         ufDestination: UFModel,
         origin: String,
-        destination: String
+        destination: String,
+        checklistData: Data? = nil,
+        returnChecklistData: Data? = nil,
+        isReturnCompleted: Bool? = nil
     ) {
         self.id = id
         self.name = name
@@ -58,6 +70,9 @@ final class TripModel {
         self.ufDestination = ufDestination
         self.origin = origin
         self.destination = destination
+        self.checklistData = checklistData
+        self.returnChecklistData = returnChecklistData
+        self.isReturnCompleted = isReturnCompleted
     }
     
     
