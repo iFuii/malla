@@ -13,6 +13,7 @@ enum ItemsUseCaseError: LocalizedError {
     case emptyLuggage
     case emptyTrip
     case notFound
+    case emptyIds
 
     var errorDescription: String? {
         switch self {
@@ -21,6 +22,7 @@ enum ItemsUseCaseError: LocalizedError {
         case .emptyLuggage: "bagagem não encontrada"
         case .emptyTrip: "viagem não encontra"
         case .notFound: ""
+        case .emptyIds: "espero reseber um id"
         }
     }
 }

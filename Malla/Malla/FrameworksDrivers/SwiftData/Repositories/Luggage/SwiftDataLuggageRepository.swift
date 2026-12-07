@@ -50,6 +50,7 @@ actor SwiftDataLuggageRepository: LuggageRepository {
         luggageModel.name = luggage.name
         luggageModel.liters = luggage.liters
         luggageModel.occupation = luggage.occupation
+        luggageModel.typeRawValue = luggage.type.rawValue
         
         try modelContext.save()
     }
@@ -60,7 +61,8 @@ actor SwiftDataLuggageRepository: LuggageRepository {
         let fetchedLuggages = try modelContext.fetch(descriptor)
         
         let luggages: [Luggage] = fetchedLuggages.map{ model in
-            Luggage(id: model.id, name: model.name, liters: model.liters, occupation: model.occupation)
+            Luggage(id: model.id, name: model.name, liters: model.liters, occupation: model.occupation,
+                    type: LuggageType(rawValue: model.typeRawValue ?? "") ?? .rodinhas)
         }
         
         return luggages
@@ -74,7 +76,8 @@ actor SwiftDataLuggageRepository: LuggageRepository {
         let luggageModel = try modelContext.fetch(descriptor).first
         
         guard let luggage = luggageModel.map({
-            Luggage(id: $0.id, name: $0.name, liters: $0.liters, occupation: $0.occupation)
+            Luggage(id: $0.id, name: $0.name, liters: $0.liters, occupation: $0.occupation,
+                    type: LuggageType(rawValue: $0.typeRawValue ?? "") ?? .rodinhas)
         })else{
             throw LuggageError.notFound
         }

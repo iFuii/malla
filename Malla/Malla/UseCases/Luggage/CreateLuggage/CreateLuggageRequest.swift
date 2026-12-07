@@ -15,4 +15,6 @@ struct CreateLuggageRequest: Sendable {
     var name: String
     var liters: LitersModel
     var occupation: Double = 0.0
+    // [ALTERADO] tipo da bagagem (default mantém chamadas antigas compilando).
+    var type: LuggageType = .rodinhas
 }

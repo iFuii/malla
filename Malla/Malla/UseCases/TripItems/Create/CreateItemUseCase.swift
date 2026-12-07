@@ -8,6 +8,7 @@
 import Foundation
 
 struct CreateItemUseCase: CreateItemInputBoundary {
+    
     let repository: ItemsRepository
     let idLuggage: UUID
 

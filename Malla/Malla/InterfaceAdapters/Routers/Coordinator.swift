@@ -6,6 +6,7 @@
 //
 import SwiftUI
 import Observation
+import UIKit
 
 /// Maneges tab-based navigation stacks and modal sheet presentation across the app.
 ///

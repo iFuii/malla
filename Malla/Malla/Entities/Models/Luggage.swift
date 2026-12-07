@@ -16,11 +16,13 @@ nonisolated struct Luggage: Identifiable, Sendable {
     var name: String
     var liters: LitersModel
     var occupation: Double
+    var type: LuggageType
     
-    init(id: UUID, name: String, liters: LitersModel, occupation: Double) {
+    init(id: UUID, name: String, liters: LitersModel, occupation: Double, type: LuggageType = .rodinhas) {
         self.id = id
         self.name = name
         self.liters = liters
         self.occupation = occupation
+        self.type = type
     }
 }

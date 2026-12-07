@@ -29,7 +29,9 @@ class UpdateLuggageUseCase: UpdateLuggageInputBoundary {
         
         let trimmedName = luggage.name.trimmingCharacters(in: .whitespacesAndNewlines)
         
-        let luggageEntity = Luggage(id: luggage.id, name: trimmedName, liters: luggage.liters, occupation: luggage.occupation)
+        // [ALTERADO] repassa o tipo da bagagem para a entidade.
+        let luggageEntity = Luggage(id: luggage.id, name: trimmedName, liters: luggage.liters,
+                                    occupation: luggage.occupation, type: luggage.type)
         
         try await luggageRepository.update(luggageEntity)
         return LuggageResponse(id: luggage.id, name: trimmedName, liters: luggage.liters, occupation: luggage.occupation)

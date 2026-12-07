@@ -14,20 +14,28 @@ final class TripModel {
     var id: UUID
     var name: String
     var date: Date
-    var photo: Data
+    var UFPicture: UFModel
     var type: TripType
     var luggage: [UUID]?
-    var itens: [ItemModel]?
     
     @Relationship(deleteRule: .cascade, inverse: \ReminderModel.trip)
     var reminders: [ReminderModel]? = []
     
     var duration: Int
     var recurrence: RecurrenceModel?
-    var ufOrigin:  UFModel
+    var ufOrigin: UFModel
     var ufDestination: UFModel
     var origin: String
     var destination: String
+
+    // [NOVO] Campos opcionais com default `nil`: o SwiftData faz migração leve em bases já
+    // existentes (colunas novas anuláveis) e os testes que chamam `TripModel(...)` sem esses
+    // parâmetros continuam compilando.
+    // Checklist de ida/volta guardado como JSON de `[ChecklistItem]`. Motivo: `TripItemModel`
+    // (Monge) não tem estado "marcado" nem a noção de lista de ida e de volta.
+    var checklistData: Data? = nil
+    var returnChecklistData: Data? = nil
+    var isReturnCompleted: Bool? = nil
     
     
     
@@ -35,25 +43,26 @@ final class TripModel {
         id: UUID,
         name: String,
         date: Date,
-        photo: Data,
+        UFPicture: UFModel,
         type: TripType,
         luggage: [UUID]? = nil,
-        itens: [ItemModel],
         reminders: [ReminderModel]? = nil,
         duration: Int,
         recurrence: RecurrenceModel? = nil,
         ufOrigin: UFModel,
         ufDestination: UFModel,
         origin: String,
-        destination: String
+        destination: String,
+        checklistData: Data? = nil,
+        returnChecklistData: Data? = nil,
+        isReturnCompleted: Bool? = nil
     ) {
         self.id = id
         self.name = name
         self.date = date
-        self.photo = photo
+        self.UFPicture = UFPicture
         self.type = type
         self.luggage = luggage
-        self.itens = itens
         self.reminders = reminders
         self.duration = duration
         self.recurrence = recurrence
@@ -61,6 +70,9 @@ final class TripModel {
         self.ufDestination = ufDestination
         self.origin = origin
         self.destination = destination
+        self.checklistData = checklistData
+        self.returnChecklistData = returnChecklistData
+        self.isReturnCompleted = isReturnCompleted
     }
     
     

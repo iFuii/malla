@@ -20,7 +20,7 @@ final class TripItemModel {
     var luggage: TripLuggageModel?
 
     init(id: UUID,name: String, quantity: Int = 1, size: Double? = nil, isEssencial: Bool = false) {
-        self.id = UUID()
+        self.id = id
         self.name = name
         self.quantity = quantity
         self.size = size

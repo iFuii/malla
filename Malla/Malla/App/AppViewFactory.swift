@@ -1,57 +1,99 @@
+//
+//  AppViewFactory.swift
+//  Malla
+//
+//  Created by Felipe Colares Cardoso on 30/11/26.
+//
+
 import SwiftUI
 
-/// Monta cada tela com suas dependências. Não controla navegação.
+/// Composition Root das telas: é o ÚNICO lugar que conhece Use Cases concretos e monta
+/// ViewModels + Views. As Views recebem o ViewModel pronto e nunca criam dependências.
+///
+/// [ALTERADO] Os TODOs/placeholders foram substituídos pelas telas reais; `makeTripListPresenter`
+/// virou `makeTripListViewModel` (renomeado junto com a classe). Cada rota nova do `AppRouter`
+/// tem seu `case`.
 struct AppViewFactory {
 
     let dependencies: AppDependencies
 
-    // MARK: Presenters
+    // MARK: Use Cases (sempre expostos pelo tipo do protocolo / InputBoundary)
 
-    func makeTripListPresenter() -> TripListPresenter {
-        TripListPresenter(
-            getTrips: GetTripsUseCase(
-                repository: dependencies.tripRepository
-            )
-        )
+    private var getTrips: any GetTripInputBoudary { GetTripsUseCase(repository: dependencies.tripRepository) }
+    private var deleteTrip: any DeleteTripInputBoudary { DeleteTripUseCase(repository: dependencies.tripRepository) }
+    private var updateTrip: any UpdateTripInputBoundary { UpdateTripUseCase(repository: dependencies.tripRepository) }
+    private var searchTrips: any SearchTripsInputBoundary { SearchTripsUseCase(repository: dependencies.tripRepository) }
+    private var createTrip: any CreateTripInputBoundary {
+        CreateTripUseCase(reminderRepository: dependencies.reminderRepository,
+                          tripRepository: dependencies.tripRepository)
+    }
+
+    private var getLuggage: any GetLuggageInputBoundary { GetLuggageUseCase(luggageRepository: dependencies.luggageRepository) }
+    private var deleteLuggage: any DeleteLuggageInputBoundary { DeleteLuggageUseCase(luggageRepository: dependencies.luggageRepository) }
+    private var createLuggage: any CreateLuggageInputBoundary { CreateLuggageUseCase(luggageRepository: dependencies.luggageRepository) }
+    private var updateLuggage: any UpdateLuggageInputBoundary { UpdateLuggageUseCase(luggageRepository: dependencies.luggageRepository) }
+
+    // MARK: ViewModels
+
+    func makeTripListViewModel() -> TripListViewModel {
+        TripListViewModel(getTrips: getTrips, deleteTrip: deleteTrip)
+    }
+
+    func makePlanTripViewModel(tripID: UUID?) -> PlanTripViewModel {
+        PlanTripViewModel(tripID: tripID, getTrips: getTrips, createTrip: createTrip,
+                          updateTrip: updateTrip, getLuggage: getLuggage)
+    }
+
+    func makeChecklistViewModel(tripID: UUID) -> ChecklistViewModel {
+        ChecklistViewModel(tripID: tripID, getTrips: getTrips, updateTrip: updateTrip, getLuggage: getLuggage)
+    }
+
+    func makeLuggageListViewModel() -> LuggageListViewModel {
+        LuggageListViewModel(delete: deleteLuggage, get: getLuggage)
+    }
+
+    func makeSaveLuggageViewModel(luggageID: UUID?) -> SaveLuggageViewModel {
+        SaveLuggageViewModel(update: updateLuggage, create: createLuggage, existingItem: nil,
+                             luggageID: luggageID, get: getLuggage)
+    }
+
+    func makeSearchViewModel() -> SearchViewModel {
+        SearchViewModel(searchTrips: searchTrips, getLuggage: getLuggage)
     }
 
     // MARK: Views
-    // TODO: Retirar os placeholders e inserir as telas do app seguindo os parâmetros da arquitetura do projeto
+
     @ViewBuilder
     func makeView(for route: AppRouter) -> some View {
 
         switch route {
 
         case .tripHome:
-
-            TripListView(
-                presenter: makeTripListPresenter()
-            )
+            TripListView(viewModel: makeTripListViewModel())
 
         case .luggageHome:
-
-            BagsView()
+            LuggageListView(viewModel: makeLuggageListViewModel())
 
         case .createTrip:
-        
-            PlaceholderView(
-                title: "Nova Viagem",
-                description: "Implementar formulário de criação de viagem."
-            )
+            PlanTripView(viewModel: makePlanTripViewModel(tripID: nil))
+
+        case .editTrip(let id):
+            PlanTripView(viewModel: makePlanTripViewModel(tripID: id))
 
         case .tripDetails(let id):
+            ChecklistView(viewModel: makeChecklistViewModel(tripID: id))
 
-            PlaceholderView(
-                title: "Detalhes da Viagem",
-                description: "Implementar checklist e detalhes da viagem. ID: \(id)"
-            )
+        case .packingDone:
+            PackingDoneView()
 
         case .bagDetails(let id):
+            LuggageFormView(viewModel: makeSaveLuggageViewModel(luggageID: id))
 
-            PlaceholderView(
-                title: "Detalhes da Bagagem",
-                description: "Implementar detalhes da bagagem. ID: \(id)"
-            )
+        case .createBag:
+            LuggageFormView(viewModel: makeSaveLuggageViewModel(luggageID: nil))
+
+        case .search:
+            SearchTripsView(viewModel: makeSearchViewModel())
         }
     }
 }

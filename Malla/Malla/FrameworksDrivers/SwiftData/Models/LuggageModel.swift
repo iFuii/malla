@@ -19,11 +19,15 @@ final class LuggageModel {
     var name: String
     var liters: LitersModel
     var occupation: Double
+    // [NOVO] Tipo da bagagem (`LuggageType.rawValue`). Guardado como String opcional para não
+    // exigir migração manual: bagagens antigas (sem valor) viram `.rodinhas` ao ler.
+    var typeRawValue: String?
     
-    init(id: UUID, name: String, liters: LitersModel, occupation: Double) {
+    init(id: UUID, name: String, liters: LitersModel, occupation: Double, type: LuggageType = .rodinhas) {
         self.id = id
         self.name = name
         self.liters = liters
         self.occupation = occupation
+        self.typeRawValue = type.rawValue
     }
 }
