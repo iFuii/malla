@@ -22,18 +22,19 @@ struct Trip: Identifiable, Equatable, Sendable {
     let destination: String
     
     init(
+        id: UUID = UUID(),
         name: String,
         date: Date,
         ufPicture: UFModel,
         type: TripType,
         duration: Int,
-        recurrence: RecurrenceModel?,
+        recurrence: RecurrenceModel? = nil,
         ufOrigin: UFModel,
         ufDestination: UFModel,
         origin: String,
         destination: String
     ) {
-        self.id = UUID()
+        self.id = id
         self.name = name
         self.date = date
         self.ufPicture = ufPicture
