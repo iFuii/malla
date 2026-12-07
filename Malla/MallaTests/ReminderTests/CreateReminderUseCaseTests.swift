@@ -23,7 +23,7 @@ struct CreateReminderUseCaseTests {
         return (sut, reminderRepo, tripRepo)
     }
     
-    private func makeTrip(id: UUID = UUID()) -> Trip {
+    private func makeTrip() -> Trip {
         Trip(
             name: "Viagem Teste",
             date: Calendar.current.date(byAdding: .day, value: 10, to: .now)!,
@@ -41,8 +41,8 @@ struct CreateReminderUseCaseTests {
     @Test("It should create a reminder with trimmed title when data is valid")
     func createSuccess() async throws {
         let (sut, reminderRepo, tripRepo) = makeSUT()
-        let tripID = UUID()
-        await tripRepo.setTrips([makeTrip(id: tripID)])
+        let trip = makeTrip()
+        await tripRepo.setTrips([trip])
         
         let futureDate = Calendar.current.date(byAdding: .day, value: 1, to: .now)!
         let reminderID = UUID()
@@ -52,15 +52,15 @@ struct CreateReminderUseCaseTests {
             time: futureDate,
             title: "do checkin",
             reminderDescription: nil,
-            tripID: tripID
+            tripID: trip.id
         )
         
         let response = try await sut.createReminder(reminder: request)
         let savedReminders = await reminderRepo.createdReminders
         
         #expect(response.id == reminderID)
-        #expect(response.title == "Fazer check-in no voo")
-        #expect(response.tripID == tripID)
+        #expect(response.title == "do checkin")
+        #expect(response.tripID == trip.id)
         #expect(savedReminders.count == 1)
         #expect(savedReminders.first?.title == "do checkin")
         #expect(savedReminders.first?.reminderDescription == "")
@@ -69,20 +69,20 @@ struct CreateReminderUseCaseTests {
     @Test("It should throw emptyTitle when title has only whitespace")
     func createWithEmptyTitle() async {
         let (sut, reminderRepo, tripRepo) = makeSUT()
-        let tripID = UUID()
-        await tripRepo.setTrips([makeTrip(id: tripID)])
+        let trip = makeTrip()
+        await tripRepo.setTrips([trip])
         
         let futureDate = Calendar.current.date(byAdding: .day, value: 1, to: .now)!
         let request = CreateReminderRequest(
             id: UUID(),
             date: futureDate,
             time: futureDate,
-            title: "test",
+            title: "   \n\t  ",
             reminderDescription: "description",
-            tripID: tripID
+            tripID: trip.id
         )
         
-        async #expect(throws: ReminderError.emptyTitle) {
+        await #expect(throws: ReminderError.emptyTitle) {
             try await sut.createReminder(reminder: request)
         }
         
@@ -93,8 +93,8 @@ struct CreateReminderUseCaseTests {
     @Test("It should throw dateNotAllowed when scheduled date is in the past")
     func createWithPastDate() async {
         let (sut, reminderRepo, tripRepo) = makeSUT()
-        let tripID = UUID()
-        await tripRepo.setTrips([makeTrip(id: tripID)])
+        let trip = makeTrip()
+        await tripRepo.setTrips([trip])
         
         let pastDate = Calendar.current.date(byAdding: .day, value: -1, to: .now)!
         let request = CreateReminderRequest(
@@ -103,10 +103,10 @@ struct CreateReminderUseCaseTests {
             time: pastDate,
             title: "late reminder",
             reminderDescription: "desc",
-            tripID: tripID
+            tripID: trip.id
         )
         
-        async #expect(throws: ReminderError.dateNotAllowed) {
+        await #expect(throws: ReminderError.dateNotAllowed) {
             try await sut.createReminder(reminder: request)
         }
         
@@ -117,7 +117,7 @@ struct CreateReminderUseCaseTests {
     @Test("It should throw tripNotFound when tripID does not exist")
     func createWithNonExistentTrip() async {
         let (sut, reminderRepo, tripRepo) = makeSUT()
-        await tripRepo.setTrips([makeTrip(id: UUID())])
+        await tripRepo.setTrips([makeTrip()])
         
         let futureDate = Calendar.current.date(byAdding: .day, value: 1, to: .now)!
         let request = CreateReminderRequest(
@@ -129,7 +129,7 @@ struct CreateReminderUseCaseTests {
             tripID: UUID()
         )
         
-        async #expect(throws: ReminderError.tripNotFound) {
+        await #expect(throws: ReminderError.tripNotFound) {
             try await sut.createReminder(reminder: request)
         }
         

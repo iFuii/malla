@@ -73,7 +73,7 @@ struct SwiftDataTripRepositoryTests {
         #expect(savedModel.recurrence == .none)
         #expect(savedModel.ufOrigin == .ac)
         #expect(savedModel.ufDestination == .al)
-        #expect(savedModel.origin == "São Paulo")
+        #expect(savedModel.origin == "Rio Branco")
         #expect(savedModel.destination == "Maceió")
     }
     
