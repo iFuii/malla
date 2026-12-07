@@ -15,9 +15,6 @@ class UpdateLuggageUseCase: UpdateLuggageInputBoundary {
     }
     
     func updateLuggage(luggage: UpdateLuggageRequest) async throws -> LuggageResponse {
-        if luggage.id.uuidString.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            throw LuggageError.InvalidID
-        }
         if luggage.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             throw LuggageError.emptyName
         }

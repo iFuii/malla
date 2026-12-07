@@ -7,10 +7,16 @@
 
 import SwiftUI
 
-struct RootView: View {
+struct RootView<Destination: View>: View {
 
     @Environment(Coordinator.self)
     private var coordinator
+
+    private let destination: (AppRouter) -> Destination
+
+    init(@ViewBuilder destination: @escaping (AppRouter) -> Destination) {
+        self.destination = destination
+    }
 
     var body: some View {
 
@@ -24,13 +30,13 @@ struct RootView: View {
                 path: $navigation.tripPath
             ) {
 
-                coordinator.build(.tripHome)
+                destination(.tripHome)
 
                     .navigationDestination(
                         for: AppRouter.self
                     ) { route in
 
-                        coordinator.build(route)
+                        destination(route)
                     }
             }
             .tabItem {
@@ -47,13 +53,13 @@ struct RootView: View {
                 path: $navigation.luggagePath
             ) {
 
-                coordinator.build(.luggageHome)
+                destination(.luggageHome)
 
                     .navigationDestination(
                         for: AppRouter.self
                     ) { route in
 
-                        coordinator.build(route)
+                        destination(route)
                     }
             }
             .tabItem {
@@ -84,5 +90,8 @@ struct RootView: View {
             .tag(TabModel.search)
         }
         .tint(.primary)
+        .sheet(item: $navigation.sheet) { route in
+            destination(route)
+        }
     }
 }

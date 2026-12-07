@@ -7,7 +7,6 @@
 
 import Foundation
 
-
 protocol DeleteReminderInputBoundary: Sendable {
     func deleteReminder(id: UUID) async throws
 }

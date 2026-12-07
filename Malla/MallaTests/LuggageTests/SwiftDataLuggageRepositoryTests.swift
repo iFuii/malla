@@ -24,7 +24,6 @@ struct SwiftDataLuggageRepositoryTests {
         
         let savedLuggage = try luggageMock.seedLuggage(in: container)
         try await repository.add(savedLuggage)
-        
         let savedID = try luggageMock.fetchFirstLuggageID(in: container)
         let fetched = try await repository.getLuggage(id: savedID)
 

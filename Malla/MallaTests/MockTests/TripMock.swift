@@ -40,7 +40,7 @@ public class TripMock {
             date: Date(),
             photo: Data(),
             type: .freeTime,
-            itens: [ItemModel(name: "Item test", quantity: 5, isInLuggage: true, isEssencial: false)],
+            itens: [ItemModel(name: "Item test", quantity: 5, isEssencial: false)],
             duration: 10,
             ufOrigin: .ac,
             ufDestination: .al,

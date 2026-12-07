@@ -12,19 +12,19 @@ actor SwiftDataLuggageRepository: LuggageRepository {
     
     func add(_ luggage: Luggage) async throws {
             
-            let model = LuggageModel(
-                id: luggage.id,
-                name: luggage.name,
-                liters: luggage.liters,
-                occupation: luggage.occupation,
-            )
-        
+        let model = LuggageModel(
+            id: luggage.id,
+            name: luggage.name,
+            liters: luggage.liters,
+            occupation: luggage.occupation,
+        )
+    
 
+    
         
-            
-            modelContext.insert(model)
-            try modelContext.save()
-        }
+        modelContext.insert(model)
+        try modelContext.save()
+    }
     
     func delete(id: UUID) async throws {
         let targetId = id
@@ -55,15 +55,30 @@ actor SwiftDataLuggageRepository: LuggageRepository {
     }
     
     
+    func getAllLuggages() async throws -> [Luggage]? {
+        let descriptor = FetchDescriptor<LuggageModel>()
+        let fetchedLuggages = try modelContext.fetch(descriptor)
+        
+        let luggages: [Luggage] = fetchedLuggages.map{ model in
+            Luggage(id: model.id, name: model.name, liters: model.liters, occupation: model.occupation)
+        }
+        
+        return luggages
+    }
+    
     func getLuggage(id: UUID) async throws -> Luggage? {
         let targetId = id
         let descriptor = FetchDescriptor<LuggageModel>(
             predicate: #Predicate { $0.id == targetId}
         )
-        guard let luggageModel = try modelContext.fetch(descriptor).first else {
+        let luggageModel = try modelContext.fetch(descriptor).first
+        
+        guard let luggage = luggageModel.map({
+            Luggage(id: $0.id, name: $0.name, liters: $0.liters, occupation: $0.occupation)
+        })else{
             throw LuggageError.notFound
         }
-        return await Luggage(id: luggageModel.id, name: luggageModel.name, liters: luggageModel.liters, occupation: luggageModel.occupation)
+        return luggage
     }
     
     
