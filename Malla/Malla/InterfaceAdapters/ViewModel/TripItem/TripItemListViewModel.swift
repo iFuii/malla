@@ -14,6 +14,9 @@ class TripItemListViewModel{
     
     
     
-    
+    init(delete: DeleteTripItemUseCase, luggage: Luggage?) {
+        self.delete = delete
+        self.luggage = luggage
+    }
 }
 
