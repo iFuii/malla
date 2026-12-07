@@ -7,7 +7,13 @@
 
 import Foundation
 
-enum UFModel: String, Codable{
+/// [ALTERADO] Base do Monge (mesmos casos e rawValues, nada removido). Mudanças:
+/// - `CaseIterable` + `Identifiable` + `Sendable`: alimentam o Picker de estado (UF) do
+///   formulário de viagem sem lista manual.
+/// - `abbreviation`: sigla exibida no seletor ("SP", "MG"...).
+/// - `photoAssetName`: nome do imageset da foto do estado, tratando o caso em que o nome do
+///   asset difere do `assetName` calculado (Goiás está como "goiais" no catálogo de imagens).
+nonisolated enum UFModel: String, Codable, CaseIterable, Identifiable, Sendable {
     case ac = "Acre"
     case al = "Alagoas"
     case ap = "Amapá"
@@ -35,11 +41,27 @@ enum UFModel: String, Codable{
     case sp = "São Paulo"
     case se = "Sergipe"
     case to = "Tocantins"
-    
+
+    var id: String { rawValue }
+
+    /// Sigla oficial da UF, derivada do nome do case (`.sp` → "SP").
+    var abbreviation: String { String(describing: self).uppercased() }
+
+    /// Nome "padrão" do imageset (sem acento, minúsculo, com hífen).
     var assetName: String {
         rawValue
             .folding(options: .diacriticInsensitive, locale: .current)
             .lowercased()
             .replacingOccurrences(of: " ", with: "-")
+    }
+
+    /// Nome do imageset da foto do estado em `Assets.xcassets/Images/Photos`.
+    /// CORREÇÃO: o catálogo tem `goiais.imageset` (typo) enquanto `assetName` gera "goias".
+    /// Se um dia o imageset for renomeado para "goias", basta remover este `switch`.
+    var photoAssetName: String {
+        switch self {
+        case .go: return "goiais"
+        default: return assetName
+        }
     }
 }

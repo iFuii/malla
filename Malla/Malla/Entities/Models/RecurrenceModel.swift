@@ -6,7 +6,8 @@
 //
 import Foundation
 
-enum RecurrenceModel: Codable, Hashable{
+/// [ALTERADO] `nonisolated` + `Sendable`: `Trip` (Sendable) guarda uma `RecurrenceModel`.
+nonisolated enum RecurrenceModel: Codable, Hashable, Sendable {
     case daily
     case weekly(weekday: Int)
     case monthly(day: Int)

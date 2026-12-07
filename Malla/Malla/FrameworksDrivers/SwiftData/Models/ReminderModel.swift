@@ -16,6 +16,9 @@ final class ReminderModel{
     var time: Date
     var title: String
     var reminderDescription: String?
+    // [NOVO] Antecedência do alerta (`TripReminderOffset.rawValue`). Opcional para não quebrar
+    // bases já criadas nem os testes que constroem `ReminderModel` sem esse campo.
+    var offsetRawValue: String?
     var trip: TripModel
     
     
@@ -25,7 +28,8 @@ final class ReminderModel{
         time: Date,
         title: String,
         reminderDescription: String? = nil,
-        trip: TripModel
+        trip: TripModel,
+        offsetRawValue: String? = nil
     ) {
         self.id = id
         self.date = date
@@ -33,6 +37,7 @@ final class ReminderModel{
         self.title = title
         self.reminderDescription = reminderDescription
         self.trip = trip
+        self.offsetRawValue = offsetRawValue
     }
     
 }
