@@ -7,7 +7,18 @@
 
 import Foundation
 
-
+/// [ALTERADO] Base do Júlio (mesmo init, mesmo protocolo `CreateTripInputBoundary`).
+/// Correções feitas:
+/// 1. A validação de data comparava `combine(date:)` (que zera a hora → meia-noite de hoje) com
+///    `Date.now`; assim, uma viagem que começa HOJE sempre caía em `dateNotAllowed`.
+///    Agora compara com o início do dia de hoje.
+/// 2. O use case recriava a viagem com `Trip(...)` campo a campo, o que (a) gerava um id novo —
+///    a tela navegava para um id que não existia no banco — e (b) descartava os campos novos
+///    (bagagens, lembretes, checklist). Agora a entidade recebida é gravada com o nome já "trimado".
+/// 3. Removido o `let savedTrip = ...` que nunca era usado (warning).
+/// `reminderRepository` foi mantido no init (contrato do Júlio): lembretes avulsos continuam
+/// possíveis via `ReminderRepository`; os lembretes do formulário viajam dentro de `Trip` e são
+/// gravados no mesmo `save()` da viagem (uma única transação).
 final class CreateTripUseCase: CreateTripInputBoundary, Sendable {
     
     private let reminderRepository: any ReminderRepository
@@ -33,35 +44,22 @@ final class CreateTripUseCase: CreateTripInputBoundary, Sendable {
         return calendar.date(from: combined) ?? date
     }
     
-    
-    
     func createTrip(_ trip: Trip) async throws {
         let trimmedTitle = trip.name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedTitle.isEmpty else {
             throw TripError.emptyName
         }
         
+        // [CORREÇÃO] compara dia com dia (hoje é permitido).
         let scheduledDate = combine(date: trip.date)
-        guard scheduledDate >= Date.now else {
+        guard scheduledDate >= Calendar.current.startOfDay(for: Date.now) else {
             throw TripError.dateNotAllowed
         }
         
-        let tripEntity = Trip(
-            name: trip.name,
-            date: trip.date,
-            ufPicture: trip.ufPicture,
-            type: trip.type,
-            duration: trip.duration, 
-            recurrence: trip.recurrence,
-            ufOrigin: trip.ufOrigin,
-            ufDestination: trip.ufDestination,
-            origin: trip.origin,
-            destination: trip.destination
-        )
+        // [CORREÇÃO] preserva id + campos novos; só normaliza o nome.
+        var tripEntity = trip
+        tripEntity.name = trimmedTitle
         
-        let savedTrip = try await tripRepository.create(tripEntity)
-        
+        try await tripRepository.create(tripEntity)
     }
-
-    
 }

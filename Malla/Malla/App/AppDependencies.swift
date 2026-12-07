@@ -1,15 +1,30 @@
-import Foundation
+//
+//  AppDependencies.swift
+//  Malla
+//
+//  Created by Felipe Colares Cardoso on 03/12/26.
+//
 
-/// Composition Root: único lugar que escolhe as implementações concretas.
+import Foundation
+import SwiftData
+
+/// Dependências concretas do app (camada Frameworks & Drivers entrando pela Composition Root).
+///
+/// [ALTERADO] Antes só tinha `tripRepository` apontando para `EmptyTripRepository` (TODO). Agora usa
+/// os repositórios SwiftData reais do Júlio (viagem, lembrete) e do Leonardo (bagagem), todos
+/// criados a partir do MESMO `ModelContainer` do app.
+/// `EmptyTripRepository` continua no projeto para previews/testes.
 struct AppDependencies {
 
-    let tripRepository: TripRepository
+    let tripRepository: any TripRepository
+    let luggageRepository: any LuggageRepository
+    let reminderRepository: any ReminderRepository
 
-    /// Dependências usadas pelo app em execução.
-    static var live: AppDependencies {
+    static func live(modelContainer: ModelContainer) -> AppDependencies {
         AppDependencies(
-            // TODO: Trocar quando existir o SwiftDataTripRepository.
-            tripRepository: EmptyTripRepository()
+            tripRepository: SwiftDataTripRepository(modelContainer: modelContainer),
+            luggageRepository: SwiftDataLuggageRepository(modelContainer: modelContainer),
+            reminderRepository: SwiftDataReminderRepository(modelContainer: modelContainer)
         )
     }
 }
