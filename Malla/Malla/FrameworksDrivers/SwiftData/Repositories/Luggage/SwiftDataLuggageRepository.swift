@@ -18,10 +18,6 @@ actor SwiftDataLuggageRepository: LuggageRepository {
                 liters: luggage.liters,
                 occupation: luggage.occupation,
             )
-        
-
-        
-            
             modelContext.insert(model)
             try modelContext.save()
         }
