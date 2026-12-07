@@ -7,6 +7,10 @@
 import Foundation
 import SwiftData
 
+/// A SwiftData-backed implementation of ``LuggageRepository``.
+///
+/// Annotated with `@ModelActor` so all database reads, writes, and mappings between
+/// ``Luggage`` and ``LuggageModel`` execute safely off the main thread.
 @ModelActor
 actor SwiftDataLuggageRepository: LuggageRepository {
     

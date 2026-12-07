@@ -6,8 +6,11 @@
 //
 
 import Foundation
-import SwiftUI
 
+/// A domain entity representing a luggage item.
+///
+/// `Luggage` is a lightweight, thread-safe value type used across the domain and presentation layers
+/// instead of the SwiftData persistence model ``LuggageModel``.
 nonisolated struct Luggage: Identifiable, Sendable {
     var id: UUID
     var name: String

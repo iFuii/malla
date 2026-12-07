@@ -8,6 +8,10 @@
 import SwiftData
 import Foundation
 
+/// A SwiftData persistence model representing a luggage item in the database.
+///
+/// `LuggageModel` is used exclusively within the data layer for local storage.
+/// Avoid using it directly in the domain or presentation layers—map it to ``Luggage`` instead.
 @Model
 final class LuggageModel {
     
