@@ -15,12 +15,18 @@ enum AppRouter: Hashable, Identifiable {
 
     //  Trips
 
+    // [ALTERADO] novas rotas: editar viagem, tela "Boa Viagem!" e busca.
     case createTrip
+    case editTrip(UUID)
     case tripDetails(UUID)
+    case packingDone
+    case search
 
     //  Baggages
 
     case bagDetails(UUID)
+    // [NOVO] criação de bagagem em sheet (atalho dentro de Planejar Viagem e em Bagagens).
+    case createBag
 
     var id: String {
         String(describing: self)

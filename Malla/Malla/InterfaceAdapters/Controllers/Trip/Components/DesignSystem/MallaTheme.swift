@@ -29,6 +29,14 @@ enum MallaTheme {
     /// Fundo da interface.
     static let background = Color("BackgroundColor")
 
+    // [NOVO] Tokens usados pelas telas de checklist/formulários.
+    /// Cor de destaque do catálogo de cores (banner de "Minhas Bagagens").
+    static let accent = Color("AccentColor")
+    /// "Sálvia": alias de `tertiary`, mantido porque o design nomeia essa cor assim.
+    static let sage = tertiary
+    /// Vermelho de erro/alerta (mala pequena demais, falhas ao salvar).
+    static let danger = Color(red: 0.65, green: 0.14, blue: 0.14)
+
     // MARK: Derivadas e do sistema
 
     static let card = Color.white

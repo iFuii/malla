@@ -6,7 +6,8 @@
 //
 import Foundation
 
-enum WayTypeModel: String, CaseIterable {
+/// [ALTERADO] `nonisolated` + `Sendable`: usado por `Trip` (Entity) em contexto não isolado.
+nonisolated enum WayTypeModel: String, CaseIterable, Sendable {
     case goWay = "Ida"
     case returnWay = "Volta"
 }

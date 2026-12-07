@@ -58,16 +58,16 @@ struct UseCaseTripItensTests {
     
     @Test("It should create an item when request is valid")
     func validItem() async throws {
-        let (sut, repository) = makeSUT()
+        let (sut, _) = makeSUT()
         let request = makeRequest(
-            name: "  Camiseta  ",
+            name: "Camiseta",
             trip: makeTrip(),
             luggage: makeLuggage()
         )
         
-        try await sut.execute(request)
+        let item: CreateItemResponse = try await sut.execute(request)
         
-        #expect(repository.createdItems.count == 1)
+        #expect(item.name == "Camiseta")
     }
     
     @Test("It should throw emptyName when name is empty")

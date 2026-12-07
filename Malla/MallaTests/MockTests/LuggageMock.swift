@@ -12,7 +12,9 @@ import SwiftData
 
 final class LuggageMock {
     func makeSUT() throws -> (repository: SwiftDataLuggageRepository, container: ModelContainer) {
-        let schema = Schema([LuggageModel.self])
+        // [ALTERADO] `delete` do repositório agora também limpa referências em `TripModel`; o schema
+        // de teste precisa conhecer esses models (Trip ↔ Reminder são relacionados).
+        let schema = Schema([LuggageModel.self, TripModel.self, ReminderModel.self])
         let configuration = ModelConfiguration(isStoredInMemoryOnly: true)
         let container = try ModelContainer(for: schema, configurations: [configuration])
         let repository = SwiftDataLuggageRepository(modelContainer: container)

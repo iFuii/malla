@@ -11,7 +11,7 @@ import Testing
 
 final class MockLuggageRepository: LuggageRepository {
     func getAllLuggages() async throws -> [Malla.Luggage]? {
-        for _ in addedLuggages {
+        for luggage in addedLuggages {
             return addedLuggages
         }
         return nil
@@ -24,12 +24,8 @@ final class MockLuggageRepository: LuggageRepository {
     }
     
     func delete(id: UUID) async throws {
-        guard let index = addedLuggages.firstIndex(where: { $0.id == id }) else {
-            throw LuggageError.notFound
-        }
-        addedLuggages.remove(at: index)
+        addedLuggages.removeAll(where: { $0.id == id })
     }
-    
     func update(_ luggage: Luggage) async throws {
         guard let index = addedLuggages.firstIndex(where: { $0.id == luggage.id }) else {
             throw LuggageError.notFound

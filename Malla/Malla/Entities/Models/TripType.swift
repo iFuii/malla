@@ -7,9 +7,11 @@
 
 import Foundation
 
-enum TripType: String, Codable, Hashable{
+/// [ALTERADO] `CaseIterable` + `Identifiable` + `Sendable` para os filtros/seletores de motivo
+/// (`ForEach(TripType.allCases)`) sem listar os casos à mão em cada tela.
+nonisolated enum TripType: String, Codable, Hashable, CaseIterable, Identifiable, Sendable {
     case freeTime = "Lazer"
     case work = "Trabalho"
-}
- 
 
+    var id: String { rawValue }
+}

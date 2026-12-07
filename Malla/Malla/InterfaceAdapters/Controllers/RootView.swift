@@ -7,6 +7,8 @@
 
 import SwiftUI
 
+// [ALTERADO] Base do Felipe com: splash inicial, aba Buscar real (antes placeholder), busca
+// (`searchable`) ligada ao `Coordinator`, sheet de criação de bagagem e fechar teclado ao tocar fora.
 struct RootView<Destination: View>: View {
 
     @Environment(Coordinator.self)
@@ -22,9 +24,13 @@ struct RootView<Destination: View>: View {
 
         @Bindable var navigation = coordinator
 
-        TabView(selection: $navigation.currentTab) {
+        ZStack {
+            if coordinator.isShowingSplash {
+                SplashView().transition(.opacity)
+            } else {
+                TabView(selection: $navigation.currentTab) {
 
-            // MARK: Viagens
+                    // MARK: Viagens
 
             NavigationStack(
                 path: $navigation.tripPath
@@ -47,7 +53,7 @@ struct RootView<Destination: View>: View {
             }
             .tag(TabModel.trip)
 
-            // MARK: Bagagens
+                    // MARK: Bagagens
 
             NavigationStack(
                 path: $navigation.luggagePath
@@ -70,16 +76,13 @@ struct RootView<Destination: View>: View {
             }
             .tag(TabModel.luggage)
 
-            // MARK: Busca (futura)
+                    // MARK: Busca
 
             NavigationStack(
                 path: $navigation.searchPath
             ) {
 
-                PlaceholderView(
-                    title: "Buscar",
-                    description: "Implementar busca de itens e bagagens."
-                )
+                destination(.search)
             }
             .tabItem {
                 Label(
@@ -88,10 +91,28 @@ struct RootView<Destination: View>: View {
                 )
             }
             .tag(TabModel.search)
+                }
+                .tint(.primary)
+                .searchable(text: $navigation.searchText,
+                            isPresented: $navigation.isSearchPresented,
+                            prompt: "Viagens e bagagens")
+                .onChange(of: navigation.currentTab) { _, tab in
+                    navigation.isSearchPresented = (tab == .search)
+                }
+                .sheet(item: $navigation.sheet) { route in
+                    NavigationStack { destination(route) }
+                        .presentationDetents([.large])
+                        .presentationDragIndicator(.visible)
+                }
+                .onAppear {
+                    DispatchQueue.main.async { KeyboardDismissal.install() }
+                }
+            }
         }
-        .tint(.primary)
-        .sheet(item: $navigation.sheet) { route in
-            destination(route)
+        .animation(.easeInOut(duration: 0.4), value: coordinator.isShowingSplash)
+        .task {
+            try? await Task.sleep(for: .seconds(3))
+            coordinator.finishSplash()
         }
     }
 }
