@@ -59,7 +59,7 @@ actor SwiftDataLuggageRepository: LuggageRepository {
         let descriptor = FetchDescriptor<LuggageModel>()
         let fetchedLuggages = try modelContext.fetch(descriptor)
         
-        var luggages: [Luggage] = fetchedLuggages.map{ model in
+        let luggages: [Luggage] = fetchedLuggages.map{ model in
             Luggage(id: model.id, name: model.name, liters: model.liters, occupation: model.occupation)
         }
         

@@ -13,7 +13,7 @@ extension String {
         var regex: Regex<Substring> {
             switch self {
             case .onlyText:
-                return /[^a-zA-ZáàâãéèêíïóôõöúçñÁÀÂÃÉÈÊÍÏÓÔÕÖÚÇÑ]/
+                return /[^a-zA-ZáàâãéèêíïóôõöúçñÁÀÂÃÉÈÊÍÏÓÔÕÖÚÇÑ ]/
             case .onlyNumbers:
                 return /[^0-9]/
             }
