@@ -6,6 +6,11 @@
 //
 import Foundation
 
+/// Handles the business logic for validating and updating a ``Luggage`` entity.
+///
+/// Conforms to ``UpdateLuggageInputBoundary``. Trims whitespace from the luggage name,
+/// rejects blank names or non-positive occupation values, and updates the entity
+/// through a ``LuggageRepository``.
 class UpdateLuggageUseCase: UpdateLuggageInputBoundary {
     
     let luggageRepository: any LuggageRepository

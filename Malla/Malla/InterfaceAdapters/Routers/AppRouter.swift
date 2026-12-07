@@ -8,26 +8,35 @@
 
 import Foundation
 
+/// Represents all navigable destinations and modal routes in the app.
+///
+/// Conforms to `Identifiable` so routes can be passed directly to SwiftUI's `.sheet(item:)` modifier.
 enum AppRouter: Hashable, Identifiable {
-
+    
+    /// The root screen of the Trips tab.
     case tripHome
+    
+    /// The root screen of the Luggages tab.
     case luggageHome
-
-    //  Trips
-
-    // [ALTERADO] novas rotas: editar viagem, tela "Boa Viagem!" e busca.
+    
+    // MARK: - Trips
+    
+    /// The flow for creating a new trip.
     case createTrip
-    case editTrip(UUID)
+    
+    /// The detail screen for a specific trip.
+    ///
+    /// - Parameter id: The unique identifier of the trip to display.
     case tripDetails(UUID)
-    case packingDone
-    case search
-
-    //  Baggages
-
+    
+    // MARK: - Baggages
+    
+    /// The detail screen for a specific luggage item.
+    ///
+    /// - Parameter id: The unique identifier of the luggage to display.
     case bagDetails(UUID)
-    // [NOVO] criação de bagagem em sheet (atalho dentro de Planejar Viagem e em Bagagens).
-    case createBag
-
+    
+    /// A stable string representation of the route used to satisfy `Identifiable`.
     var id: String {
         String(describing: self)
     }

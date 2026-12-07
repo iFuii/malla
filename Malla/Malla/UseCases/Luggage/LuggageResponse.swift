@@ -7,9 +7,13 @@
 
 import Foundation
 
+/// A response payload representing a ``Luggage`` entity returned by a use case.
+///
+/// `LuggageResponse` carries the resulting luggage data back to the presentation layer
+/// after operations such as creating or updating a ``Luggage``.
 struct LuggageResponse: Sendable {
-    var id: UUID
-    var name: String
-    var liters: LitersModel
-    var occupation: Double
+    let id: UUID
+    let name: String
+    let liters: LitersModel
+    let occupation: Double
 }

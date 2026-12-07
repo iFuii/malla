@@ -56,6 +56,7 @@
           "@executable_path/Frameworks",
         ],
         "MARKETING_VERSION": "1.0",
+        "OTHER_DOCC_FLAGS": "",
         "PRODUCT_BUNDLE_IDENTIFIER": "com.ifui.Malla",
         "PRODUCT_NAME": "$(TARGET_NAME)",
         "STRING_CATALOG_GENERATE_SYMBOLS": "YES",

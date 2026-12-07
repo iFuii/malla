@@ -39,14 +39,14 @@ struct SaveLuggageViewModelTests {
         let original = Luggage(id: UUID(), name: "Small Luggage", liters: .s, occupation: 2.0)
         try await repository.add(original)
         let viewModel = makeViewModel(existingItem: original)
-
-        let updatedID = try await viewModel.updateLuggage(original.id, "Bigger Luggage", .xl, "30")
-
+        
+        let updatedID = try await viewModel.updateLuggage(original.id, "Bigger Luggage", .xl, "3dasbdashdbashjdba.2dasdasdasdas2")
+        
         let updated = try #require(await repository.getLuggage(id: original.id))
         #expect(updated.id == updatedID)
         #expect(updated.name == "Bigger Luggage")
         #expect(updated.liters == .xl)
-        #expect(updated.occupation == 30.0)
+        #expect(updated.occupation == 3.22)
     }
 
     @Test("It should throw an error when luggage name is empty")
