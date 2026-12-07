@@ -18,7 +18,7 @@ import Observation
 @MainActor
 final class Coordinator: CoordinatorProtocol {
 
-    //MARK: Navigation paths
+    //MARK: - Navigation paths
     
     /// The navigation stack for Trip tab.
     var tripPath = NavigationPath()
@@ -67,7 +67,7 @@ final class Coordinator: CoordinatorProtocol {
         }
     }
 
-    //MARK: Navigation Methods
+    //MARK: - Navigation Methods
 
     
     func push(_ route: AppRouter) {
@@ -136,7 +136,7 @@ final class Coordinator: CoordinatorProtocol {
         }
     }
 
-    //MARK: Sheets
+    //MARK: - Sheets
 
     
     func presentSheet(_ route: AppRouter) {
