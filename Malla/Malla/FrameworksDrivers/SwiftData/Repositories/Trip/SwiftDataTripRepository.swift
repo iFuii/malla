@@ -70,16 +70,17 @@ actor SwiftDataTripRepository: TripRepository {
         try modelContext.save()
         
         return Trip(
-            name: trip.name,
-            date: trip.date,
-            ufPicture: trip.ufPicture,
-            type: trip.type,
-            duration: trip.duration,
-            recurrence: trip.recurrence,
-            ufOrigin: trip.ufOrigin,
-            ufDestination: trip.ufDestination,
-            origin: trip.origin,
-            destination: trip.destination
+            id: tripModel.id,
+            name: tripModel.name,
+            date: tripModel.date,
+            ufPicture: tripModel.UFPicture,
+            type: tripModel.type,
+            duration: tripModel.duration,
+            recurrence: tripModel.recurrence,
+            ufOrigin: tripModel.ufOrigin,
+            ufDestination: tripModel.ufDestination,
+            origin: tripModel.origin,
+            destination: tripModel.destination
         )
     
     }
@@ -93,6 +94,7 @@ actor SwiftDataTripRepository: TripRepository {
         
         return tripModels.map { model in
             Trip(
+                id: model.id,
                 name: model.name,
                 date: model.date,
                 ufPicture: model.UFPicture,
