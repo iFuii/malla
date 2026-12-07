@@ -21,8 +21,7 @@ struct SwiftDataTripRepositoryTests {
     }
     
     private func makeTrip(
-        id: UUID = UUID(),
-        name: String = "Viagem para Maceió",
+        name: String = "Maceio trip",
         date: Date = Calendar.current.date(byAdding: .day, value: 5, to: .now)!,
         ufPicture: UFModel = .al,
         type: TripType = .freeTime,
@@ -34,7 +33,6 @@ struct SwiftDataTripRepositoryTests {
         destination: String = "Maceió"
     ) -> Trip {
         Trip(
-            id: id,
             name: name,
             date: date,
             ufPicture: ufPicture,
@@ -65,7 +63,7 @@ struct SwiftDataTripRepositoryTests {
         let savedModel = try #require(try verificationContext.fetch(descriptor).first)
         
         #expect(savedModel.id == trip.id)
-        #expect(savedModel.name == "Viagem para Maceió")
+        #expect(savedModel.name == "Maceio trip")
         #expect(savedModel.date == trip.date)
         #expect(savedModel.UFPicture == .al)
         #expect(savedModel.type == .freeTime)
@@ -84,8 +82,8 @@ struct SwiftDataTripRepositoryTests {
         let laterDate = Calendar.current.date(byAdding: .day, value: 10, to: .now)!
         let earlierDate = Calendar.current.date(byAdding: .day, value: 2, to: .now)!
         
-        let secondTrip = makeTrip(name: "Segunda Viagem", date: laterDate)
-        let firstTrip = makeTrip(name: "Primeira Viagem", date: earlierDate)
+        let secondTrip = makeTrip(name: "Second trip", date: laterDate)
+        let firstTrip = makeTrip(name: "Maceio trip", date: earlierDate)
         
         try await repository.create(secondTrip)
         try await repository.create(firstTrip)
@@ -94,9 +92,9 @@ struct SwiftDataTripRepositoryTests {
         
         #expect(fetchedTrips.count == 2)
         #expect(fetchedTrips[0].id == firstTrip.id)
-        #expect(fetchedTrips[0].name == "Primeira Viagem")
+        #expect(fetchedTrips[0].name == "Maceio trip")
         #expect(fetchedTrips[1].id == secondTrip.id)
-        #expect(fetchedTrips[1].name == "Segunda Viagem")
+        #expect(fetchedTrips[1].name == "Second trip")
     }
     
     @Test("It should return an empty array when there are no trips")
@@ -156,7 +154,7 @@ struct SwiftDataTripRepositoryTests {
     @Test("It should throw notFound when updating a non-existent trip")
     func updateWithInvalidID() async throws {
         let (repository, _) = try makeSUT()
-        let nonExistentTrip = makeTrip(id: UUID())
+        let nonExistentTrip = makeTrip()
         
         await #expect(throws: TripError.notFound) {
             try await repository.update(nonExistentTrip)
