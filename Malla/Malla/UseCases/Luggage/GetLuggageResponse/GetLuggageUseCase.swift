@@ -20,7 +20,7 @@ class GetLuggageUseCase: GetLuggageInputBoundary, Sendable {
     }
     
     func getLuggage(id: UUID) async throws -> Luggage? {
-        return try await luggageRepository.getAllLuggages()?.first(where: { $0.id == id })
+        return try await luggageRepository.getLuggage(id: id)
     }
     
 }

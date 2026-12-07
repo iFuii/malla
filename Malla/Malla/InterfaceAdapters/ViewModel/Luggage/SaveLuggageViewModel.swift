@@ -12,29 +12,32 @@ class SaveLuggageViewModel {
     
     private let update: UpdateLuggageUseCase
     private let create: CreateLuggageUseCase
-    private let existingItem: Luggage?
+    private var existingItem: Luggage?
     
     var name: String
     var liters: LitersModel
     var occupation: String
     
-    func saveLuggage(_ name: String, _ liters: LitersModel, _ occupation: String) async throws {
+    func saveLuggage(_ name: String, _ liters: LitersModel, _ occupation: String) async throws -> UUID {
         let correctOccupation = occupation.replaceTo(by: .onlyNumbers).toDouble() ?? 0.0
         let correctName = name.replaceTo(by: .onlyText)
         
         let luggage = CreateLuggageRequest(name: correctName, liters: liters, occupation: correctOccupation)
         
-        _ = try await create.createLuggage(luggage: luggage) 
+        let reponse = try await create.createLuggage(luggage: luggage)
+        
+        return reponse.id
     }
     
     
-    func updateLuggage(_ id: UUID, _ name: String, _ liters: LitersModel, _ occupation: String) async throws{
+    func updateLuggage(_ id: UUID, _ name: String, _ liters: LitersModel, _ occupation: String) async throws -> UUID {
         let correctOccupation = occupation.replaceTo(by: .onlyNumbers).toDouble() ?? 0.0
         let correctName = name.replaceTo(by: .onlyText)
         
         let luggage = UpdateLuggageRequest(id: id, name: correctName, liters: liters, occupation: correctOccupation)
-        
-        _ = try await update.updateLuggage(luggage: luggage)
+        let updated = try await update.updateLuggage(luggage: luggage)
+       
+        return updated.id
     }
     
     
