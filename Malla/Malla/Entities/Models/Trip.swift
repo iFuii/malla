@@ -7,6 +7,7 @@
 
 import Foundation
 
+// TODO: passa o ID como parametro nos use cases
 /// Viagem do usuário (camada **Entities**: só `Foundation`, sem SwiftUI/SwiftData).
 ///
 /// [ALTERADO] Base do Júlio mantida (mesmos campos e mesma ordem de parâmetros).
@@ -52,7 +53,7 @@ nonisolated struct Trip: Identifiable, Equatable, Sendable {
         ufPicture: UFModel,
         type: TripType,
         duration: Int,
-        recurrence: RecurrenceModel?,
+        recurrence: RecurrenceModel? = nil,
         ufOrigin: UFModel,
         ufDestination: UFModel,
         origin: String,
