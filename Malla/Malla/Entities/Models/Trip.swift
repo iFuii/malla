@@ -8,7 +8,7 @@
 import Foundation
 
 // TODO: passa o ID como parametro nos use cases
-struct Trip: Identifiable, Equatable, Sendable {
+nonisolated struct Trip: Identifiable, Equatable, Sendable {
     let id: UUID
     let name: String
     let date: Date
