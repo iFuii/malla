@@ -23,6 +23,8 @@
           "target": "Malla",
           "exclusions": [
             "CoordinatorTests/CoordinatorTests.swift",
+            "LuggageTests/LuggageListViewModelTest.swift",
+            "LuggageTests/SaveLuggageViewModelTests.swift",
             "LuggageTests/SwiftDataLuggageRepositoryTests.swift",
             "LuggageTests/UseCaseLuggageTests.swift",
             "MallaTests.swift",
@@ -39,6 +41,8 @@
           "target": "MallaTests",
           "inclusions": [
             "CoordinatorTests/CoordinatorTests.swift",
+            "LuggageTests/LuggageListViewModelTest.swift",
+            "LuggageTests/SaveLuggageViewModelTests.swift",
             "LuggageTests/SwiftDataLuggageRepositoryTests.swift",
             "LuggageTests/UseCaseLuggageTests.swift",
             "MallaTests.swift",
