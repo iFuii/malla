@@ -31,7 +31,7 @@ final class TripListPresenter {
         }
 
         do {
-            trips = try await getTrips.execute()
+            trips = try await getTrips.getTrip()
         } catch {
             trips = []
             errorMessage = "Não foi possível carregar as viagens."
