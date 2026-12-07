@@ -37,7 +37,7 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
              isEssencial: item.isEssencial
          )
         
-        luggage.items.append(model)
+        luggage.items?.append(model)
         try modelContext.save()
         
     }

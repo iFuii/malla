@@ -7,7 +7,7 @@
 
 import Foundation
 
-struct Items: Identifiable, Sendable {
+struct Items: Identifiable, Sendable, Equatable{
     var id: UUID
     var name: String
     var quantity: Int
