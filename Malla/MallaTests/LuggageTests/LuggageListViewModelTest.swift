@@ -8,6 +8,7 @@ import Testing
 @testable import Malla
 import Foundation
 
+@MainActor
 struct LuggageListViewModelTests {
     private let repository = MockLuggageRepository()
     private let deleteUseCase: DeleteLuggageUseCase
@@ -135,6 +136,7 @@ private enum StubError: Error {
     case failed
 }
 
+@MainActor
 private final class StubGetLuggageUseCase: GetLuggageInputBoundary {
     var result: Result<[Luggage]?, any Error>
 

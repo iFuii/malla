@@ -8,6 +8,7 @@ import Testing
 import Foundation
 @testable import Malla
 
+@MainActor
 struct SaveLuggageViewModelTests {
     private let repository = MockLuggageRepository()
 
