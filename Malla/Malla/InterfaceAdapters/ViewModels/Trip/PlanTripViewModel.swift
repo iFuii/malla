@@ -30,7 +30,12 @@ final class PlanTripViewModel {
     var originUF: UFModel?
     var destinationUF: UFModel?
     var type: TripType?
-    var startDate: Date?
+    var startDate: Date? {
+        didSet {
+            guard startDate != oldValue else { return }
+            refreshReminderDates()
+        }
+    }
     var endDate: Date?
     var selectedLuggageIDs: [UUID] = []
     var reminders: [Reminder] = []
@@ -409,7 +414,8 @@ final class PlanTripViewModel {
         guard let startDate, let index = reminders.firstIndex(where: { $0.id == id }),
               let minutes = reminders[index].offset?.minutes else { return }
         let calendar = Calendar.current
-        let eventDate = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: startDate) ?? startDate
+        let dayStart = calendar.startOfDay(for: startDate)
+        let eventDate = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: dayStart) ?? dayStart
         let fireDate = calendar.date(byAdding: .minute, value: -minutes, to: eventDate) ?? eventDate
         reminders[index].date = calendar.startOfDay(for: fireDate)
         reminders[index].time = calendar.date(from: calendar.dateComponents([.hour, .minute], from: fireDate)) ?? fireDate
@@ -442,6 +448,7 @@ final class PlanTripViewModel {
         trip.ufPicture = destinationUF
         trip.luggageIDs = selectedLuggageIDs
         trip.isRoundTrip = isRoundTrip
+        refreshReminderDates()
         let savedTripID = trip.id
         trip.reminders = reminders.compactMap { reminder in
             guard reminder.offset != TripReminderOffset.none else { return nil }

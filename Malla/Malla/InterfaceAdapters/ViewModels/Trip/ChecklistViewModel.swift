@@ -51,28 +51,34 @@ final class ChecklistViewModel {
     private let deleteTripItem: any DeleteTripItemBoundary
     private let updateQuantity: any UpdateTripItemQuantityInputBoundary
     private let updateChecked: any UpdateTripItemCheckedInputBoundary
+    private let calculateLuggageOccupation: CalculateLuggageOccupationUseCase
+    private let evaluateLuggageCapacity: EvaluateLuggageCapacityUseCase
 
     init(
-          tripID: UUID,
-          getTrips: any GetTripInputBoudary,
-          updateTrip: any UpdateTripInputBoundary,
-          getLuggage: any GetLuggageInputBoundary,
-          getTripItems: any GetTripItenBoundary,
-          createTripItem: any CreateItemInputBoundary,
-          deleteTripItem: any DeleteTripItemBoundary,
-          updateQuantity: any UpdateTripItemQuantityInputBoundary,
-          updateChecked: any UpdateTripItemCheckedInputBoundary
-      ) {
-          self.tripID = tripID
-          self.getTrips = getTrips
-          self.updateTrip = updateTrip
-          self.getLuggage = getLuggage
-          self.getTripItems = getTripItems
-          self.createTripItem = createTripItem
-          self.deleteTripItem = deleteTripItem
-          self.updateQuantity = updateQuantity
-          self.updateChecked = updateChecked
-      }
+        tripID: UUID,
+        getTrips: any GetTripInputBoudary,
+        updateTrip: any UpdateTripInputBoundary,
+        getLuggage: any GetLuggageInputBoundary,
+        getTripItems: any GetTripItenBoundary,
+        createTripItem: any CreateItemInputBoundary,
+        deleteTripItem: any DeleteTripItemBoundary,
+        updateQuantity: any UpdateTripItemQuantityInputBoundary,
+        updateChecked: any UpdateTripItemCheckedInputBoundary,
+        calculateLuggageOccupation: CalculateLuggageOccupationUseCase = CalculateLuggageOccupationUseCase(),
+        evaluateLuggageCapacity: EvaluateLuggageCapacityUseCase = EvaluateLuggageCapacityUseCase()
+    ) {
+        self.tripID = tripID
+        self.getTrips = getTrips
+        self.updateTrip = updateTrip
+        self.getLuggage = getLuggage
+        self.getTripItems = getTripItems
+        self.createTripItem = createTripItem
+        self.deleteTripItem = deleteTripItem
+        self.updateQuantity = updateQuantity
+        self.updateChecked = updateChecked
+        self.calculateLuggageOccupation = calculateLuggageOccupation
+        self.evaluateLuggageCapacity = evaluateLuggageCapacity
+    }
 
     // MARK: Loading
 
@@ -165,10 +171,78 @@ final class ChecklistViewModel {
     /// Items of the selected luggage filtered by whether they are essential.
     func items(essential: Bool) -> [Items] { items.filter { $0.isEssencial == essential } }
 
-    /// The fraction (0...1) of active items that are checked.
+    /// Occupation breakdown of the currently selected luggage weighted by each checked item's quantity.
+    var luggageOccupation: LuggageOccupation {
+        calculateLuggageOccupation.execute(
+            items: items,
+            capacityLiters: selectedBag?.liters.capacityLiters ?? 0
+        )
+    }
+
+    /// The clamped fraction (`0...1`) representing how much of the selected luggage is occupied.
     var progress: Double {
-        guard !activeItems.isEmpty else { return 0 }
-        return Double(activeItems.filter(\.isChecked).count) / Double(activeItems.count)
+        luggageOccupation.clampedProgress
+    }
+
+    /// Raw occupation ratio of the selected luggage used to evaluate full-capacity warnings.
+    var rawOccupationRatio: Double {
+        luggageOccupation.rawRatio
+    }
+
+    /// Formatted summary label showing the current occupation percentage of the selected luggage.
+    var occupationSummaryText: String {
+        "Ocupação da mala • \(luggageOccupation.percentage)%"
+    }
+
+    /// Warning displayed when the selected luggage reaches or exceeds its maximum capacity, or `nil`.
+    var fullLuggageWarning: LuggageFullWarning? {
+        evaluateLuggageCapacity.execute(occupationRatio: rawOccupationRatio)
+    }
+
+    /// Whether the selected luggage has reached or exceeded its maximum capacity.
+    var isLuggageFull: Bool {
+        fullLuggageWarning != nil
+    }
+
+    /// Caption explaining that manually added items cannot be included in luggage occupation.
+    static let customItemOccupationCaption =
+        "Itens personalizados não podem ser calculados na ocupação da mala."
+
+    /// Short per-row caption shown beneath custom user-added items.
+    static let customItemRowCaption = "Não calculado na ocupação da mala"
+
+    /// Whether the given item was manually added by the user and cannot be calculated in
+    /// the luggage occupation.
+    ///
+    /// - Parameter item: Checklist item to inspect.
+    /// - Returns: `true` if the item's occupation cannot be calculated.
+    func isCustomNonCalculable(_ item: ChecklistItem) -> Bool {
+        calculateLuggageOccupation.unitLiters(for: item) == nil
+    }
+
+    /// Whether the currently selected luggage contains at least one non-calculable custom item.
+    var hasCustomItemsInSelectedBag: Bool {
+        items.contains(where: isCustomNonCalculable)
+    }
+
+    /// Informational caption shown in the summary card when the selected luggage contains custom
+    /// items, or `nil` when all items in the bag are calculable.
+    var customItemCaption: String? {
+        hasCustomItemsInSelectedBag ? Self.customItemOccupationCaption : nil
+    }
+
+    /// Helper caption displayed while the user is typing a new manually added item.
+    var addCustomItemHelperCaption: String {
+        Self.customItemOccupationCaption
+    }
+
+    /// Per-item informational caption explaining why the item is excluded from occupation,
+    /// or `nil` for calculable catalog items.
+    ///
+    /// - Parameter item: Checklist item to inspect.
+    /// - Returns: A caption string for non-calculable custom items, or `nil` otherwise.
+    func occupationCaption(for item: ChecklistItem) -> String? {
+        isCustomNonCalculable(item) ? Self.customItemRowCaption : nil
     }
     /// Whether the trip has been completed.
     var isReturnCompleted: Bool { trip?.isReturnCompleted ?? false }
@@ -189,7 +263,8 @@ final class ChecklistViewModel {
         }
     }
 
-    /// Adds an item to the selected luggage and to the leg currently in use. Blank names are ignored.
+    /// Adds a custom item manually entered by the user to the selected luggage and active leg.
+    /// Blank names are ignored.
     func addItem(name: String, essential: Bool) async {
         let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanName.isEmpty,

@@ -9,9 +9,17 @@ import Foundation
 
 final class UpdateReminderUseCase: UpdateReminderInputBoundary, Sendable {
     private let reminderRepository: any ReminderRepository
+    private let tripRepository: (any TripRepository)?
+    private let notificationScheduler: (any NotificationSchedulerProtocol)?
     
-    init(reminderRepository: any ReminderRepository) {
+    init(
+        reminderRepository: any ReminderRepository,
+        tripRepository: (any TripRepository)? = nil,
+        notificationScheduler: (any NotificationSchedulerProtocol)? = nil
+    ) {
         self.reminderRepository = reminderRepository
+        self.tripRepository = tripRepository
+        self.notificationScheduler = notificationScheduler
     }
     
     func updateReminder(request: UpdateReminderRequest) async throws -> ReminderResponse {
@@ -41,6 +49,24 @@ final class UpdateReminderUseCase: UpdateReminderInputBoundary, Sendable {
         )
         
         let updatedReminder = try await reminderRepository.update(reminder: entity)
+
+        if let notificationScheduler {
+            if updatedReminder.offset == TripReminderOffset.none {
+                await notificationScheduler.cancelNotifications(for: [updatedReminder.id])
+            } else {
+                let destination = try? await tripRepository?
+                    .get()
+                    .first(where: { $0.id == updatedReminder.tripID })?
+                    .destination
+                let granted = await notificationScheduler.requestAuthorizationIfNeeded()
+                if granted {
+                    await notificationScheduler.scheduleNotification(
+                        for: updatedReminder,
+                        tripDestination: destination
+                    )
+                }
+            }
+        }
         
         return ReminderResponse(
             id: updatedReminder.id,

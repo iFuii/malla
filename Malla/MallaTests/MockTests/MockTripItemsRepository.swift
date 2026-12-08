@@ -32,6 +32,7 @@ final class MockTripItemsRepository: ItemsRepository, TripItemsRepository, @unch
 
     func create(_ item: Items, luggage id: UUID) async throws {
         if let errorToThrow { throw errorToThrow }
+
         createdItems.append(item)
         createdLuggageIDs.append(id)
         stored.append(item)
@@ -39,12 +40,14 @@ final class MockTripItemsRepository: ItemsRepository, TripItemsRepository, @unch
 
     func delete(item ids: [UUID], luggage id: UUID) async throws {
         if let errorToThrow { throw errorToThrow }
+
         deletedCalls.append((ids, id))
         stored.removeAll { ids.contains($0.id) }
     }
 
     func updateQuantity(id: UUID, quantity: Int) async throws {
         if let errorToThrow { throw errorToThrow }
+
         updatedCalls.append((id, quantity))
 
         guard let index = stored.firstIndex(where: { $0.id == id }) else { return }

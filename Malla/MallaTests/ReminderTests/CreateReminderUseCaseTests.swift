@@ -136,4 +136,36 @@ struct CreateReminderUseCaseTests {
         let savedReminders = await reminderRepo.createdReminders
         #expect(savedReminders.isEmpty)
     }
+
+    @MainActor
+    @Test("It should schedule a local notification when creating a valid reminder")
+    func createSchedulesNotification() async throws {
+        let reminderRepo = ReminderUseCaseMocks()
+        let tripRepo = MockTripRepository()
+        let scheduler = MockNotificationScheduler()
+        let sut = CreateReminderUseCase(
+            reminderRepository: reminderRepo,
+            tripRepository: tripRepo,
+            notificationScheduler: scheduler
+        )
+        let trip = makeTrip()
+        tripRepo.setTrips([trip])
+
+        let futureDate = Calendar.current.date(byAdding: .day, value: 1, to: .now)!
+        let request = CreateReminderRequest(
+            id: UUID(),
+            date: futureDate,
+            time: futureDate,
+            title: "Imprimir voucher",
+            reminderDescription: nil,
+            tripID: trip.id
+        )
+
+        _ = try await sut.createReminder(reminder: request)
+        let scheduled = await scheduler.scheduledRecords
+        #expect(scheduled.count == 1)
+        #expect(scheduled.first?.reminder.id == request.id)
+        #expect(scheduled.first?.reminder.title == "Imprimir voucher")
+        #expect(scheduled.first?.tripDestination == trip.destination)
+    }
 }

@@ -152,6 +152,17 @@ final class Coordinator: CoordinatorProtocol {
         push(.tripDetails(id))
     }
 
+    /// Navega diretamente para os detalhes da viagem ao tocar em uma notificação local.
+    ///
+    /// - Parameter id: Identificador único da viagem associada à notificação.
+    func openTripFromNotification(_ id: UUID) {
+        isShowingSplash = false
+        sheet = nil
+        currentTab = .trip
+        tripPath = NavigationPath()
+        tripPath.append(AppRouter.tripDetails(id))
+    }
+
     /// Alerta de confirmação "Terminou de arrumar suas malas?" (lista de ida).
     func confirmFinishPacking(onBackToList: @escaping @MainActor () -> Void,
                               onFinish: @escaping @MainActor () -> Void) {

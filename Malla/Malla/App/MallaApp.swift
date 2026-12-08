@@ -19,12 +19,22 @@ import TipKit
 @main
 struct MallaApp: App {
 
-    @State private var coordinator = Coordinator()
+    @State private var coordinator: Coordinator
 
     private let viewFactory: AppViewFactory
     private let sharedModelContainer: ModelContainer
+    private let notificationDelegate: LocalNotificationDelegate
 
     init() {
+        let coordinator = Coordinator()
+        _coordinator = State(initialValue: coordinator)
+
+        let notificationDelegate = LocalNotificationDelegate { tripID in
+            coordinator.openTripFromNotification(tripID)
+        }
+        notificationDelegate.register()
+        self.notificationDelegate = notificationDelegate
+
         let schema = Schema([
             Item.self,
             TripModel.self,

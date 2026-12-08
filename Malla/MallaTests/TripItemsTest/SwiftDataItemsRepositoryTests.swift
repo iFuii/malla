@@ -10,102 +10,298 @@ import Testing
 import SwiftData
 @testable import Malla
 
+@Suite("SwiftDataTripItemsRepository")
 @MainActor
 struct SwiftDataItemsRepositoryTests {
-    let mock = TripItemMock()
-    
-    @Test("create saves the item, and getItems returns it by ID.")
-    func createPersistsItem() async throws {
+    private let mock = TripItemMock()
+
+    // MARK: - create
+
+    @Test("create persists all item fields and links the item to its luggage")
+    func createPersistsAllFieldsAndRelationships() async throws {
         let (repository, container) = try mock.makeSUT()
-        
-        let luggageID = try mock.seedLuggage(in: container)
-        let item = mock.makeItem(name: "Pasta de dentes", quantity: 2)
+        let trip = try mock.seedTrip(in: container)
+        let luggageID = try mock.seedLuggage(in: container, name: "Mala Principal", trip: trip)
+        let item = mock.makeItem(
+            name: "Pasta de dentes",
+            quantity: 2,
+            size: 0.35,
+            isEssencial: true
+        )
 
         try await repository.create(item, luggage: luggageID)
 
         let resultado = try await repository.getItems(ids: [item.id])
-        
+        let fetched = try #require(resultado.first)
         #expect(resultado.count == 1)
-        #expect(resultado.first?.name == "Pasta de dentes")
-        #expect(resultado.first?.quantity == 2)
-    }
-    
-    @Test("create throws an error when the mailbox does not exist")
-        func createThrowsWhenLuggageMissing() async throws {
-            let (repository, _) = try mock.makeSUT()
+        #expect(fetched.id == item.id)
+        #expect(fetched.name == "Pasta de dentes")
+        #expect(fetched.quantity == 2)
+        #expect(fetched.size == 0.35)
+        #expect(fetched.isEssencial == true)
 
-                await #expect(throws: ItemsUseCaseError.notFound) {
-                try await repository.create(mock.makeItem(), luggage: UUID())
-            }
+        let persistedModel = try #require(try mock.fetchItemModel(id: item.id, in: container))
+        #expect(persistedModel.luggage?.id == luggageID)
+        #expect(persistedModel.trip?.id == trip.id)
+
+        let persistedLuggage = try mock.fetchLuggage(id: luggageID, in: container)
+        #expect(persistedLuggage.items?.map(\.id).contains(item.id) == true)
+    }
+
+    @Test("create persists item with optional nil size and non-essential flag")
+    func createPersistsNilSizeAndNonEssential() async throws {
+        let (repository, container) = try mock.makeSUT()
+        let luggageID = try mock.seedLuggage(in: container)
+        let item = mock.makeItem(
+            name: "Carregador",
+            quantity: 1,
+            size: nil,
+            isEssencial: false
+        )
+
+        try await repository.create(item, luggage: luggageID)
+
+        let fetched = try #require(try await repository.getItems(ids: [item.id]).first)
+        #expect(fetched.name == "Carregador")
+        #expect(fetched.quantity == 1)
+        #expect(fetched.size == nil)
+        #expect(fetched.isEssencial == false)
+
+        let persistedModel = try #require(try mock.fetchItemModel(id: item.id, in: container))
+        #expect(persistedModel.trip == nil)
+    }
+
+    @Test("create supports multiple items across different luggages")
+    func createMultipleItemsAcrossLuggages() async throws {
+        let (repository, container) = try mock.makeSUT()
+        let luggageA = try mock.seedLuggage(in: container, name: "Mala A")
+        let luggageB = try mock.seedLuggage(in: container, name: "Mala B")
+
+        let itemA1 = mock.makeItem(name: "Camiseta", quantity: 3)
+        let itemA2 = mock.makeItem(name: "Meia", quantity: 4)
+        let itemB1 = mock.makeItem(name: "Notebook", quantity: 1, isEssencial: true)
+
+        try await repository.create(itemA1, luggage: luggageA)
+        try await repository.create(itemA2, luggage: luggageA)
+        try await repository.create(itemB1, luggage: luggageB)
+
+        let persistedA = try mock.fetchLuggage(id: luggageA, in: container)
+        let persistedB = try mock.fetchLuggage(id: luggageB, in: container)
+
+        #expect(Set(persistedA.items?.map(\.id) ?? []) == Set([itemA1.id, itemA2.id]))
+        #expect(persistedB.items?.map(\.id) == [itemB1.id])
+    }
+
+    @Test("create throws notFound when luggage does not exist and leaves no orphan item")
+    func createThrowsWhenLuggageMissing() async throws {
+        let (repository, container) = try mock.makeSUT()
+
+        await #expect(throws: ItemsUseCaseError.notFound) {
+            try await repository.create(mock.makeItem(), luggage: UUID())
         }
-    
-    @Test("getItems returns only the requested IDs")
+
+        let persistedItems = try mock.fetchAllItemModels(in: container)
+        #expect(persistedItems.isEmpty)
+    }
+
+    // MARK: - getItems
+
+    @Test("getItems returns only the requested IDs with all fields preserved")
     func fetchesOnlyRequestedIDs() async throws {
         let (repository, container) = try mock.makeSUT()
-        
         let luggageID = try mock.seedLuggage(in: container)
-        
-        let escova = try mock.seedItem(in: container, luggageID: luggageID, name: "Escova")
+
+        let escova = try mock.seedItem(
+            in: container,
+            luggageID: luggageID,
+            name: "Escova",
+            quantity: 2,
+            size: 0.2,
+            isEssencial: true
+        )
         _ = try mock.seedItem(in: container, luggageID: luggageID, name: "Toalha")
-        
+
         let resultado = try await repository.getItems(ids: [escova.id])
-        
+
         #expect(resultado.count == 1)
+        #expect(resultado.first?.id == escova.id)
         #expect(resultado.first?.name == "Escova")
+        #expect(resultado.first?.quantity == 2)
+        #expect(resultado.first?.size == 0.2)
+        #expect(resultado.first?.isEssencial == true)
     }
-    
-    @Test("delete remove vários itens de uma vez")
+
+    @Test("getItems returns all matching items when multiple IDs are requested")
+    func fetchesMultipleRequestedIDs() async throws {
+        let (repository, container) = try mock.makeSUT()
+        let luggageID = try mock.seedLuggage(in: container)
+
+        let a = try mock.seedItem(in: container, luggageID: luggageID, name: "Camiseta")
+        let b = try mock.seedItem(in: container, luggageID: luggageID, name: "Calça")
+        _ = try mock.seedItem(in: container, luggageID: luggageID, name: "Tênis")
+
+        let resultado = try await repository.getItems(ids: [a.id, b.id])
+
+        #expect(resultado.count == 2)
+        #expect(Set(resultado.map(\.id)) == Set([a.id, b.id]))
+    }
+
+    @Test("getItems returns empty array when ids list is empty")
+    func getItemsReturnsEmptyForEmptyIDs() async throws {
+        let (repository, container) = try mock.makeSUT()
+        let luggageID = try mock.seedLuggage(in: container)
+        _ = try mock.seedItem(in: container, luggageID: luggageID, name: "Escova")
+
+        let resultado = try await repository.getItems(ids: [])
+
+        #expect(resultado.isEmpty)
+    }
+
+    @Test("getItems returns empty array when none of the requested IDs exist")
+    func getItemsReturnsEmptyForUnknownIDs() async throws {
+        let (repository, container) = try mock.makeSUT()
+        let luggageID = try mock.seedLuggage(in: container)
+        _ = try mock.seedItem(in: container, luggageID: luggageID, name: "Escova")
+
+        let resultado = try await repository.getItems(ids: [UUID(), UUID()])
+
+        #expect(resultado.isEmpty)
+    }
+
+    @Test("getItems ignores unknown IDs when mixed with existing IDs")
+    func getItemsFiltersOutUnknownIDs() async throws {
+        let (repository, container) = try mock.makeSUT()
+        let luggageID = try mock.seedLuggage(in: container)
+        let escova = try mock.seedItem(in: container, luggageID: luggageID, name: "Escova")
+
+        let resultado = try await repository.getItems(ids: [escova.id, UUID()])
+
+        #expect(resultado.count == 1)
+        #expect(resultado.first?.id == escova.id)
+    }
+
+    // MARK: - delete
+
+    @Test("delete removes single and multiple items in batch while keeping remaining ones")
     func deletesBatch() async throws {
         let (repository, container) = try mock.makeSUT()
 
-            let luggageID = try mock.seedLuggage(in: container)
-            let a = try mock.seedItem(in: container, luggageID: luggageID, name: "A")
-            let b = try mock.seedItem(in: container, luggageID: luggageID, name: "B")
-            let c = try mock.seedItem(in: container, luggageID: luggageID, name: "C")
+        let luggageID = try mock.seedLuggage(in: container)
+        let a = try mock.seedItem(in: container, luggageID: luggageID, name: "A")
+        let b = try mock.seedItem(in: container, luggageID: luggageID, name: "B")
+        let c = try mock.seedItem(in: container, luggageID: luggageID, name: "C")
 
         try await repository.delete(item: [a.id], luggage: luggageID)
 
-        var restantes = try await repository.getItems(ids: [b.id])
-        #expect(restantes.first?.name == "B")
-        
+        var restantes = try await repository.getItems(ids: [a.id, b.id, c.id])
+        #expect(Set(restantes.map(\.name)) == Set(["B", "C"]))
+
         try await repository.delete(item: [b.id, c.id], luggage: luggageID)
 
         restantes = try await repository.getItems(ids: [b.id, c.id])
-        
         #expect(restantes.isEmpty)
     }
-    @Test("delete ids is empty")
+
+    @Test("delete does not remove items belonging to a different luggage")
+    func deleteDoesNotAffectOtherLuggageItems() async throws {
+        let (repository, container) = try mock.makeSUT()
+        let luggageA = try mock.seedLuggage(in: container, name: "Mala A")
+        let luggageB = try mock.seedLuggage(in: container, name: "Mala B")
+
+        let itemA = try mock.seedItem(in: container, luggageID: luggageA, name: "Item A")
+        let itemB = try mock.seedItem(in: container, luggageID: luggageB, name: "Item B")
+
+        try await repository.delete(item: [itemA.id, itemB.id], luggage: luggageA)
+
+        let remainingA = try await repository.getItems(ids: [itemA.id])
+        let remainingB = try await repository.getItems(ids: [itemB.id])
+        #expect(remainingA.isEmpty)
+        #expect(remainingB.count == 1)
+        #expect(remainingB.first?.id == itemB.id)
+    }
+
+    @Test("delete throws emptyIds when ids array is empty")
     func deletesBatchIsEmpty() async throws {
         let (repository, container) = try mock.makeSUT()
-        
         let luggageID = try mock.seedLuggage(in: container)
 
         await #expect(throws: ItemsUseCaseError.emptyIds) {
             try await repository.delete(item: [], luggage: luggageID)
         }
-
     }
-    
-    @Test("updateQuantoty just change the quantity")
+
+    @Test("delete throws notFound when luggage does not exist")
+    func deleteThrowsWhenLuggageMissing() async throws {
+        let (repository, _) = try mock.makeSUT()
+
+        await #expect(throws: ItemsUseCaseError.notFound) {
+            try await repository.delete(item: [UUID()], luggage: UUID())
+        }
+    }
+
+    @Test("delete throws emptyLuggage when luggage has no items")
+    func deleteThrowsWhenLuggageIsEmpty() async throws {
+        let (repository, container) = try mock.makeSUT()
+        let luggageID = try mock.seedLuggage(in: container)
+
+        await #expect(throws: ItemsUseCaseError.emptyLuggage) {
+            try await repository.delete(item: [UUID()], luggage: luggageID)
+        }
+    }
+
+    @Test("delete with unknown item IDs on a non-empty luggage leaves existing items intact")
+    func deleteWithUnknownIDsPreservesExistingItems() async throws {
+        let (repository, container) = try mock.makeSUT()
+        let luggageID = try mock.seedLuggage(in: container)
+        let existing = try mock.seedItem(in: container, luggageID: luggageID, name: "Passaporte")
+
+        try await repository.delete(item: [UUID()], luggage: luggageID)
+
+        let remaining = try await repository.getItems(ids: [existing.id])
+        #expect(remaining.count == 1)
+        #expect(remaining.first?.name == "Passaporte")
+    }
+
+    // MARK: - updateQuantity
+
+    @Test("updateQuantity changes only quantity and preserves all other fields and items")
     func updatesQuantity() async throws {
         let (repository, container) = try mock.makeSUT()
-            
+
         let luggageID = try mock.seedLuggage(in: container)
-        let item = try mock.seedItem(in: container, luggageID: luggageID, quantity: 1)
-        
-        try await repository.updateQuantity(id: item.id, quantity: 3)
-        
-        let resut = try await repository.getItems(ids: [item.id])
-        #expect(resut.first?.quantity == 3)
+        let target = try mock.seedItem(
+            in: container,
+            luggageID: luggageID,
+            name: "Camisa",
+            quantity: 1,
+            size: 1.5,
+            isEssencial: true
+        )
+        let other = try mock.seedItem(
+            in: container,
+            luggageID: luggageID,
+            name: "Sapato",
+            quantity: 2
+        )
+
+        try await repository.updateQuantity(id: target.id, quantity: 5)
+
+        let updatedTarget = try #require(try await repository.getItems(ids: [target.id]).first)
+        #expect(updatedTarget.quantity == 5)
+        #expect(updatedTarget.name == "Camisa")
+        #expect(updatedTarget.size == 1.5)
+        #expect(updatedTarget.isEssencial == true)
+
+        let unchangedOther = try #require(try await repository.getItems(ids: [other.id]).first)
+        #expect(unchangedOther.quantity == 2)
     }
-    
-    @Test("updatesQuantity with invalid id")
-    func updatesQuantityIvalid() async throws {
+
+    @Test("updateQuantity throws notFound when item ID does not exist")
+    func updatesQuantityInvalid() async throws {
         let (repository, _) = try mock.makeSUT()
-                    
+
         await #expect(throws: ItemsUseCaseError.notFound) {
             try await repository.updateQuantity(id: UUID(), quantity: 3)
         }
     }
 }
-

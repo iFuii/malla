@@ -24,7 +24,22 @@ struct GenerateChecklistUseCase {
             ? [("Notebook", 1), ("Carregador do notebook", 1)]
             : [("Protetor solar", 1), ("Chinelo", 1)]
 
-        return essential.map { ChecklistItem(name: $0.0, quantity: $0.1, isEssential: true, luggageID: firstBag) }
-            + extras.map { ChecklistItem(name: $0.0, quantity: $0.1, luggageID: lastBag) }
+        return essential.map {
+            ChecklistItem(
+                name: $0.0,
+                quantity: $0.1,
+                isEssential: true,
+                luggageID: firstBag,
+                unitLiters: CalculateLuggageOccupationUseCase.defaultUnitLiters(forItemNamed: $0.0)
+            )
+        } + extras.map {
+            ChecklistItem(
+                name: $0.0,
+                quantity: $0.1,
+                luggageID: lastBag,
+                unitLiters: CalculateLuggageOccupationUseCase.defaultUnitLiters(forItemNamed: $0.0)
+            )
+        }
     }
 }
+

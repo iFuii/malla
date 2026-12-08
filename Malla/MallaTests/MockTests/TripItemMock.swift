@@ -26,14 +26,37 @@ final class TripItemMock {
 
     @MainActor
     @discardableResult
-    func seedLuggage(in container: ModelContainer) throws -> UUID {
+    func seedTrip(in container: ModelContainer, name: String = "Viagem Teste") throws -> TripModel {
+        let trip = TripModel(
+            id: UUID(),
+            name: name,
+            date: Date(),
+            UFPicture: .ac,
+            type: .freeTime,
+            duration: 5,
+            ufOrigin: .sp,
+            ufDestination: .rj,
+            origin: "São Paulo",
+            destination: "Rio de Janeiro"
+        )
+        container.mainContext.insert(trip)
+        try container.mainContext.save()
+        return trip
+    }
+
+    @MainActor
+    @discardableResult
+    func seedLuggage(
+        in container: ModelContainer,
+        name: String = "Mala de bordo",
+        trip: TripModel? = nil
+    ) throws -> UUID {
         let model = TripLuggageModel(
             id: UUID(),
-            name: "Mala de bordo",
+            name: name,
             litersTotal: .s,
-            trip: nil,
+            trip: trip,
             itens: []
-            
         )
         container.mainContext.insert(model)
         try container.mainContext.save()
@@ -46,7 +69,9 @@ final class TripItemMock {
         in container: ModelContainer,
         luggageID: UUID,
         name: String = "Escova de dentes",
-        quantity: Int = 1
+        quantity: Int = 1,
+        size: Double? = nil,
+        isEssencial: Bool = false
     ) throws -> Items {
         let luggage = try fetchLuggage(id: luggageID, in: container)
 
@@ -54,10 +79,11 @@ final class TripItemMock {
             id: UUID(),
             name: name,
             quantity: quantity,
-            size: nil,
-            isEssencial: false
+            size: size,
+            isEssencial: isEssencial
         )
         model.luggage = luggage
+        model.trip = luggage.trip
 
         container.mainContext.insert(model)
         try container.mainContext.save()
@@ -69,6 +95,21 @@ final class TripItemMock {
             size: model.size,
             isEssencial: model.isEssencial
         )
+    }
+
+    @MainActor
+    func fetchItemModel(id: UUID, in container: ModelContainer) throws -> TripItemModel? {
+        var descriptor = FetchDescriptor<TripItemModel>(
+            predicate: #Predicate { $0.id == id }
+        )
+        descriptor.fetchLimit = 1
+        return try container.mainContext.fetch(descriptor).first
+    }
+
+    @MainActor
+    func fetchAllItemModels(in container: ModelContainer) throws -> [TripItemModel] {
+        let descriptor = FetchDescriptor<TripItemModel>()
+        return try container.mainContext.fetch(descriptor)
     }
 
     @MainActor
@@ -96,10 +137,12 @@ final class TripItemMock {
     }
 
     func makeItem(
+        id: UUID = UUID(),
         name: String = "Escova de dentes",
         quantity: Int = 1,
+        size: Double? = nil,
         isEssencial: Bool = false
     ) -> Items {
-        Items(id: UUID(), name: name, quantity: quantity, size: nil, isEssencial: isEssencial)
+        Items(id: id, name: name, quantity: quantity, size: size, isEssencial: isEssencial)
     }
 }
