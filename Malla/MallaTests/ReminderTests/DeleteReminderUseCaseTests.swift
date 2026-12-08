@@ -41,4 +41,20 @@ struct DeleteReminderUseCaseTests {
             try await sut.deleteReminder(id: UUID())
         }
     }
+
+    @MainActor
+    @Test("It should cancel pending notification when deleting a reminder")
+    func deleteCancelsNotification() async throws {
+        let reminderRepo = ReminderUseCaseMocks()
+        let scheduler = MockNotificationScheduler()
+        let sut = DeleteReminderUseCase(
+            reminderRepository: reminderRepo,
+            notificationScheduler: scheduler
+        )
+        let targetID = UUID()
+
+        try await sut.deleteReminder(id: targetID)
+        let cancelledIDs = await scheduler.cancelledReminderIDs
+        #expect(cancelledIDs == [targetID])
+    }
 }

@@ -20,17 +20,20 @@ struct AppDependencies {
     let luggageRepository: any LuggageRepository
     let reminderRepository: any ReminderRepository
     let cityService: any CityServiceProtocol
+    let notificationScheduler: any NotificationSchedulerProtocol
     
     init(
         tripRepository: any TripRepository,
         luggageRepository: any LuggageRepository,
         reminderRepository: any ReminderRepository,
-        cityService: any CityServiceProtocol = IBGEService()
+        cityService: any CityServiceProtocol = IBGEService(),
+        notificationScheduler: any NotificationSchedulerProtocol = LocalNotificationService()
     ) {
         self.tripRepository = tripRepository
         self.luggageRepository = luggageRepository
         self.reminderRepository = reminderRepository
         self.cityService = cityService
+        self.notificationScheduler = notificationScheduler
     }
 
     static func live(modelContainer: ModelContainer) -> AppDependencies {
@@ -38,7 +41,8 @@ struct AppDependencies {
             tripRepository: SwiftDataTripRepository(modelContainer: modelContainer),
             luggageRepository: SwiftDataLuggageRepository(modelContainer: modelContainer),
             reminderRepository: SwiftDataReminderRepository(modelContainer: modelContainer),
-            cityService: IBGEService()
+            cityService: IBGEService(),
+            notificationScheduler: LocalNotificationService()
         )
     }
 }
