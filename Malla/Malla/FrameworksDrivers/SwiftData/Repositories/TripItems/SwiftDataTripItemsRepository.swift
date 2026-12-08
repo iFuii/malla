@@ -99,9 +99,20 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
            }
 
            return resultado
-
     }
     
-}
+    func getItems(luggage id: UUID) async throws -> [Items] {
+        let luggage = try getLuggage(by: id)   // já lança ItemsUseCaseError.notFound
+
+        return (luggage.items ?? []).map {
+            Items(
+                id: $0.id,
+                name: $0.name,
+                quantity: $0.quantity,
+                size: $0.size,
+                isEssencial: $0.isEssencial
+            )
+        }
+    }}
 
 
