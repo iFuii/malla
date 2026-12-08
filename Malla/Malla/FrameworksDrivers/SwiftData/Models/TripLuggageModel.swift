@@ -17,15 +17,14 @@ final class TripLuggageModel {
     var trip: TripModel?
 
     @Relationship(deleteRule: .nullify, inverse: \TripItemModel.luggage)
-    var items: [TripItemModel] = []
+    var items: [TripItemModel]?
 
-    init(id: UUID, name: String, litersTotal: LitersModel) {
+    init(id: UUID, name: String, litersTotal: LitersModel, trip: TripModel?, itens: [TripItemModel]?) {
         self.id = id
         self.name = name
         self.litersTotal = litersTotal
-    }
-
-    convenience init(copying template: LuggageModel) {
-        self.init(id: template.id, name: template.name, litersTotal: template.liters)
+        
+        self.trip = trip ?? nil
+        self.items = itens ?? []
     }
 }

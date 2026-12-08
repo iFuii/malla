@@ -28,32 +28,36 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
 
     func create(_ item: Items,luggage id: UUID) async throws {
         let luggage = try getLuggage(by: id)
-        
-        let model = TripItemModel(
-            id: item.id,
-             name: item.name,
-             quantity: item.quantity,
-             size: item.size,
-             isEssencial: item.isEssencial
-         )
-        
-        luggage.items.append(model)
-        try modelContext.save()
+
+          let model = TripItemModel(
+              id: item.id,
+              name: item.name,
+              quantity: item.quantity,
+              size: item.size,
+              isEssencial: item.isEssencial
+          )
+
+          modelContext.insert(model)
+          model.luggage = luggage
+          try modelContext.save()
         
     }
     
     func delete(item ids: [UUID], luggage id: UUID) async throws {
-        guard !ids.isEmpty else {
-            throw  ItemsUseCaseError.emptyIds
-        }
-        let luggage = try getLuggage(by: id)
-        let object = Set(ids)
+        guard !ids.isEmpty else { throw ItemsUseCaseError.emptyIds }
 
-        for item in luggage.items where object.contains(item.id) {
-            modelContext.delete(item)
-        }
+           let luggage = try getLuggage(by: id)
 
-        try modelContext.save()
+           guard let items = luggage.items, !items.isEmpty else {
+               throw ItemsUseCaseError.emptyLuggage
+           }
+
+           let target = Set(ids)
+           for item in items where target.contains(item.id) {
+               modelContext.delete(item)
+           }
+
+           try modelContext.save()
     }
     
     
