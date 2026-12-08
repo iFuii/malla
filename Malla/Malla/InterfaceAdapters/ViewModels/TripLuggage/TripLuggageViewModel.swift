@@ -33,7 +33,9 @@ final class TripLuggageViewModel {
     private let updateUseCase: any UpdateTripLuggageInputBoundary
     private let deleteUseCase: any DeleteTripLuggageBoundary
     private let getUseCase: any GetTripLuggageInputBoundary
+    private let getTripsUseCase: (any GetTripInputBoudary)?
     private let luggageID: UUID?
+    private let tripID: UUID?
 
     // MARK: Editable & loaded state
 
@@ -45,6 +47,8 @@ final class TripLuggageViewModel {
     var trip: TripModel?
     /// The items currently assigned to this trip luggage.
     var items: [TripItemModel]
+    /// Draft name typed by the user to append a new item to ``items``.
+    var newItemName: String = ""
 
     /// The last loaded or persisted ``TripLuggage``, or `nil` while creating or after deletion.
     private(set) var tripLuggage: TripLuggage?
@@ -76,33 +80,42 @@ final class TripLuggageViewModel {
     ///   - update: Use case boundary that updates an existing trip luggage.
     ///   - delete: Use case boundary that deletes trip luggages.
     ///   - get: Use case boundary that fetches a trip luggage by identifier.
+    ///   - getTrips: Optional use case boundary used by ``load()`` to resolve a trip when
+    ///     creating a luggage from `tripID`.
     ///   - existingLuggage: An already-loaded ``TripLuggage`` to edit, or `nil` when creating or
     ///     loading lazily by `luggageID`.
     ///   - luggageID: Identifier of a trip luggage to load with ``load()`` when `existingLuggage`
     ///     is not yet available.
     ///   - trip: Default trip to associate when creating a new trip luggage.
+    ///   - tripID: Identifier of the trip to load with ``load()`` when `trip` is not yet available.
     init(
         create: any CreateTripLuggageBoundary,
         update: any UpdateTripLuggageInputBoundary,
         delete: any DeleteTripLuggageBoundary,
         get: any GetTripLuggageInputBoundary,
+        getTrips: (any GetTripInputBoudary)? = nil,
         existingLuggage: TripLuggage? = nil,
         luggageID: UUID? = nil,
-        trip: TripModel? = nil
+        trip: TripModel? = nil,
+        tripID: UUID? = nil
     ) {
         self.createUseCase = create
         self.updateUseCase = update
         self.deleteUseCase = delete
         self.getUseCase = get
+        self.getTripsUseCase = getTrips
         self.tripLuggage = existingLuggage
         self.luggageID = luggageID ?? existingLuggage?.id
+        self.tripID = tripID
 
         self.name = existingLuggage?.name ?? ""
         self.litersTotal = existingLuggage?.litersTotal ?? .l
         self.trip = existingLuggage?.trip ?? trip
         self.items = existingLuggage?.items ?? []
 
-        self.state = (luggageID != nil && existingLuggage == nil) ? .loading : .ready
+        let needsLuggageLoad = luggageID != nil && existingLuggage == nil
+        let needsTripLoad = luggageID == nil && existingLuggage == nil && trip == nil && tripID != nil
+        self.state = (needsLuggageLoad || needsTripLoad) ? .loading : .ready
     }
 
     // MARK: Derived presentation state
@@ -168,27 +181,65 @@ final class TripLuggageViewModel {
         }
     }
 
+    /// Whether the draft item name is non-empty and ready to be appended.
+    var canAddItem: Bool {
+        !newItemName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     private var trimmedName: String {
         name.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     // MARK: Actions
 
-    /// Loads the trip luggage identified by `luggageID` into the editable properties.
+    /// Loads the trip luggage identified by `luggageID`, or resolves the owning trip when opened
+    /// in create mode with `tripID`.
     ///
-    /// Does nothing when creating a new trip luggage or when ``tripLuggage`` is already populated.
-    /// Sets ``state`` to `.notFound` if no matching record exists or if fetching fails.
+    /// Does nothing when the required initial data is already available. Sets ``state`` to
+    /// `.notFound` if no matching record exists or if fetching fails.
     func load() async {
-        guard let id = luggageID, tripLuggage == nil else { return }
+        if let id = luggageID, tripLuggage == nil {
+            resetAlerts()
+            state = .loading
+
+            do {
+                guard let found = try await getUseCase.get(id: id) else {
+                    state = .notFound
+                    return
+                }
+                apply(found)
+                state = .ready
+            } catch {
+                state = .notFound
+                show(error)
+            }
+            return
+        }
+
+        guard let targetTripID = tripID, trip == nil else { return }
         resetAlerts()
         state = .loading
 
         do {
-            guard let found = try await getUseCase.get(id: id) else {
+            let trips = try await getTripsUseCase?.getTrip() ?? []
+            guard let foundTrip = trips.first(where: { $0.id == targetTripID }) else {
                 state = .notFound
                 return
             }
-            apply(found)
+            trip = TripModel(
+                id: foundTrip.id,
+                name: foundTrip.name,
+                date: foundTrip.date,
+                UFPicture: foundTrip.ufPicture,
+                type: foundTrip.type,
+                luggage: foundTrip.luggageIDs,
+                duration: foundTrip.duration,
+                recurrence: foundTrip.recurrence,
+                ufOrigin: foundTrip.ufOrigin,
+                ufDestination: foundTrip.ufDestination,
+                origin: foundTrip.origin,
+                destination: foundTrip.destination
+            )
             state = .ready
         } catch {
             state = .notFound
@@ -250,6 +301,16 @@ final class TripLuggageViewModel {
             show(error)
             return false
         }
+    }
+
+    /// Appends a new item built from ``newItemName`` and clears the draft field.
+    ///
+    /// Blank names are ignored.
+    func commitNewItem() {
+        let cleanName = newItemName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanName.isEmpty else { return }
+        addItem(TripItemModel(id: UUID(), name: cleanName))
+        newItemName = ""
     }
 
     /// Appends an item to ``items`` if an item with the same identifier is not already present.

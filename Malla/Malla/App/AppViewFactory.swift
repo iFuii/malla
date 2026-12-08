@@ -79,20 +79,24 @@ struct AppViewFactory {
     ///   - luggageID: Optional identifier of an existing trip luggage to load lazily.
     ///   - existingLuggage: Optional preloaded ``TripLuggage`` to edit.
     ///   - trip: Optional trip associated with a newly created trip luggage.
+    ///   - tripID: Optional identifier of the trip to load lazily when creating a trip luggage.
     /// - Returns: A configured ``TripLuggageViewModel`` instance.
     func makeTripLuggageViewModel(
         luggageID: UUID? = nil,
         existingLuggage: TripLuggage? = nil,
-        trip: TripModel? = nil
+        trip: TripModel? = nil,
+        tripID: UUID? = nil
     ) -> TripLuggageViewModel {
         TripLuggageViewModel(
             create: createTripLuggage,
             update: updateTripLuggage,
             delete: deleteTripLuggage,
             get: getTripLuggage,
+            getTrips: getTrips,
             existingLuggage: existingLuggage,
             luggageID: luggageID,
-            trip: trip
+            trip: trip,
+            tripID: tripID
         )
     }
 
@@ -126,6 +130,12 @@ struct AppViewFactory {
 
         case .createBag:
             LuggageFormView(viewModel: makeSaveLuggageViewModel(luggageID: nil))
+
+        case .tripLuggageDetails(let id):
+            TripLuggageFormView(viewModel: makeTripLuggageViewModel(luggageID: id))
+
+        case .createTripLuggage(let tripID):
+            TripLuggageFormView(viewModel: makeTripLuggageViewModel(tripID: tripID))
 
         case .search:
             SearchTripsView(viewModel: makeSearchViewModel())

@@ -459,6 +459,45 @@ struct TripLuggageViewModelTests {
         #expect(viewModel.items.map(\.id) == [second.id])
     }
 
+    @Test("It should validate and append draft items via commitNewItem")
+    func commitNewItemTrimsAndResetsDraft() {
+        let (viewModel, _, _, _, _) = makeSUT()
+
+        #expect(viewModel.canAddItem == false)
+        viewModel.newItemName = "   "
+        #expect(viewModel.canAddItem == false)
+        viewModel.commitNewItem()
+        #expect(viewModel.items.isEmpty)
+
+        viewModel.newItemName = "  Carregador  "
+        #expect(viewModel.canAddItem)
+        viewModel.commitNewItem()
+
+        #expect(viewModel.newItemName.isEmpty)
+        #expect(viewModel.items.map(\.name) == ["Carregador"])
+    }
+
+    @Test("It should resolve the owning trip when loaded in create mode with tripID")
+    func loadResolvesTripByTripID() async {
+        let trip = Fixture.trip(destination: "Curitiba")
+        let getTrips = SpyGetTripUseCase(trips: [trip])
+        let viewModel = TripLuggageViewModel(
+            create: SpyCreateTripLuggage(),
+            update: SpyUpdateTripLuggage(),
+            delete: SpyDeleteTripLuggage(),
+            get: SpyGetTripLuggage(),
+            getTrips: getTrips,
+            tripID: trip.id
+        )
+
+        #expect(viewModel.isLoading)
+        await viewModel.load()
+
+        #expect(viewModel.state == .ready)
+        #expect(viewModel.trip?.id == trip.id)
+        #expect(viewModel.trip?.destination == "Curitiba")
+    }
+
     // MARK: - TripLuggage Use Cases (Delete, Get, Update)
 
     @Test("DeleteTripLuggageUseCase rejects empty ids and deletes valid ids through repository")
