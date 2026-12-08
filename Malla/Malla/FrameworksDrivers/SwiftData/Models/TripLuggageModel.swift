@@ -24,7 +24,7 @@ final class TripLuggageModel {
         self.name = name
         self.litersTotal = litersTotal
         
-        self.trip = trip
+        self.trip = trip ?? nil
         self.items = itens ?? []
     }
 }

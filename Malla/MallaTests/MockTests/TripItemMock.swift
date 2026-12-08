@@ -30,7 +30,10 @@ final class TripItemMock {
         let model = TripLuggageModel(
             id: UUID(),
             name: "Mala de bordo",
-            litersTotal: .s
+            litersTotal: .s,
+            trip: nil,
+            itens: []
+            
         )
         container.mainContext.insert(model)
         try container.mainContext.save()

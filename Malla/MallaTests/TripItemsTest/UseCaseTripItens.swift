@@ -34,7 +34,7 @@ struct UseCaseTripItensTests {
     }
     
     private func makeLuggage() -> TripLuggageModel {
-        TripLuggageModel(id: UUID(), name: "Mala", litersTotal: .s)
+        TripLuggageModel(id: UUID(), name: "Mala", litersTotal: .s, trip: nil, itens: [])
     }
     
     private func makeRequest(
