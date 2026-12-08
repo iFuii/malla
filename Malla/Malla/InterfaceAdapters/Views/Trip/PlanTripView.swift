@@ -14,6 +14,7 @@ struct PlanTripView: View {
     @Environment(Coordinator.self) private var coordinator
     @State private var showingLuggagePicker = false
     @State private var isGenerating = false
+    @FocusState private var focusedReminderID: UUID?
     
     init(viewModel: PlanTripViewModel) { _viewModel = State(initialValue: viewModel) }
     
@@ -67,6 +68,14 @@ struct PlanTripView: View {
             .padding(.bottom, 20)
         }
         .scrollDismissesKeyboard(.interactively)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("OK") { focusedReminderID = nil }
+                    .font(.jakarta(14, weight: .semibold))
+                    .foregroundStyle(MallaTheme.primary)
+            }
+        }
         .safeAreaInset(edge: .bottom) {
             BottomBar {
                 PrimaryButton(isGenerating ? "Gerando lista…" : "Gerar Lista",
@@ -244,35 +253,91 @@ struct PlanTripView: View {
     // MARK: Lembretes
     
     private var reminderSection: some View {
-        VStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: 8) {
             ForEach(viewModel.reminders) { reminder in
-                HStack {
-                    Button { viewModel.removeReminder(reminder.id) } label: {
-                        Image(systemName: "minus.circle.fill").font(.system(size: 22)).foregroundStyle(MallaTheme.remove)
-                    }
-                    .accessibilityLabel("Remover lembrete")
-                    Text("Alerta").font(.jakarta(14)).foregroundStyle(MallaTheme.primary)
-                    Spacer()
-                    Menu {
-                        Picker("Alerta", selection: Binding(
-                            get: { reminder.offset ?? TripReminderOffset.none },
-                            set: { viewModel.setReminderOffset(reminder.id, $0) }
-                        )) {
-                            ForEach(TripReminderOffset.allCases) { Text($0.rawValue).tag($0) }
-                        }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Text((reminder.offset ?? TripReminderOffset.none).rawValue).font(.jakarta(14))
-                            Image(systemName: "chevron.up.chevron.down").font(.system(size: 11, weight: .semibold))
-                        }
-                        .foregroundStyle(MallaTheme.textSecondary).frame(minHeight: 44).contentShape(Rectangle())
-                    }
-                }
-                .padding(.horizontal, MallaTheme.margin).frame(minHeight: MallaTheme.rowHeight)
-                .background(Capsule().fill(MallaTheme.card))
+                reminderRow(reminder)
+            }
+            if let reminderError = viewModel.reminderValidationError {
+                Text(reminderError)
+                    .font(.jakarta(11, weight: .semibold))
+                    .foregroundStyle(MallaTheme.danger)
             }
             AddRow(title: "Adicionar lembrete") { viewModel.addReminder() }
         }
+    }
+
+    private func reminderRow(_ reminder: Reminder) -> some View {
+        let isInvalid = viewModel.isReminderNameInvalid(reminder.id)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                Button {
+                    if focusedReminderID == reminder.id { focusedReminderID = nil }
+                    viewModel.removeReminder(reminder.id)
+                } label: {
+                    Image(systemName: "minus.circle.fill")
+                        .font(.system(size: 22))
+                        .foregroundStyle(MallaTheme.remove)
+                        .frame(minWidth: 32, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Remover lembrete")
+
+                TextField(
+                    "",
+                    text: Binding(
+                        get: { reminder.title },
+                        set: { viewModel.updateReminderName(id: reminder.id, name: $0) }
+                    ),
+                    prompt: Text("Nome do lembrete")
+                        .foregroundColor(MallaTheme.textSecondary.opacity(0.7))
+                )
+                .font(.jakarta(14))
+                .foregroundStyle(MallaTheme.primary)
+                .textInputAutocapitalization(.sentences)
+                .submitLabel(.done)
+                .focused($focusedReminderID, equals: reminder.id)
+                .onSubmit { focusedReminderID = nil }
+                .modifier(FieldSurface())
+                .overlay(
+                    RoundedRectangle(cornerRadius: MallaTheme.fieldRadius)
+                        .stroke(isInvalid ? MallaTheme.danger : Color.clear, lineWidth: 1.5)
+                )
+                .accessibilityLabel("Nome do lembrete")
+                .accessibilityHint("Digite o título deste lembrete")
+            }
+
+            HStack {
+                Text("Antecedência")
+                    .font(.jakarta(12))
+                    .foregroundStyle(MallaTheme.textSecondary)
+                Spacer()
+                Menu {
+                    Picker("Alerta", selection: Binding(
+                        get: { reminder.offset ?? TripReminderOffset.none },
+                        set: { viewModel.setReminderOffset(reminder.id, $0) }
+                    )) {
+                        ForEach(TripReminderOffset.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text((reminder.offset ?? TripReminderOffset.none).rawValue)
+                            .font(.jakarta(14))
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.system(size: 11, weight: .semibold))
+                    }
+                    .foregroundStyle(MallaTheme.primary)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Antecedência do lembrete")
+                .accessibilityValue((reminder.offset ?? TripReminderOffset.none).rawValue)
+            }
+            .padding(.leading, 42)
+        }
+        .padding(.horizontal, MallaTheme.margin)
+        .padding(.vertical, 10)
+        .background(RoundedRectangle(cornerRadius: MallaTheme.cardRadius).fill(MallaTheme.card))
     }
 }
 

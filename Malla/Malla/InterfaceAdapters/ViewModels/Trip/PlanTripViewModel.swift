@@ -329,6 +329,13 @@ final class PlanTripViewModel {
         && startDate != nil
         && type != nil
         && !selectedBags.isEmpty
+        && reminderValidationError == nil
+    }
+    
+    /// Mensagem de validação quando algum lembrete ativo possui nome em branco.
+    var reminderValidationError: String? {
+        let hasInvalidName = reminders.contains { isReminderNameInvalid($0.id) }
+        return hasInvalidName ? "Informe um nome para cada lembrete." : nil
     }
     
     var assessment: LuggageAssessment? {
@@ -353,6 +360,26 @@ final class PlanTripViewModel {
     
     func removeReminder(_ id: UUID) { reminders.removeAll { $0.id == id } }
     
+    /// Atualiza o título de um lembrete da lista durante a edição do formulário.
+    ///
+    /// - Parameters:
+    ///   - id: Identificador único do lembrete a ser atualizado.
+    ///   - name: Novo nome digitado para o lembrete.
+    func updateReminderName(id: UUID, name: String) {
+        guard let index = reminders.firstIndex(where: { $0.id == id }) else { return }
+        reminders[index].title = name
+    }
+    
+    /// Indica se o lembrete ativo identificado por `id` possui título em branco após sanitização.
+    ///
+    /// - Parameter id: Identificador único do lembrete.
+    /// - Returns: `true` quando o lembrete será salvo (`offset != .none`) e seu nome está vazio.
+    func isReminderNameInvalid(_ id: UUID) -> Bool {
+        guard let reminder = reminders.first(where: { $0.id == id }) else { return false }
+        return reminder.offset != TripReminderOffset.none
+            && Self.sanitizeReminderName(reminder.title).isEmpty
+    }
+    
     func setReminderOffset(_ id: UUID, _ offset: TripReminderOffset) {
         guard let index = reminders.firstIndex(where: { $0.id == id }) else { return }
         reminders[index].offset = offset
@@ -360,6 +387,13 @@ final class PlanTripViewModel {
     }
     
     func refreshReminderDates() { reminders.map(\.id).forEach(updateReminderDate) }
+    
+    private static func sanitizeReminderName(_ name: String) -> String {
+        name
+            .replacingOccurrences(of: "\r", with: " ")
+            .replacingOccurrences(of: "\n", with: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
     
     private func updateReminderDate(_ id: UUID) {
         guard let startDate, let index = reminders.firstIndex(where: { $0.id == id }),
@@ -402,6 +436,7 @@ final class PlanTripViewModel {
         trip.reminders = reminders.filter { $0.offset != TripReminderOffset.none }.map { reminder in
             var reminder = reminder
             reminder.tripID = savedTripID
+            reminder.title = Self.sanitizeReminderName(reminder.title)
             return reminder
         }
         trip.recurrence = recurrence(for: repeatChoice, date: startDate)
