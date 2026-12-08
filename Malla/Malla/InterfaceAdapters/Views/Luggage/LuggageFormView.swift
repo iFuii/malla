@@ -39,8 +39,13 @@ struct LuggageFormView: View {
         .toolbar {
             if !viewModel.isEditing {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { coordinator.dismissSheet() } label: { CircleIconButton(systemName: "xmark") }
-                        .accessibilityLabel("Fechar criação de bagagem")
+                    Button {
+                        coordinator.dismissSheet()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .foregroundStyle(MallaTheme.primary)
+                    }
+                    .accessibilityLabel("Fechar criação de bagagem")
                 }
             }
         }

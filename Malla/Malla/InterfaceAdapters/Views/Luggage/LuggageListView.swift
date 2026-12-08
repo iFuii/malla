@@ -33,10 +33,17 @@ struct LuggageListView: View {
                     Button {
                         reuseLuggageTip.invalidate(reason: .actionPerformed)
                         coordinator.presentSheet(.createBag)
-                    } label: { CircleIconButton(systemName: "plus") }
-                        .accessibilityLabel("Nova bagagem")
-                        .popoverTip(reuseLuggageTip, arrowEdge: .top)
-                        .tipViewStyle(AppTipStyle())
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(.system(size: 20, weight: .medium))
+                            .foregroundStyle(MallaTheme.primary)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Nova bagagem")
+                    .popoverTip(reuseLuggageTip, arrowEdge: .top)
+                    .tipViewStyle(AppTipStyle())
                 }
 
                 Banner(title: "Cada mala\numa história",
