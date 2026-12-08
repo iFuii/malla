@@ -28,6 +28,12 @@ final class TripItemModel {
     }
 
     convenience init(copying template: ItemModel) {
-        self.init(id: template.id,name: template.name, size: template.size)
+        self.init(
+            id: template.id,
+            name: template.name,
+            quantity: template.quantity,
+            size: template.size,
+            isEssencial: template.isEssencial
+        )
     }
 }

@@ -15,6 +15,9 @@ struct DeleteTripItemUseCase: DeleteTripItemBoundary{
     }
     
     func deleteTripItem(itemIds: [UUID], luggege: UUID) async throws {
+        guard !itemIds.isEmpty else {
+            throw ItemsUseCaseError.emptyIds
+        }
         try await repository.delete(item: itemIds, luggage: luggege)
     }
     
