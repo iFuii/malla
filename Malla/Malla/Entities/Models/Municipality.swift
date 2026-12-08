@@ -7,7 +7,7 @@
 
 import Foundation
 
-struct Municipality: Identifiable, Decodable, Hashable, Sendable {
+nonisolated struct Municipality: Identifiable, Decodable, Hashable, Sendable {
     let id: Int
     let name: String
 }
