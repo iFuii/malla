@@ -7,6 +7,9 @@
 
 import Foundation
 
+/// A request payload containing the data needed to create a new ``Luggage`` entity.
+///
+/// Automatically generates a new `UUID` and defaults `occupation` to `0.0` if not provided.
 struct CreateLuggageRequest: Sendable {
     var id: UUID = UUID()
     var name: String

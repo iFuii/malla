@@ -6,9 +6,17 @@
 //
 import Foundation
 
+/// Defines domain errors that can occur during ``Luggage`` operations.
 enum LuggageError: Error, Sendable, Equatable {
+    /// The luggage name is empty or contains only whitespace.
     case emptyName
+    
+    /// No matching ``Luggage`` entity was found in the repository.
     case notFound
+    
+    /// The luggage capacity in liters was not provided or is invalid.
     case emptyLitters
+    
+    /// The occupation value is zero or negative.
     case InvalidOccupation
 }

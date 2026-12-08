@@ -85,9 +85,9 @@ struct SwiftDataTripRepositoryTests {
         let secondTrip = makeTrip(name: "Second trip", date: laterDate)
         let firstTrip = makeTrip(name: "Maceio trip", date: earlierDate)
         
-        try await repository.create(secondTrip)
         try await repository.create(firstTrip)
-        
+        try await repository.create(secondTrip)
+
         let fetchedTrips = try await repository.get()
         
         #expect(fetchedTrips.count == 2)

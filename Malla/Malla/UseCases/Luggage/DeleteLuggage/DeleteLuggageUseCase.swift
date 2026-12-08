@@ -6,6 +6,10 @@
 //
 import Foundation
 
+/// Handles the business logic for deleting a ``Luggage`` entity.
+///
+/// Conforms to ``DeleteLuggageInputBoundary`` and delegates the removal
+/// to a ``LuggageRepository``.
 class DeleteLuggageUseCase: DeleteLuggageInputBoundary {
     
     private let luggageRepository: any LuggageRepository

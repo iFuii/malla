@@ -6,11 +6,11 @@
 //
 
 import Foundation
-import SwiftUI
 
-/// [ALTERADO] Base do Júlio. Único acréscimo: `type` (tipo da bagagem), com valor padrão
-/// `.rodinhas` no `init` — por isso `Luggage(id:name:liters:occupation:)` usado nos testes do
-/// Leonardo continua compilando.
+/// A domain entity representing a luggage item.
+///
+/// `Luggage` is a lightweight, thread-safe value type used across the domain and presentation layers
+/// instead of the SwiftData persistence model ``LuggageModel``.
 nonisolated struct Luggage: Identifiable, Sendable {
     var id: UUID
     var name: String
