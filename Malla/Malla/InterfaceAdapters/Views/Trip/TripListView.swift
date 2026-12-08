@@ -74,9 +74,15 @@ struct TripListView: View {
                     .buttonStyle(.plain)
                     .plainRow(bottom: MallaTheme.itemSpacing)
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        Button(role: .destructive) { tripToDelete = trip } label: { Image(systemName: "trash") }
-                        Button { coordinator.push(.editTrip(trip.id)) } label: { Image(systemName: "pencil") }
-                            .tint(MallaTheme.tertiary)
+                        Button(role: .destructive) { tripToDelete = trip } label: {
+                            Image.swipeIcon("trash", color: .systemRed)
+                        }
+                        .tint(.clear)
+
+                        Button { coordinator.push(.editTrip(trip.id)) } label: {
+                            Image.swipeIcon("pencil", color: .black)
+                        }
+                        .tint(.clear)
                     }
                     .contextMenu {
                         Button { coordinator.push(.editTrip(trip.id)) } label: { Label("Editar", systemImage: "pencil") }
@@ -126,5 +132,14 @@ private extension View {
         listRowInsets(EdgeInsets(top: 0, leading: MallaTheme.margin, bottom: bottom, trailing: MallaTheme.margin))
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
+    }
+}
+private extension Image {
+    /// Ícone de swipe action colorido, sem o fundo circular do sistema.
+    static func swipeIcon(_ name: String, color: UIColor) -> Image {
+        let config = UIImage.SymbolConfiguration(pointSize: 26, weight: .semibold)
+        let uiImage = UIImage(systemName: name, withConfiguration: config)!
+            .withTintColor(color, renderingMode: .alwaysOriginal)
+        return Image(uiImage: uiImage)
     }
 }
