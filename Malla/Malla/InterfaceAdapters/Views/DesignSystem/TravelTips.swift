@@ -86,6 +86,11 @@ nonisolated enum KeyboardDismissal {
             var view = touch.view
             while let current = view {
                 if current is UITextField || current is UITextView { return false }
+                // [ALTERADO] Não interfere em barra de abas, barra de navegação e barra de busca:
+                // fechar o teclado no toque da aba "Buscar" brigava com a apresentação da busca.
+                if current is UITabBar || current is UINavigationBar || current is UISearchBar { return false }
+                let name = String(describing: type(of: current))
+                if name.contains("TabBar") || name.contains("SearchBar") { return false }
                 view = current.superview
             }
             return true

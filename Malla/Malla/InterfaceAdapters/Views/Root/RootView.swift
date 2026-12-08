@@ -83,6 +83,13 @@ struct RootView<Destination: View>: View {
             ) {
 
                 destination(.search)
+                    // [ALTERADO] A busca agora é da aba Buscar (antes estava no TabView inteiro).
+                    // Ligada ao TabView, a barra de busca era recriada a cada troca de aba e,
+                    // junto do `isSearchPresented` forçado, causava loop de layout e a tela
+                    // travada/distorcida.
+                    .searchable(text: $navigation.searchText,
+                                isPresented: $navigation.isSearchPresented,
+                                prompt: "Viagens e bagagens")
             }
             .tabItem {
                 Label(
@@ -93,12 +100,6 @@ struct RootView<Destination: View>: View {
             .tag(TabModel.search)
                 }
                 .tint(.primary)
-                .searchable(text: $navigation.searchText,
-                            isPresented: $navigation.isSearchPresented,
-                            prompt: "Viagens e bagagens")
-                .onChange(of: navigation.currentTab) { _, tab in
-                    navigation.isSearchPresented = (tab == .search)
-                }
                 .sheet(item: $navigation.sheet) { route in
                     NavigationStack { destination(route) }
                         .presentationDetents([.large])
