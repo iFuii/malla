@@ -32,7 +32,10 @@ struct RootView<Destination: View>: View {
 
         ZStack {
             if coordinator.isShowingSplash {
-                SplashView().transition(.opacity)
+                SplashView {
+                    coordinator.finishSplash()
+                }
+                .transition(.opacity)
             } else {
                 TabView(selection: $navigation.currentTab) {
 
@@ -125,9 +128,5 @@ struct RootView<Destination: View>: View {
             }
         }
         .animation(.easeInOut(duration: 0.4), value: coordinator.isShowingSplash)
-        .task {
-            try? await Task.sleep(for: .seconds(3))
-            coordinator.finishSplash()
         }
     }
-}
