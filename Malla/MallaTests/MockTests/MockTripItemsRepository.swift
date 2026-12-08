@@ -47,5 +47,10 @@ final class MockTripItemsRepository: ItemsRepository, TripItemsRepository, @unch
         getItemsCalls.append(ids)
         return stored.filter { ids.contains($0.id) }
     }
-}
 
+    func getItems(luggage id: UUID) async throws -> [Items] {
+        if let errorToThrow { throw errorToThrow }
+        getItemsByLuggageCalls.append(id)
+        return stored
+    }
+}

@@ -8,5 +8,5 @@
 import Foundation
 
 protocol GetTripItenBoundary: Sendable {
-    func get(luggage: UUID) async throws -> [TripItemModel]
+    func get(luggage: UUID) async throws -> [Items]
 }

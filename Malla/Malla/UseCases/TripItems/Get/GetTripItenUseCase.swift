@@ -8,22 +8,15 @@
 import Foundation
 
 struct GetTripItenUseCase: GetTripItenBoundary{
-   
 
     private let tripItemsRepository: any TripItemsRepository
-    private let luggageRepository: any LuggageRepository
-   
-    init(tripItemsRepository: any TripItemsRepository, luggageRepository: any LuggageRepository) {
-        self.tripItemsRepository = tripItemsRepository
-        self.luggageRepository = luggageRepository
-    }
-    
-    func get(luggage: UUID) async throws -> [TripItemModel] {
-        guard let luggage = try await luggageRepository.getLuggage(id: luggage) else {
-            throw LuggageError.notFound
-        }
-     return []
-    }
-    
- 
+
+      init(tripItemsRepository: any TripItemsRepository) {
+          self.tripItemsRepository = tripItemsRepository
+      }
+
+      func get(luggage id: UUID) async throws -> [Items] {
+          try await tripItemsRepository.getItems(luggage: id)
+      }
+
 }
