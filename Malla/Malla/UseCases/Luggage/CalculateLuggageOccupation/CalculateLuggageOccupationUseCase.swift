@@ -61,12 +61,14 @@ nonisolated struct CalculateLuggageOccupationUseCase: Sendable {
 
     /// Resolves the unit volume in liters for a checklist item.
     ///
-    /// Uses the item's explicit ``ChecklistItem/unitLiters`` when positive; otherwise falls back to
-    /// the built-in catalog lookup so legacy persisted trips remain calculable.
+    /// Custom user-added items always return `nil` because their physical volume cannot be estimated.
+    /// Otherwise, uses the item's explicit ``ChecklistItem/unitLiters`` when positive, falling back
+    /// to the built-in catalog lookup so legacy persisted trips remain calculable.
     ///
     /// - Parameter item: Checklist item to inspect.
     /// - Returns: Positive unit volume in liters, or `nil` when the item cannot be calculated.
     func unitLiters(for item: ChecklistItem) -> Double? {
+        guard !item.isCustom else { return nil }
         if let explicit = item.unitLiters {
             return explicit > 0 ? explicit : nil
         }

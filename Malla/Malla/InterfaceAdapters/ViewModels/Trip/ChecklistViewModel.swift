@@ -144,6 +144,47 @@ final class ChecklistViewModel {
     var occupationSummaryText: String {
         "Ocupação da mala • \(luggageOccupation.percentage)%"
     }
+    /// Caption explaining that manually added items cannot be included in luggage occupation.
+    static let customItemOccupationCaption =
+        "Itens personalizados não podem ser calculados na ocupação da mala."
+
+    /// Short per-row caption shown beneath custom user-added items.
+    static let customItemRowCaption = "Não calculado na ocupação da mala"
+
+    /// Whether the given item was manually added by the user and cannot be calculated in
+    /// the luggage occupation.
+    ///
+    /// - Parameter item: Checklist item to inspect.
+    /// - Returns: `true` if the item's occupation cannot be calculated.
+    func isCustomNonCalculable(_ item: ChecklistItem) -> Bool {
+        calculateLuggageOccupation.unitLiters(for: item) == nil
+    }
+
+    /// Whether the currently selected luggage contains at least one non-calculable custom item.
+    var hasCustomItemsInSelectedBag: Bool {
+        items.contains(where: isCustomNonCalculable)
+    }
+
+    /// Informational caption shown in the summary card when the selected luggage contains custom
+    /// items, or `nil` when all items in the bag are calculable.
+    var customItemCaption: String? {
+        hasCustomItemsInSelectedBag ? Self.customItemOccupationCaption : nil
+    }
+
+    /// Helper caption displayed while the user is typing a new manually added item.
+    var addCustomItemHelperCaption: String {
+        Self.customItemOccupationCaption
+    }
+
+    /// Per-item informational caption explaining why the item is excluded from occupation,
+    /// or `nil` for calculable catalog items.
+    ///
+    /// - Parameter item: Checklist item to inspect.
+    /// - Returns: A caption string for non-calculable custom items, or `nil` otherwise.
+    func occupationCaption(for item: ChecklistItem) -> String? {
+        isCustomNonCalculable(item) ? Self.customItemRowCaption : nil
+    }
+
     /// Whether the active list is the return list.
     var isReturnLeg: Bool { trip?.returnItems != nil }
     /// Whether the trip has been completed.
@@ -161,11 +202,18 @@ final class ChecklistViewModel {
         await persist(current)
     }
 
-    /// Adds an item to the selected luggage. Blank names are ignored.
+    /// Adds a custom item manually entered by the user to the selected luggage. Blank names are ignored.
     func addItem(name: String, essential: Bool) async {
         let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanName.isEmpty, var current = trip else { return }
-        current.activeItems.append(ChecklistItem(name: cleanName, isEssential: essential, luggageID: selectedLuggageID))
+        current.activeItems.append(
+            ChecklistItem(
+                name: cleanName,
+                isEssential: essential,
+                luggageID: selectedLuggageID,
+                isCustom: true
+            )
+        )
         await persist(current)
     }
 

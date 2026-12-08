@@ -159,6 +159,13 @@ struct ChecklistView: View {
                     .animation(.snappy, value: viewModel.progress)
                     .accessibilityLabel("Ocupação da mala")
                     .accessibilityValue("\(viewModel.luggageOccupation.percentage)%")
+                if let caption = viewModel.customItemCaption {
+                    Label(caption, systemImage: "info.circle")
+                        .font(.jakarta(11))
+                        .foregroundStyle(MallaTheme.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 4)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Image(viewModel.selectedBag?.liters.imageName ?? LitersModel.l.imageName)
@@ -174,15 +181,23 @@ struct ChecklistView: View {
     @ViewBuilder
     private func addRow(title: String, essential: Bool) -> some View {
         if draftEssential == essential {
-            HStack(spacing: 12) {
-                Image(systemName: "plus.circle.fill").font(.system(size: 22)).foregroundStyle(MallaTheme.add)
-                TextField("", text: $newName, prompt: Text("Nome do item")
-                    .foregroundColor(essential ? .white.opacity(0.6) : MallaTheme.textSecondary.opacity(0.7)))
-                    .font(.jakarta(14)).foregroundStyle(essential ? Color.white : MallaTheme.primary)
-                    .focused($draftFocused).submitLabel(.done).onSubmit { commitDraft() }
-                    .onAppear { draftFocused = true }
-                Text("1x").font(.jakarta(12)).foregroundStyle(essential ? .white.opacity(0.6) : MallaTheme.textSecondary)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 12) {
+                    Image(systemName: "plus.circle.fill").font(.system(size: 22)).foregroundStyle(MallaTheme.add)
+                    TextField("", text: $newName, prompt: Text("Nome do item")
+                        .foregroundColor(essential ? .white.opacity(0.6) : MallaTheme.textSecondary.opacity(0.7)))
+                        .font(.jakarta(14)).foregroundStyle(essential ? Color.white : MallaTheme.primary)
+                        .focused($draftFocused).submitLabel(.done).onSubmit { commitDraft() }
+                        .onAppear { draftFocused = true }
+                    Text("1x").font(.jakarta(12)).foregroundStyle(essential ? .white.opacity(0.6) : MallaTheme.textSecondary)
+                }
+                Label(viewModel.addCustomItemHelperCaption, systemImage: "info.circle")
+                    .font(.jakarta(11))
+                    .foregroundStyle(essential ? Color.white.opacity(0.78) : MallaTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.leading, 34)
             }
+            .padding(.vertical, 4)
             .frame(minHeight: MallaTheme.rowHeight)
         } else {
             Button {
@@ -209,7 +224,15 @@ struct ChecklistView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Remover \(item.name)")
-                Text(item.name).font(.jakarta(14)).foregroundStyle(dark ? Color.white : MallaTheme.primary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.name).font(.jakarta(14)).foregroundStyle(dark ? Color.white : MallaTheme.primary)
+                    if let caption = viewModel.occupationCaption(for: item) {
+                        Label(caption, systemImage: "info.circle")
+                            .font(.jakarta(11))
+                            .foregroundStyle(dark ? Color.white.opacity(0.75) : MallaTheme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
                 Spacer()
                 Menu {
                     Picker("Quantidade", selection: Binding(get: { item.quantity }, set: { value in
@@ -223,9 +246,11 @@ struct ChecklistView: View {
                 .accessibilityLabel("Quantidade de \(item.name)")
                 .accessibilityValue("\(item.quantity)x")
             }
+            .padding(.vertical, viewModel.occupationCaption(for: item) == nil ? 0 : 4)
             .frame(minHeight: MallaTheme.rowHeight)
         } else {
             ChecklistVisualRow(item: item, dark: dark,
+                               caption: viewModel.occupationCaption(for: item),
                                onToggle: { Task { await viewModel.toggle(item) } },
                                onDragChanged: { updateDrag(at: $0) },
                                onDragEnded: { dragVisited.removeAll() })

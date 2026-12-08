@@ -24,6 +24,9 @@ nonisolated struct ChecklistItem: Identifiable, Codable, Equatable, Sendable {
     var luggageID: UUID?
     /// Estimated unit volume in liters for catalog items, or `nil` when unknown.
     var unitLiters: Double?
+    /// Indicates whether the item was manually added by the user and therefore cannot be
+    /// calculated in the luggage occupation.
+    var isCustom: Bool
 
     init(
         id: UUID = UUID(),
@@ -32,7 +35,8 @@ nonisolated struct ChecklistItem: Identifiable, Codable, Equatable, Sendable {
         isEssential: Bool = false,
         isChecked: Bool = false,
         luggageID: UUID? = nil,
-        unitLiters: Double? = nil
+        unitLiters: Double? = nil,
+        isCustom: Bool = false
     ) {
         self.id = id
         self.name = name
@@ -41,6 +45,7 @@ nonisolated struct ChecklistItem: Identifiable, Codable, Equatable, Sendable {
         self.isChecked = isChecked
         self.luggageID = luggageID
         self.unitLiters = unitLiters
+        self.isCustom = isCustom
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -51,6 +56,7 @@ nonisolated struct ChecklistItem: Identifiable, Codable, Equatable, Sendable {
         case isChecked
         case luggageID
         case unitLiters
+        case isCustom
     }
 
     init(from decoder: Decoder) throws {
@@ -62,5 +68,6 @@ nonisolated struct ChecklistItem: Identifiable, Codable, Equatable, Sendable {
         self.isChecked = try container.decode(Bool.self, forKey: .isChecked)
         self.luggageID = try container.decodeIfPresent(UUID.self, forKey: .luggageID)
         self.unitLiters = try container.decodeIfPresent(Double.self, forKey: .unitLiters)
+        self.isCustom = try container.decodeIfPresent(Bool.self, forKey: .isCustom) ?? false
     }
 }
