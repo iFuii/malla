@@ -44,19 +44,22 @@ final class ChecklistViewModel {
     private let updateTrip: any UpdateTripInputBoundary
     private let getLuggage: any GetLuggageInputBoundary
     private let calculateLuggageOccupation: CalculateLuggageOccupationUseCase
+    private let evaluateLuggageCapacity: EvaluateLuggageCapacityUseCase
 
     init(
         tripID: UUID,
         getTrips: any GetTripInputBoudary,
         updateTrip: any UpdateTripInputBoundary,
         getLuggage: any GetLuggageInputBoundary,
-        calculateLuggageOccupation: CalculateLuggageOccupationUseCase = CalculateLuggageOccupationUseCase()
+        calculateLuggageOccupation: CalculateLuggageOccupationUseCase = CalculateLuggageOccupationUseCase(),
+        evaluateLuggageCapacity: EvaluateLuggageCapacityUseCase = EvaluateLuggageCapacityUseCase()
     ) {
         self.tripID = tripID
         self.getTrips = getTrips
         self.updateTrip = updateTrip
         self.getLuggage = getLuggage
         self.calculateLuggageOccupation = calculateLuggageOccupation
+        self.evaluateLuggageCapacity = evaluateLuggageCapacity
     }
 
     // MARK: Loading
@@ -140,10 +143,26 @@ final class ChecklistViewModel {
         luggageOccupation.clampedProgress
     }
 
+    /// Raw occupation ratio of the selected luggage used to evaluate full-capacity warnings.
+    var rawOccupationRatio: Double {
+        luggageOccupation.rawRatio
+    }
+
     /// Formatted summary label showing the current occupation percentage of the selected luggage.
     var occupationSummaryText: String {
         "Ocupação da mala • \(luggageOccupation.percentage)%"
     }
+
+    /// Warning displayed when the selected luggage reaches or exceeds its maximum capacity, or `nil`.
+    var fullLuggageWarning: LuggageFullWarning? {
+        evaluateLuggageCapacity.execute(occupationRatio: rawOccupationRatio)
+    }
+
+    /// Whether the selected luggage has reached or exceeded its maximum capacity.
+    var isLuggageFull: Bool {
+        fullLuggageWarning != nil
+    }
+
     /// Caption explaining that manually added items cannot be included in luggage occupation.
     static let customItemOccupationCaption =
         "Itens personalizados não podem ser calculados na ocupação da mala."
@@ -184,7 +203,6 @@ final class ChecklistViewModel {
     func occupationCaption(for item: ChecklistItem) -> String? {
         isCustomNonCalculable(item) ? Self.customItemRowCaption : nil
     }
-
     /// Whether the active list is the return list.
     var isReturnLeg: Bool { trip?.returnItems != nil }
     /// Whether the trip has been completed.
