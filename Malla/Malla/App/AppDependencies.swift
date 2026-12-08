@@ -19,6 +19,7 @@ struct AppDependencies {
     let tripRepository: any TripRepository
     let luggageRepository: any LuggageRepository
     let reminderRepository: any ReminderRepository
+    let tripLuggageRepository: any TripLuggageRepository
     let cityService: any CityServiceProtocol
     let notificationScheduler: any NotificationSchedulerProtocol
     
@@ -26,12 +27,14 @@ struct AppDependencies {
         tripRepository: any TripRepository,
         luggageRepository: any LuggageRepository,
         reminderRepository: any ReminderRepository,
+        tripLuggageRepository: any TripLuggageRepository,
         cityService: any CityServiceProtocol = IBGEService(),
         notificationScheduler: any NotificationSchedulerProtocol = LocalNotificationService()
     ) {
         self.tripRepository = tripRepository
         self.luggageRepository = luggageRepository
         self.reminderRepository = reminderRepository
+        self.tripLuggageRepository = tripLuggageRepository
         self.cityService = cityService
         self.notificationScheduler = notificationScheduler
     }
@@ -41,6 +44,7 @@ struct AppDependencies {
             tripRepository: SwiftDataTripRepository(modelContainer: modelContainer),
             luggageRepository: SwiftDataLuggageRepository(modelContainer: modelContainer),
             reminderRepository: SwiftDataReminderRepository(modelContainer: modelContainer),
+            tripLuggageRepository: SwiftDataTripLuggageRepository(modelContainer: modelContainer),
             cityService: IBGEService(),
             notificationScheduler: LocalNotificationService()
         )

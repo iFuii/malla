@@ -39,6 +39,10 @@ struct AppViewFactory {
     private var deleteLuggage: any DeleteLuggageInputBoundary { DeleteLuggageUseCase(luggageRepository: dependencies.luggageRepository) }
     private var createLuggage: any CreateLuggageInputBoundary { CreateLuggageUseCase(luggageRepository: dependencies.luggageRepository) }
     private var updateLuggage: any UpdateLuggageInputBoundary { UpdateLuggageUseCase(luggageRepository: dependencies.luggageRepository) }
+    private var createTripLuggage: any CreateTripLuggageBoundary { CreateTripItemUseCase(repository: dependencies.tripLuggageRepository) }
+    private var updateTripLuggage: any UpdateTripLuggageInputBoundary { UpdateTripLuggageUseCase(repository: dependencies.tripLuggageRepository) }
+    private var deleteTripLuggage: any DeleteTripLuggageBoundary { DeleteTripLuggageUseCase(repository: dependencies.tripLuggageRepository) }
+    private var getTripLuggage: any GetTripLuggageInputBoundary { GetTripLuggageUseCase(repository: dependencies.tripLuggageRepository) }
     private var getCities: any GetCitiesInputBoundary { GetCitiesUseCase(service: dependencies.cityService) }
 
     // MARK: ViewModels
@@ -67,6 +71,29 @@ struct AppViewFactory {
 
     func makeSearchViewModel() -> SearchViewModel {
         SearchViewModel(searchTrips: searchTrips, getLuggage: getLuggage)
+    }
+
+    /// Creates a ``TripLuggageViewModel`` wired with the trip luggage input boundaries.
+    ///
+    /// - Parameters:
+    ///   - luggageID: Optional identifier of an existing trip luggage to load lazily.
+    ///   - existingLuggage: Optional preloaded ``TripLuggage`` to edit.
+    ///   - trip: Optional trip associated with a newly created trip luggage.
+    /// - Returns: A configured ``TripLuggageViewModel`` instance.
+    func makeTripLuggageViewModel(
+        luggageID: UUID? = nil,
+        existingLuggage: TripLuggage? = nil,
+        trip: TripModel? = nil
+    ) -> TripLuggageViewModel {
+        TripLuggageViewModel(
+            create: createTripLuggage,
+            update: updateTripLuggage,
+            delete: deleteTripLuggage,
+            get: getTripLuggage,
+            existingLuggage: existingLuggage,
+            luggageID: luggageID,
+            trip: trip
+        )
     }
 
     // MARK: Views
