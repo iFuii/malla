@@ -324,58 +324,30 @@ struct GetTripItenUseCaseTests {
 
     private func makeSUT() -> (
         sut: GetTripItenUseCase,
-        tripItemsRepository: MockTripItemsRepository,
-        luggageRepository: MockLuggageRepository
+        tripItemsRepository: MockTripItemsRepository
     ) {
         let tripItemsRepository = MockTripItemsRepository()
-        let luggageRepository = MockLuggageRepository()
-        let sut = GetTripItenUseCase(
-            tripItemsRepository: tripItemsRepository,
-            luggageRepository: luggageRepository
-        )
-        return (sut, tripItemsRepository, luggageRepository)
+        let sut = GetTripItenUseCase(tripItemsRepository: tripItemsRepository)
+        return (sut, tripItemsRepository)
     }
 
-    @Test("It should look up the luggage and return an empty array for an existing luggage (current stub behavior)")
-    func getReturnsEmptyForExistingLuggage() async throws {
-        let (sut, tripItemsRepository, luggageRepository) = makeSUT()
-        let luggage = Luggage(id: UUID(), name: "Mala de Bordo", liters: .s, occupation: 2.0)
-        try await luggageRepository.add(luggage)
-
-        let result = try await sut.get(luggage: luggage.id)
-
-        #expect(result.isEmpty)
-        #expect(luggageRepository.getLuggageCalls == [luggage.id])
-        #expect(tripItemsRepository.getItemsCalls.isEmpty)
-    }
-
-    @Test("It should throw LuggageError.notFound when luggage repository returns nil")
-    func getThrowsNotFoundWhenLuggageIsNil() async {
-        let (sut, _, luggageRepository) = makeSUT()
-        luggageRepository.returnNilOnGetLuggage = true
+    @Test("It should delegate to tripItemsRepository.getItems(luggage:) and return stored items")
+    func getReturnsItemsForLuggage() async throws {
+        let (sut, tripItemsRepository) = makeSUT()
         let luggageID = UUID()
+        let item = Items(name: "Camiseta", quantity: 2, size: 1.5, isEssencial: true)
+        tripItemsRepository.seed([item])
 
-        await #expect(throws: LuggageError.notFound) {
-            try await sut.get(luggage: luggageID)
-        }
-        #expect(luggageRepository.getLuggageCalls == [luggageID])
+        let result = try await sut.get(luggage: luggageID)
+
+        #expect(result == [item])
+        #expect(tripItemsRepository.getItemsByLuggageCalls == [luggageID])
     }
 
-    @Test("It should propagate LuggageError.notFound when luggage does not exist")
-    func getPropagatesLuggageNotFound() async {
-        let (sut, _, luggageRepository) = makeSUT()
-        let unknownID = UUID()
-
-        await #expect(throws: LuggageError.notFound) {
-            try await sut.get(luggage: unknownID)
-        }
-        #expect(luggageRepository.getLuggageCalls == [unknownID])
-    }
-
-    @Test("It should propagate unexpected errors from luggage repository")
+    @Test("It should propagate unexpected errors from trip items repository")
     func getPropagatesUnexpectedRepositoryError() async {
-        let (sut, _, luggageRepository) = makeSUT()
-        luggageRepository.errorToThrow = TestRepositoryError.persistenceFailure
+        let (sut, tripItemsRepository) = makeSUT()
+        tripItemsRepository.errorToThrow = TestRepositoryError.persistenceFailure
 
         await #expect(throws: TestRepositoryError.persistenceFailure) {
             try await sut.get(luggage: UUID())

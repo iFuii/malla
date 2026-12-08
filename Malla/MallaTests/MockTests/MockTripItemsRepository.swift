@@ -15,6 +15,7 @@ final class MockTripItemsRepository: ItemsRepository, TripItemsRepository, @unch
     private(set) var createdItems: [Items] = []
     private(set) var createdLuggageIDs: [UUID] = []
     private(set) var getItemsCalls: [[UUID]] = []
+    private(set) var getItemsByLuggageCalls: [UUID] = []
     var errorToThrow: Error?
 
     func seed(_ items: [Items]) {
