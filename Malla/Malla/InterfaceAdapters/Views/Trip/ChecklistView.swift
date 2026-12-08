@@ -59,7 +59,14 @@ struct ChecklistView: View {
     private func content(_ trip: Trip) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: MallaTheme.sectionSpacing) {
-                summaryCard(trip)
+                VStack(alignment: .leading, spacing: MallaTheme.itemSpacing) {
+                    summaryCard(trip)
+                    if let warning = viewModel.fullLuggageWarning {
+                        LuggageFullWarningBanner(warning: warning)
+                            .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
+                }
+                .animation(.snappy, value: viewModel.fullLuggageWarning)
                 BagChips(bags: viewModel.bags, selected: Bindable(viewModel).selectedLuggageID,
                          onAdd: isEditing ? { showingLuggagePicker = true } : nil)
                 EssentialsCard(isExpanded: $essentialsExpanded) {
@@ -150,7 +157,9 @@ struct ChecklistView: View {
                 Text(trip.destination).font(.serif(22)).foregroundStyle(MallaTheme.primary)
                 Text("\(trip.periodText) • \(trip.nights) noites • \(trip.type.rawValue)")
                     .font(.jakarta(12)).foregroundStyle(MallaTheme.secondary)
-                ProgressView(value: viewModel.progress).tint(MallaTheme.secondary).padding(.top, 8)
+                ProgressView(value: viewModel.progress)
+                    .tint(viewModel.isLuggageFull ? MallaTheme.danger : MallaTheme.secondary)
+                    .padding(.top, 8)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Image(viewModel.selectedBag?.liters.imageName ?? LitersModel.l.imageName)

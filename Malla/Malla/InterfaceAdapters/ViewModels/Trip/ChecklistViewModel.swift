@@ -43,17 +43,20 @@ final class ChecklistViewModel {
     private let getTrips: any GetTripInputBoudary
     private let updateTrip: any UpdateTripInputBoundary
     private let getLuggage: any GetLuggageInputBoundary
+    private let evaluateLuggageCapacity: EvaluateLuggageCapacityUseCase
 
     init(
         tripID: UUID,
         getTrips: any GetTripInputBoudary,
         updateTrip: any UpdateTripInputBoundary,
-        getLuggage: any GetLuggageInputBoundary
+        getLuggage: any GetLuggageInputBoundary,
+        evaluateLuggageCapacity: EvaluateLuggageCapacityUseCase = EvaluateLuggageCapacityUseCase()
     ) {
         self.tripID = tripID
         self.getTrips = getTrips
         self.updateTrip = updateTrip
         self.getLuggage = getLuggage
+        self.evaluateLuggageCapacity = evaluateLuggageCapacity
     }
 
     // MARK: Loading
@@ -128,6 +131,21 @@ final class ChecklistViewModel {
     var progress: Double {
         guard !activeItems.isEmpty else { return 0 }
         return Double(activeItems.filter(\.isChecked).count) / Double(activeItems.count)
+    }
+
+    /// Raw occupation ratio of the selected luggage used to evaluate full-capacity warnings.
+    var rawOccupationRatio: Double {
+        progress
+    }
+
+    /// Warning displayed when the selected luggage reaches or exceeds its maximum capacity, or `nil`.
+    var fullLuggageWarning: LuggageFullWarning? {
+        evaluateLuggageCapacity.execute(occupationRatio: rawOccupationRatio)
+    }
+
+    /// Whether the selected luggage has reached or exceeded its maximum capacity.
+    var isLuggageFull: Bool {
+        fullLuggageWarning != nil
     }
     /// Whether the active list is the return list.
     var isReturnLeg: Bool { trip?.returnItems != nil }
