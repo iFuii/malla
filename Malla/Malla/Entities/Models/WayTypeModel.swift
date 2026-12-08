@@ -10,4 +10,7 @@ import Foundation
 nonisolated enum WayTypeModel: String, CaseIterable, Sendable {
     case goWay = "Ida"
     case returnWay = "Volta"
+    // [NOVO] Viagem de ida e volta (valor do toggle "Ida e volta" de Planejar Viagem), exibido
+    // no selo do card de "Minhas Viagens".
+    case roundTrip = "Ida e volta"
 }
