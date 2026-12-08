@@ -64,8 +64,7 @@ final class PlanTripViewModel {
     private let updateTrip: any UpdateTripInputBoundary
     private let getLuggage: any GetLuggageInputBoundary
     private let getCities: any GetCitiesInputBoundary
-    private let generateChecklist: GenerateChecklistUseCase
-    private let estimateLuggage: EstimateLuggageUseCase
+
     
     private var originFilterTask: Task<Void, Never>?
     private var destinationFilterTask: Task<Void, Never>?
@@ -79,8 +78,7 @@ final class PlanTripViewModel {
         updateTrip: any UpdateTripInputBoundary,
         getLuggage: any GetLuggageInputBoundary,
         getCities: any GetCitiesInputBoundary,
-        generateChecklist: GenerateChecklistUseCase = GenerateChecklistUseCase(),
-        estimateLuggage: EstimateLuggageUseCase = EstimateLuggageUseCase()
+        
     ) {
         self.tripID = tripID
         self.getTrips = getTrips
@@ -88,8 +86,7 @@ final class PlanTripViewModel {
         self.updateTrip = updateTrip
         self.getLuggage = getLuggage
         self.getCities = getCities
-        self.generateChecklist = generateChecklist
-        self.estimateLuggage = estimateLuggage
+        
         self.state = tripID == nil ? .ready : .loading
     }
     

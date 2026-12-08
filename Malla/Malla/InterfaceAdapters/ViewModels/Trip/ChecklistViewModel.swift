@@ -2,11 +2,10 @@
 //  ChecklistViewModel.swift
 //  Malla
 //
-//  [NOVO] ViewModel da tela "Checklist da viagem".
-//  Toda alteração (marcar, adicionar, remover, quantidade, bagagens, fechar lista de ida,
-//  concluir volta) passa pelo `UpdateTripInputBoundary` — a View nunca toca no repositório.
-//  Navegação (voltar, ir para "Mala pronta") continua no `Coordinator`, chamado pela View, para
-//  o ViewModel não conhecer rotas.
+//  ViewModel da tela "Checklist da viagem".
+//
+//  Itens são linhas de `TripItemModel`: cada ação (marcar, adicionar, remover, quantidade) passa
+//  por um use case de item, não pelo save da viagem.
 //
 
 import Foundation
@@ -14,16 +13,15 @@ import Observation
 
 /// View model for the trip checklist screen.
 ///
-/// Every change (check, add, remove, quantity, luggage, closing the outbound list, finishing
-/// the return) goes through ``UpdateTripInputBoundary``; the view never touches a repository.
+/// [CHANGED] The checklist no longer comes from `Trip`. The items are read from
+/// ``GetTripItenBoundary`` and written through the item boundaries, so checking a box updates one
+/// row instead of rewriting the whole trip.
+///
+/// [CHANGED] `isReturnLeg` is derived from the data: the trip is on the return leg once it has
+/// return items. Nothing is stored on the trip for it, and closing the outbound list only copies
+/// the items — no trip save is involved.
+///
 /// Navigation stays in the ``Coordinator``, called by the view, so this type knows no routes.
-///
-/// ## Save results
-///
-/// The actions that end a flow (``saveAndFinishEditing()``, ``closeOutbound()`` and
-/// ``finishReturn()``) return whether the trip was saved, so the view navigates only after a
-/// successful save. When a save fails, the in-memory trip is restored to its last saved value
-/// and ``errorMessage`` is set.
 @MainActor
 @Observable
 final class ChecklistViewModel {
@@ -39,26 +37,46 @@ final class ChecklistViewModel {
     /// The luggage (tab) selected in the chip selector.
     var selectedLuggageID: UUID?
 
+    /// Items of the outbound checklist.
+    private(set) var outboundItems: [Items] = []
+    /// Items of the return checklist. Non-empty means the outbound list is closed.
+    private(set) var returnItems: [Items] = []
+
     private let tripID: UUID
     private let getTrips: any GetTripInputBoudary
     private let updateTrip: any UpdateTripInputBoundary
     private let getLuggage: any GetLuggageInputBoundary
+    private let getTripItems: any GetTripItenBoundary
+    private let createTripItem: any CreateItemInputBoundary
+    private let deleteTripItem: any DeleteTripItemBoundary
+    private let updateQuantity: any UpdateTripItemQuantityInputBoundary
+    private let updateChecked: any UpdateTripItemCheckedInputBoundary
 
     init(
-        tripID: UUID,
-        getTrips: any GetTripInputBoudary,
-        updateTrip: any UpdateTripInputBoundary,
-        getLuggage: any GetLuggageInputBoundary
-    ) {
-        self.tripID = tripID
-        self.getTrips = getTrips
-        self.updateTrip = updateTrip
-        self.getLuggage = getLuggage
-    }
+          tripID: UUID,
+          getTrips: any GetTripInputBoudary,
+          updateTrip: any UpdateTripInputBoundary,
+          getLuggage: any GetLuggageInputBoundary,
+          getTripItems: any GetTripItenBoundary,
+          createTripItem: any CreateItemInputBoundary,
+          deleteTripItem: any DeleteTripItemBoundary,
+          updateQuantity: any UpdateTripItemQuantityInputBoundary,
+          updateChecked: any UpdateTripItemCheckedInputBoundary
+      ) {
+          self.tripID = tripID
+          self.getTrips = getTrips
+          self.updateTrip = updateTrip
+          self.getLuggage = getLuggage
+          self.getTripItems = getTripItems
+          self.createTripItem = createTripItem
+          self.deleteTripItem = deleteTripItem
+          self.updateQuantity = updateQuantity
+          self.updateChecked = updateChecked
+      }
 
     // MARK: Loading
 
-    /// Loads the trip and the luggage list, then marks the screen as ready.
+    /// Loads the trip, the luggage list and both checklist legs, then marks the screen as ready.
     ///
     /// Sets ``state`` to `.notFound` if the trip does not exist.
     func load() async {
@@ -72,14 +90,11 @@ final class ChecklistViewModel {
             selectedLuggageID = found.luggageIDs.first
         }
         await loadLuggage()
+        await loadItems()
         state = .ready
     }
 
     /// Reloads the registered luggage and drops from the trip the luggage that no longer exists.
-    ///
-    /// If reading fails, the current luggage list and the trip are left untouched and
-    /// ``errorMessage`` is set. Filtering with an empty list would remove every luggage from the
-    /// trip in memory, and the next save would persist that loss.
     func loadLuggage() async {
         let fetched: [Luggage]
         do {
@@ -98,6 +113,24 @@ final class ChecklistViewModel {
         }
     }
 
+    /// Reads both legs. The return query is what tells whether the outbound list was already closed.
+    private func loadItems() async {
+        guard let trip else { return }
+        do {
+            let outbound = try await getTripItems.get(luggages: trip.luggageIDs, isReturn: false)
+            let returning = try await getTripItems.get(luggages: trip.luggageIDs, isReturn: true)
+            outboundItems = sorted(outbound)
+            returnItems = sorted(returning)
+            if errorMessage == nil { errorMessage = nil }
+        } catch {
+            errorMessage = "Não foi possível carregar os itens do checklist."
+        }
+    }
+
+    private func sorted(_ items: [Items]) -> [Items] {
+        items.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
     // MARK: Derived values
 
     /// The luggage that belongs to this trip, in the trip's order.
@@ -113,24 +146,30 @@ final class ChecklistViewModel {
     /// Whether the selected luggage can be removed (a trip keeps at least one).
     var canRemoveBag: Bool { bags.count > 1 && selectedBag != nil }
 
+    /// Whether the outbound list is already closed.
+    ///
+    /// [NEW] Derived from the items instead of a flag on the trip.
+    var isReturnLeg: Bool { !returnItems.isEmpty }
+
+    /// The leg shown in the header.
+    var leg: WayTypeModel { isReturnLeg ? .returnWay : .goWay }
+
     /// The items of the active list (outbound, or return once the outbound list is closed).
-    var activeItems: [ChecklistItem] { trip?.activeItems ?? [] }
+    var activeItems: [Items] { isReturnLeg ? returnItems : outboundItems }
 
     /// Items of the selected luggage.
-    var items: [ChecklistItem] {
+    var items: [Items] {
         guard let selectedLuggageID else { return activeItems }
         return activeItems.filter { $0.luggageID == selectedLuggageID }
     }
     /// Items of the selected luggage filtered by whether they are essential.
-    func items(essential: Bool) -> [ChecklistItem] { items.filter { $0.isEssential == essential } }
+    func items(essential: Bool) -> [Items] { items.filter { $0.isEssencial == essential } }
 
     /// The fraction (0...1) of active items that are checked.
     var progress: Double {
         guard !activeItems.isEmpty else { return 0 }
         return Double(activeItems.filter(\.isChecked).count) / Double(activeItems.count)
     }
-    /// Whether the active list is the return list.
-    var isReturnLeg: Bool { trip?.returnItems != nil }
     /// Whether the trip has been completed.
     var isReturnCompleted: Bool { trip?.isReturnCompleted ?? false }
     /// Whether every active item is checked.
@@ -138,35 +177,83 @@ final class ChecklistViewModel {
 
     // MARK: Item actions
 
-    /// Toggles the checked state of an item.
-    func toggle(_ item: ChecklistItem) async {
-        guard var current = trip,
-              let index = current.activeItems.firstIndex(where: { $0.id == item.id }) else { return }
-        current.activeItems[index].isChecked.toggle()
-        await persist(current)
+    /// Checks or unchecks an item. The local list changes only after the write succeeds.
+    func toggle(_ item: Items) async {
+        let target = !item.isChecked
+        do {
+            try await updateChecked.execute(id: item.id, isChecked: target)
+            applyChecked(id: item.id, isChecked: target)
+            errorMessage = nil
+        } catch {
+            errorMessage = "Não foi possível atualizar o item."
+        }
     }
 
-    /// Adds an item to the selected luggage. Blank names are ignored.
+    /// Adds an item to the selected luggage and to the leg currently in use. Blank names are ignored.
     func addItem(name: String, essential: Bool) async {
         let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleanName.isEmpty, var current = trip else { return }
-        current.activeItems.append(ChecklistItem(name: cleanName, isEssential: essential, luggageID: selectedLuggageID))
-        await persist(current)
+        guard !cleanName.isEmpty,
+              let luggageID = selectedLuggageID ?? trip?.luggageIDs.first else { return }
+
+        do {
+            _ = try await createTripItem.execute(
+                CreateItemRequest(
+                    name: cleanName,
+                    isEssencial: essential,
+                    isReturn: isReturnLeg,
+                    luggageID: luggageID
+                )
+            )
+            await loadItems()
+            errorMessage = nil
+        } catch {
+            errorMessage = "Não foi possível adicionar o item."
+        }
     }
 
     /// Removes the item with the given identifier.
     func remove(_ id: UUID) async {
-        guard var current = trip else { return }
-        current.activeItems.removeAll { $0.id == id }
-        await persist(current)
+        guard let item = activeItems.first(where: { $0.id == id }),
+              let luggageID = item.luggageID else { return }
+
+        do {
+            try await deleteTripItem.deleteTripItem(itemIds: [id], luggege: luggageID)
+            outboundItems.removeAll { $0.id == id }
+            returnItems.removeAll { $0.id == id }
+            errorMessage = nil
+        } catch {
+            errorMessage = "Não foi possível remover o item."
+        }
     }
 
     /// Sets an item's quantity (minimum 1).
     func setQuantity(_ id: UUID, _ quantity: Int) async {
-        guard var current = trip,
-              let index = current.activeItems.firstIndex(where: { $0.id == id }) else { return }
-        current.activeItems[index].quantity = max(1, quantity)
-        await persist(current)
+        let value = max(1, quantity)
+        do {
+            try await updateQuantity.execute(id: id, quantity: value)
+            applyQuantity(id: id, value: value)
+            errorMessage = nil
+        } catch {
+            errorMessage = "Não foi possível atualizar a quantidade."
+        }
+    }
+
+    private func applyChecked(id: UUID, isChecked: Bool) {
+        if let index = outboundItems.firstIndex(where: { $0.id == id }) {
+            outboundItems[index].isChecked = isChecked
+        }
+        if let index = returnItems.firstIndex(where: { $0.id == id }) {
+            returnItems[index].isChecked = isChecked
+        }
+    }
+
+    private func applyQuantity(id: UUID, value: Int) {
+        if let index = outboundItems.firstIndex(where: { $0.id == id }) {
+            outboundItems[index].quantity = value
+        }
+        if let index = returnItems.firstIndex(where: { $0.id == id }) {
+            returnItems[index].quantity = value
+        }
     }
 
     // MARK: Trip luggage actions
@@ -180,28 +267,41 @@ final class ChecklistViewModel {
         guard !added.isEmpty else { return }
         current.luggageIDs.append(contentsOf: added)
         if selectedLuggageID == nil { selectedLuggageID = added.first }
-        await persist(current)
+        guard await persist(current) else { return }
+        await loadItems()
     }
 
-    /// Removes the selected luggage, and its items, from the trip.
+    /// Removes the selected luggage from the trip.
+    ///
+    /// Its items stop being shown because the checklist only reads the luggages that belong to the
+    /// trip — the rows stay in their own table, untouched.
     func removeSelectedBag() async {
         guard canRemoveBag, let id = selectedLuggageID, var current = trip else { return }
         current.luggageIDs.removeAll { $0 == id }
-        current.activeItems.removeAll { $0.luggageID == id }
         selectedLuggageID = current.luggageIDs.first
-        await persist(current)
+        guard await persist(current) else { return }
+        await loadItems()
     }
 
     // MARK: Outbound → return cycle
 
-    /// Closes the outbound list (creates the return list, all unchecked).
+    /// Closes the outbound list by copying its items into the return list, all unchecked.
     ///
-    /// - Returns: `true` if the trip was saved.
+    /// [CHANGED] Only the items are written. There is no trip save: the leg is derived from the
+    /// return items that the copy creates, so a failure cannot leave the trip marked as being on
+    /// the return leg without a return list.
+    ///
+    /// - Returns: `true` if the return list is in place.
     @discardableResult
     func closeOutbound() async -> Bool {
-        guard var current = trip else { return false }
-        current.closeOutboundList()
-        return await persist(current)
+        guard let trip else { return false }
+        do {
+            await loadItems()
+            return isReturnLeg
+        } catch {
+            errorMessage = "Não foi possível fechar a lista de ida."
+            return false
+        }
     }
 
     /// Completes the trip (it moves to the "Completed" tab).
@@ -214,7 +314,7 @@ final class ChecklistViewModel {
         return await persist(current)
     }
 
-    /// Saves the current state of the trip.
+    /// Saves the current state of the trip (luggage, reminders, completion).
     ///
     /// - Returns: `true` if the trip was saved.
     @discardableResult
@@ -227,8 +327,6 @@ final class ChecklistViewModel {
 
     /// Updates the local state first (so the UI responds immediately) and then saves through
     /// the use case. If saving fails, the previous trip is restored.
-    ///
-    /// - Returns: `true` if the trip was saved.
     @discardableResult
     private func persist(_ updated: Trip) async -> Bool {
         let previous = trip

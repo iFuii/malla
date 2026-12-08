@@ -9,15 +9,11 @@ import SwiftUI
 
 /// Composition Root das telas: é o ÚNICO lugar que conhece Use Cases concretos e monta
 /// ViewModels + Views. As Views recebem o ViewModel pronto e nunca criam dependências.
-///
-/// [ALTERADO] Os TODOs/placeholders foram substituídos pelas telas reais; `makeTripListPresenter`
-/// virou `makeTripListViewModel` (renomeado junto com a classe). Cada rota nova do `AppRouter`
-/// tem seu `case`.
 struct AppViewFactory {
 
     let dependencies: AppDependencies
 
-    // MARK: Use Cases (sempre expostos pelo tipo do protocolo / InputBoundary)
+    // MARK: Use Cases
 
     private var getTrips: any GetTripInputBoudary { GetTripsUseCase(repository: dependencies.tripRepository) }
     private var deleteTrip: any DeleteTripInputBoudary { DeleteTripUseCase(repository: dependencies.tripRepository) }
@@ -34,6 +30,27 @@ struct AppViewFactory {
     private var updateLuggage: any UpdateLuggageInputBoundary { UpdateLuggageUseCase(luggageRepository: dependencies.luggageRepository) }
     private var getCities: any GetCitiesInputBoundary { GetCitiesUseCase(service: dependencies.cityService) }
 
+    // MARK: Trip items (checklist)
+
+    private var getTripItems: any GetTripItenBoundary {
+        GetTripItenUseCase(tripItemsRepository: dependencies.tripItemsRepository)
+    }
+    private var createTripItem: any CreateItemInputBoundary {
+        CreateItemUseCase(repository: dependencies.tripItemsRepository)
+    }
+    private var deleteTripItem: any DeleteTripItemBoundary {
+        DeleteTripItemUseCase(repository: dependencies.tripItemsRepository)
+    }
+    private var updateTripItemQuantity: any UpdateTripItemQuantityInputBoundary {
+        UpdateTripItemQuantityUseCase(repository: dependencies.tripItemsRepository)
+    }
+    private var updateTripItemChecked: any UpdateTripItemCheckedInputBoundary {
+        UpdateTripItemCheckedUseCase(repository: dependencies.tripItemsRepository)
+    }
+    private var closeOutboundItems: any CloseOutboundItemsInputBoundary {
+        CloseOutboundItemsUseCase(repository: dependencies.tripItemsRepository)
+    }
+
     // MARK: ViewModels
 
     func makeTripListViewModel() -> TripListViewModel {
@@ -46,7 +63,17 @@ struct AppViewFactory {
     }
 
     func makeChecklistViewModel(tripID: UUID) -> ChecklistViewModel {
-        ChecklistViewModel(tripID: tripID, getTrips: getTrips, updateTrip: updateTrip, getLuggage: getLuggage)
+        ChecklistViewModel(
+            tripID: tripID,
+            getTrips: getTrips,
+            updateTrip: updateTrip,
+            getLuggage: getLuggage,
+            getTripItems: getTripItems,
+            createTripItem: createTripItem,
+            deleteTripItem: deleteTripItem,
+            updateQuantity: updateTripItemQuantity,
+            updateChecked: updateTripItemChecked,
+        )
     }
 
     func makeLuggageListViewModel() -> LuggageListViewModel {

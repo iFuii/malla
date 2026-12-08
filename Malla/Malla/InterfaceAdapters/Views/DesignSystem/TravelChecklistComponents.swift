@@ -144,8 +144,8 @@ struct EssentialsCard<Content: View>: View {
 }
 
 struct ChecklistVisualRow: View {
-    let item: ChecklistItem
-    let dark: Bool
+    let item: Items
+        let dark: Bool
     let onToggle: () -> Void
     var onDragChanged: ((CGPoint) -> Void)? = nil
     var onDragEnded: (() -> Void)? = nil

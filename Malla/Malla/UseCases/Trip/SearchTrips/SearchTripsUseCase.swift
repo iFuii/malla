@@ -2,14 +2,18 @@
 //  SearchTripsUseCase.swift
 //  Malla
 //
-//  [NOVO] Filtra as viagens por nome, origem, destino, estado ou item do checklist.
+//  Filtra as viagens por nome, origem, destino e estado.
 //  Reaproveita `TripRepository.get()` do Júlio: a regra de busca é de negócio (Use Case),
 //  não do repositório nem da View.
+//
+//  [CHANGED] A busca por item do checklist saiu daqui. Os itens vivem em `TripItemModel` e são
+//  lidos por `TripItemsRepository`; ler a viagem inteira para filtrar itens deixou de fazer sentido.
 //
 
 import Foundation
 
 struct SearchTripsUseCase: SearchTripsInputBoundary {
+
     private let repository: any TripRepository
 
     init(repository: any TripRepository) {
@@ -27,8 +31,6 @@ struct SearchTripsUseCase: SearchTripsInputBoundary {
                 || trip.destination.localizedStandardContains(value)
                 || trip.ufOrigin.rawValue.localizedStandardContains(value)
                 || trip.ufDestination.rawValue.localizedStandardContains(value)
-                || trip.items.contains { $0.name.localizedStandardContains(value) }
-                || (trip.returnItems?.contains { $0.name.localizedStandardContains(value) } ?? false)
         }
     }
 }

@@ -2,12 +2,11 @@
 //  ChecklistView.swift
 //  Malla
 //
-//  [NOVO] Tela "Checklist da viagem" com o visual aprovado.
+//  Tela "Checklist da viagem" com o visual aprovado.
 //  Estado e regras (progresso, filtro por bagagem, ida → volta, persistência) estão no
 //  `ChecklistViewModel`. A View guarda apenas estado visual: modo de edição, rascunho do novo item,
 //  seção expandida e o arrasto para marcar vários itens.
 //
-
 import SwiftUI
 import TipKit
 
@@ -18,7 +17,7 @@ import TipKit
 /// ``ChecklistViewModel``. The view keeps only visual state (edit mode, the new-item draft, the
 /// expanded section, and the drag that checks several items).
 ///
-/// Navigation happens only after the view model reports a successful save, so a failed save
+/// Navigation happens only after the view model reports a successful operation, so a failed write
 /// keeps the user on the screen where the error message is shown.
 struct ChecklistView: View {
     @State private var viewModel: ChecklistViewModel
@@ -62,10 +61,12 @@ struct ChecklistView: View {
                 summaryCard(trip)
                 BagChips(bags: viewModel.bags, selected: Bindable(viewModel).selectedLuggageID,
                          onAdd: isEditing ? { showingLuggagePicker = true } : nil)
+
                 EssentialsCard(isExpanded: $essentialsExpanded) {
                     if isEditing { addRow(title: "Adicionar item essencial", essential: true) }
                     ForEach(viewModel.items(essential: true)) { item in itemRow(item, dark: true) }
                 }
+
                 SectionLabel("Outros itens").padding(.top, 4)
                 VStack(spacing: 0) {
                     if isEditing { addRow(title: "Adicionar item", essential: false) }
@@ -75,6 +76,7 @@ struct ChecklistView: View {
                     }
                 }
                 .padding(.horizontal, 10)
+
                 if let error = viewModel.errorMessage {
                     Text(error).font(.jakarta(13)).foregroundStyle(MallaTheme.danger)
                 }
@@ -105,7 +107,6 @@ struct ChecklistView: View {
                     PrimaryButton("Salvar alterações", isWide: true) {
                         commitDraft()
                         Task {
-                            // [AUDIT D2] Leave edit mode only if the save worked.
                             if await viewModel.saveAndFinishEditing() {
                                 withAnimation(.snappy) { isEditing = false }
                             }
@@ -120,7 +121,6 @@ struct ChecklistView: View {
                         PrimaryButton("Concluir Lista", isWide: true) { concludeList() }
                     }
                     PrimaryButton("Salvar alterações", style: .secondary, isWide: true) {
-                        // [AUDIT D2] Navigate back only if the save worked.
                         Task { if await viewModel.saveAndFinishEditing() { coordinator.pop() } }
                     }
                 }
@@ -138,14 +138,13 @@ struct ChecklistView: View {
         } message: {
             Text("A mala e os itens dela serão removidos desta viagem. Ela continuará cadastrada em Minhas Bagagens.")
         }
-        .onAppear { Task { await viewModel.loadLuggage() } }
     }
 
     /// [ViewThatFits] Texto + ilustração da mala lado a lado; empilhados se não couberem.
     private func summaryCard(_ trip: Trip) -> some View {
         AdaptiveStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Resumo das informações • Lista de \(trip.leg.rawValue.lowercased())")
+                Text("Resumo das informações • Lista de \(viewModel.leg.rawValue.lowercased())")
                     .font(.jakarta(11)).foregroundStyle(MallaTheme.secondary)
                 Text(trip.destination).font(.serif(22)).foregroundStyle(MallaTheme.primary)
                 Text("\(trip.periodText) • \(trip.nights) noites • \(trip.type.rawValue)")
@@ -153,6 +152,7 @@ struct ChecklistView: View {
                 ProgressView(value: viewModel.progress).tint(MallaTheme.secondary).padding(.top, 8)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+
             Image(viewModel.selectedBag?.liters.imageName ?? LitersModel.l.imageName)
                 .resizable().scaledToFit().frame(width: 76, height: 76)
                 .accessibilityHidden(true)
@@ -193,7 +193,7 @@ struct ChecklistView: View {
     }
 
     @ViewBuilder
-    private func itemRow(_ item: ChecklistItem, dark: Bool) -> some View {
+    private func itemRow(_ item: Items, dark: Bool) -> some View {
         if isEditing {
             HStack(spacing: 12) {
                 Button { Task { await viewModel.remove(item.id) } } label: {
@@ -201,6 +201,7 @@ struct ChecklistView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Remover \(item.name)")
+
                 Text(item.name).font(.jakarta(14)).foregroundStyle(dark ? Color.white : MallaTheme.primary)
                 Spacer()
                 Menu {
@@ -240,13 +241,11 @@ struct ChecklistView: View {
     /// a tela "Boa Viagem!". A navegação fica aqui (View + Coordinator); a regra, no ViewModel.
     private func concludeList() {
         if viewModel.isReturnLeg {
-            // [AUDIT D2] Navigate only if the save worked.
             Task { if await viewModel.finishReturn() { coordinator.popToRoot() } }
             return
         }
         coordinator.confirmFinishPacking(onBackToList: {}) {
             Task {
-                // [AUDIT D2] Show "Boa Viagem!" only if the return list was saved.
                 if await viewModel.closeOutbound() {
                     coordinator.push(.packingDone)
                 }

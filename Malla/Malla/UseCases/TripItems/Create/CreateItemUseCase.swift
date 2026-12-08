@@ -7,37 +7,45 @@
 
 import Foundation
 
+/// Creates an item in a luggage.
+///
+/// [CHANGED] It now depends on ``TripItemsRepository`` (the same protocol the SwiftData
+/// implementation conforms to) and reads the luggage from the request instead of a stored
+/// property. It is stateless, so a single instance can serve every luggage.
+///
+/// [CHANGED] The `emptyLuggage` and `emptyTrip` guards are gone: the request carries a mandatory
+/// `luggageID` and the repository derives the trip from it, throwing ``ItemsUseCaseError/notFound``
+/// when the luggage does not exist.
 struct CreateItemUseCase: CreateItemInputBoundary {
-    
-    let repository: ItemsRepository
-    let idLuggage: UUID
+
+    private let repository: any TripItemsRepository
+
+    init(repository: any TripItemsRepository) {
+        self.repository = repository
+    }
 
     func execute(_ request: CreateItemRequest) async throws -> CreateItemResponse {
-        guard !request.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        let trimmedName = request.name.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        guard !trimmedName.isEmpty else {
             throw ItemsUseCaseError.emptyName
         }
         guard request.quantity > 0 else {
             throw ItemsUseCaseError.invalidQuantity
         }
-        guard request.luggage != nil else {
-            throw ItemsUseCaseError.emptyLuggage
-        }
-        guard request.trip != nil else {
-            throw ItemsUseCaseError.emptyLuggage
-        }
-  
+
         let item = Items(
-            name: request.name,
+            id: request.id,
+            name: trimmedName,
             quantity: request.quantity,
             size: request.size,
             isEssencial: request.isEssencial,
-            trip: request.trip,
-            luggage: request.luggage
-
+            isChecked: false,
+            isReturn: request.isReturn,
+            luggageID: request.luggageID
         )
 
-        try await repository.create(item, luggage: idLuggage)
-
+        try await repository.create(item, luggage: request.luggageID)
 
         return CreateItemResponse(
             id: item.id,
@@ -48,5 +56,3 @@ struct CreateItemUseCase: CreateItemInputBoundary {
         )
     }
 }
-
-
