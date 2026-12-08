@@ -32,6 +32,7 @@ struct AppViewFactory {
     private var deleteLuggage: any DeleteLuggageInputBoundary { DeleteLuggageUseCase(luggageRepository: dependencies.luggageRepository) }
     private var createLuggage: any CreateLuggageInputBoundary { CreateLuggageUseCase(luggageRepository: dependencies.luggageRepository) }
     private var updateLuggage: any UpdateLuggageInputBoundary { UpdateLuggageUseCase(luggageRepository: dependencies.luggageRepository) }
+    private var getCities: any GetCitiesInputBoundary { GetCitiesUseCase(service: dependencies.cityService) }
 
     // MARK: ViewModels
 
@@ -41,7 +42,7 @@ struct AppViewFactory {
 
     func makePlanTripViewModel(tripID: UUID?) -> PlanTripViewModel {
         PlanTripViewModel(tripID: tripID, getTrips: getTrips, createTrip: createTrip,
-                          updateTrip: updateTrip, getLuggage: getLuggage)
+                          updateTrip: updateTrip, getLuggage: getLuggage, getCities: getCities)
     }
 
     func makeChecklistViewModel(tripID: UUID) -> ChecklistViewModel {

@@ -19,12 +19,26 @@ struct AppDependencies {
     let tripRepository: any TripRepository
     let luggageRepository: any LuggageRepository
     let reminderRepository: any ReminderRepository
+    let cityService: any CityServiceProtocol
+    
+    init(
+        tripRepository: any TripRepository,
+        luggageRepository: any LuggageRepository,
+        reminderRepository: any ReminderRepository,
+        cityService: any CityServiceProtocol = IBGEService()
+    ) {
+        self.tripRepository = tripRepository
+        self.luggageRepository = luggageRepository
+        self.reminderRepository = reminderRepository
+        self.cityService = cityService
+    }
 
     static func live(modelContainer: ModelContainer) -> AppDependencies {
         AppDependencies(
             tripRepository: SwiftDataTripRepository(modelContainer: modelContainer),
             luggageRepository: SwiftDataLuggageRepository(modelContainer: modelContainer),
-            reminderRepository: SwiftDataReminderRepository(modelContainer: modelContainer)
+            reminderRepository: SwiftDataReminderRepository(modelContainer: modelContainer),
+            cityService: IBGEService()
         )
     }
 }

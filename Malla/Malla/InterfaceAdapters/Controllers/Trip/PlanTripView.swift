@@ -14,6 +14,7 @@ struct PlanTripView: View {
     @Environment(Coordinator.self) private var coordinator
     @State private var showingLuggagePicker = false
     @State private var isGenerating = false
+    @State private var activeCityPicker: ActiveCityPicker?
 
     init(viewModel: PlanTripViewModel) { _viewModel = State(initialValue: viewModel) }
 
@@ -106,28 +107,87 @@ struct PlanTripView: View {
     /// trecho (`WayTypeModel`, do Leonardo). O destino escolhido define a foto do card.
     private var routeCard: some View {
         VStack(alignment: .leading, spacing: 18) {
-            routeRow(title: "Origem", placeholder: "Ex. São Paulo",
-                     city: Bindable(viewModel).origin,
-                     uf: Bindable(viewModel).originUF,
-                     way: .goWay)
-            routeRow(title: "Destino", placeholder: "Ex. Belo Horizonte",
-                     city: Bindable(viewModel).destination,
-                     uf: Bindable(viewModel).destinationUF,
-                     way: .returnWay)
+            routeRow(
+                title: "Origem",
+                placeholder: viewModel.originUF == nil ? "Selecione a UF" : "Selecionar cidade",
+                selectedCity: viewModel.origin,
+                uf: Binding(
+                    get: { viewModel.originUF },
+                    set: { newUF in
+                        Task {
+                            await viewModel.updateOriginUF(newUF)
+                            if newUF != nil { activeCityPicker = .origin }
+                        }
+                    }
+                ),
+                isLoading: viewModel.isLoadingOriginCities,
+                way: .goWay
+            ) {
+                activeCityPicker = .origin
+            }
+            
+            routeRow(
+                title: "Destino",
+                placeholder: viewModel.destinationUF == nil ? "Selecione a UF" : "Selecionar cidade",
+                selectedCity: viewModel.destination,
+                uf: Binding(
+                    get: { viewModel.destinationUF },
+                    set: { newUF in
+                        Task {
+                            await viewModel.updateDestinationUF(newUF)
+                            if newUF != nil { activeCityPicker = .destination }
+                        }
+                    }
+                ),
+                isLoading: viewModel.isLoadingDestinationCities,
+                way: .returnWay
+            ) {
+                activeCityPicker = .destination
+            }
         }
         .padding(MallaTheme.margin)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: MallaTheme.cardRadius).fill(MallaTheme.primary))
+        .sheet(item: $activeCityPicker) { picker in
+            switch picker {
+                case .origin:
+                    CityPickerSheet(
+                        title: "Cidade de Origem",
+                        uf: viewModel.originUF,
+                        selectedCity: Bindable(viewModel).origin,
+                        isLoading: viewModel.isLoadingOriginCities,
+                        errorMessage: viewModel.originCitiesError,
+                        filter: viewModel.filteredOriginCities(query:)
+                    )
+                case .destination:
+                    CityPickerSheet(
+                        title: "Cidade de Destino",
+                        uf: viewModel.destinationUF,
+                        selectedCity: Bindable(viewModel).destination,
+                        isLoading: viewModel.isLoadingDestinationCities,
+                        errorMessage: viewModel.destinationCitiesError,
+                        filter: viewModel.filteredDestinationCities(query:)
+                    )
+            }
+        }
     }
 
     /// [ViewThatFits] Em largura normal: `[UF] campo  trecho` numa linha.
     /// Em tela estreita / fonte grande: `[UF] trecho` em cima e o campo embaixo.
-    private func routeRow(title: String, placeholder: String, city: Binding<String>,
-                          uf: Binding<UFModel?>, way: WayTypeModel) -> some View {
-        ViewThatFits(in: .horizontal) {
+    private func routeRow(
+        title: String,
+        placeholder: String,
+        selectedCity: String,
+        uf: Binding<UFModel?>,
+        isLoading: Bool,
+        way: WayTypeModel,
+        onTapCity: @escaping () -> Void
+    ) -> some View {
+        let isEnabled = uf.wrappedValue != nil
+        return ViewThatFits(in: .horizontal) {
             HStack(alignment: .bottom, spacing: 12) {
                 ufMenu(uf, title: title)
-                cityField(title, placeholder, text: city)
+                cityField(title, placeholder, selectedCity: selectedCity, isLoading: isLoading, isEnabled: isEnabled, action: onTapCity)
                 wayTag(way)
             }
             VStack(alignment: .leading, spacing: 8) {
@@ -136,7 +196,7 @@ struct PlanTripView: View {
                     Spacer(minLength: 0)
                     wayTag(way)
                 }
-                cityField(title, placeholder, text: city)
+                cityField(title, placeholder, selectedCity: selectedCity, isLoading: isLoading, isEnabled: isEnabled, action: onTapCity)
             }
         }
     }
@@ -171,14 +231,40 @@ struct PlanTripView: View {
         .accessibilityValue(selection.wrappedValue?.rawValue ?? "não escolhido")
     }
 
-    private func cityField(_ title: String, _ placeholder: String, text: Binding<String>) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.serif(14)).foregroundStyle(MallaTheme.sage)
-            TextField("", text: text, prompt: Text(placeholder).foregroundColor(.white.opacity(0.5)))
-                .font(.jakarta(15)).foregroundStyle(.white)
-            Rectangle().fill(MallaTheme.sage.opacity(0.5)).frame(height: 1)
+    private func cityField(
+        _ title: String,
+        _ placeholder: String,
+        selectedCity: String,
+        isLoading: Bool,
+        isEnabled: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.serif(14)).foregroundStyle(MallaTheme.sage)
+                HStack(spacing: 6) {
+                    Text(selectedCity.isEmpty ? placeholder : selectedCity)
+                        .font(.jakarta(15))
+                        .foregroundStyle(selectedCity.isEmpty ? Color.white.opacity(0.5) : Color.white)
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    if isLoading {
+                        ProgressView()
+                            .tint(.white)
+                            .scaleEffect(0.75)
+                    } else if isEnabled {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(MallaTheme.sage)
+                    }
+                }
+                Rectangle().fill(MallaTheme.sage.opacity(0.5)).frame(height: 1)
+            }
+            .frame(minWidth: 120, maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
         }
-        .frame(minWidth: 120, maxWidth: .infinity, alignment: .leading)
+        .buttonStyle(.plain)
+        .disabled(!isEnabled)
     }
 
     private func wayTag(_ way: WayTypeModel) -> some View {
