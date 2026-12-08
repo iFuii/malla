@@ -25,7 +25,10 @@ class SaveLuggageViewModel {
     var occupation: String
 
     private(set) var state: ScreenLoadState
-    private(set) var errorMessage: String?
+    var errorMessage: String = ""
+    var showError: Bool = false
+    var sucessMessage: String = ""
+    var showSucess: Bool = false
 
     /// O formulário não tem campo de ocupação, mas o Use Case rejeita ocupação <= 0.
     /// Bagagem nova usa este valor; ao editar, mantém a ocupação que já existia.
@@ -85,49 +88,73 @@ class SaveLuggageViewModel {
         }
     }
 
-    /// Cria ou atualiza conforme o modo. Devolve `true` se salvou.
+    /// Entrada da View: cria ou atualiza conforme o modo. Devolve `true` se salvou.
+    @discardableResult
     func save() async -> Bool {
-        errorMessage = nil
-        do {
-            if let id = existingItem?.id ?? luggageID {
-                _ = try await updateLuggage(id, name, liters, occupation)
-            } else {
-                _ = try await saveLuggage(name, liters, occupation)
-            }
-            return true
-        } catch let error as LuggageError {
-            switch error {
-            case .emptyName: errorMessage = "Dê um nome à bagagem."
-            case .InvalidOccupation: errorMessage = "A ocupação da bagagem é inválida."
-            case .notFound: errorMessage = "Bagagem não encontrada."
-            case .emptyLitters: errorMessage = "Escolha o tamanho da bagagem."
-            }
-            return false
-        } catch {
-            errorMessage = "Não foi possível salvar a bagagem."
-            return false
+        if let id = existingItem?.id ?? luggageID {
+            return await updateLuggage(id, name, liters, occupation) != nil
         }
+        return await saveLuggage(name, liters, occupation) != nil
     }
 
     // MARK: Criar / atualizar (sanitização antes dos Use Cases)
 
-    func saveLuggage(_ name: String, _ liters: LitersModel, _ occupation: String) async throws -> UUID {
-        let correctOccupation = occupation.replaceTo(by: .onlyNumbers).toDouble() ?? 0.0
-        let correctName = name.replaceTo(by: .onlyText)
+    func saveLuggage(_ name: String, _ liters: LitersModel, _ occupation: String) async -> UUID? {
+        resetAlerts()
+        do {
+            let correctOccupation = occupation.replaceTo(by: .onlyNumbers).toDouble() ?? 0.0
+            let correctName = name.replaceTo(by: .onlyText)
 
-        let luggage = CreateLuggageRequest(name: correctName, liters: liters,
-                                           occupation: correctOccupation, type: type)
-        let response = try await create.createLuggage(luggage: luggage)
-        return response.id
+            let luggage = CreateLuggageRequest(name: correctName, liters: liters,
+                                               occupation: correctOccupation, type: type)
+            let response = try await create.createLuggage(luggage: luggage)
+
+            sucessMessage = "Bagagem criada com sucesso"
+            showSucess = true
+            return response.id
+        } catch {
+            show(error)
+            return nil
+        }
     }
 
-    func updateLuggage(_ id: UUID, _ name: String, _ liters: LitersModel, _ occupation: String) async throws -> UUID {
-        let correctOccupation = occupation.replaceTo(by: .onlyNumbers).toDouble() ?? 0.0
-        let correctName = name.replaceTo(by: .onlyText)
+    func updateLuggage(_ id: UUID, _ name: String, _ liters: LitersModel, _ occupation: String) async -> UUID? {
+        resetAlerts()
+        do {
+            let correctOccupation = occupation.replaceTo(by: .onlyNumbers).toDouble() ?? 0.0
+            let correctName = name.replaceTo(by: .onlyText)
 
-        let luggage = UpdateLuggageRequest(id: id, name: correctName, liters: liters,
-                                           occupation: correctOccupation, type: type)
-        let updated = try await update.updateLuggage(luggage: luggage)
-        return updated.id
+            let luggage = UpdateLuggageRequest(id: id, name: correctName, liters: liters,
+                                               occupation: correctOccupation, type: type)
+            let updated = try await update.updateLuggage(luggage: luggage)
+
+            sucessMessage = "Bagagem atualizada com sucesso"
+            showSucess = true
+            return updated.id
+        } catch {
+            show(error)
+            return nil
+        }
+    }
+
+    // MARK: Alertas
+
+    private func resetAlerts() {
+        errorMessage = ""
+        showError = false
+        sucessMessage = ""
+        showSucess = false
+    }
+
+    private func show(_ error: any Error) {
+        switch error {
+        case LuggageError.emptyName:
+            errorMessage = "Preencha o nome da sua bagagem"
+        case LuggageError.emptyLitters:
+            errorMessage = "Preencha a quantidade de litros da sua bagagem"
+        default:
+            errorMessage = "Ocorreu um erro inesperado, tente novamente"
+        }
+        showError = true
     }
 }

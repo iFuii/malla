@@ -15,53 +15,53 @@ class LuggageListViewModel {
     private let getUseCase: any GetLuggageInputBoundary
 
     let sucessAlertMessage: String = "Bagagem deletada com sucesso"
-    private(set) var errorAlertMessage: String = ""
+    var errorMessage = ""
     var showSucessAlert: Bool = false
     var showErrorAlert: Bool = false
 
-    private(set) var luggages: [Luggage] = []
-    private(set) var errorMessage: String?
+    var luggages: [Luggage]?
 
     init(delete: any DeleteLuggageInputBoundary, get: any GetLuggageInputBoundary) {
         self.deleteUseCase = delete
         self.getUseCase = get
     }
 
-    /// Exclui a bagagem e sinaliza o resultado pelos alertas.
     func delete(_ id: UUID) async {
+        errorMessage = ""
         showSucessAlert = false
         showErrorAlert = false
         do {
             try await deleteUseCase.deleteLuggage(id)
             showSucessAlert = true
+        } catch LuggageError.notFound {
+            errorMessage = "Não foi possível deletar a sua bagagem."
+            showErrorAlert = true
         } catch {
-            errorAlertMessage = "Não foi possível deletar a sua bagagem"
+            errorMessage = "Ocorreu um erro inesperado ao deletar a bagagem."
             showErrorAlert = true
         }
     }
 
-    func getAllLuggages() async throws -> [Luggage]? {
-        try await getUseCase.getAllLuggages()
+    func getAllLuggages() async -> [Luggage]? {
+        do {
+            return try await getUseCase.getAllLuggages()
+        } catch {
+            errorMessage = "Ocorreu um erro inesperado ao obter as suas bagagens."
+            showErrorAlert = true
+            return nil
+        }
     }
 
-    /// Carrega a lista exibida na tela.
     func load() async {
-        errorMessage = nil
         do {
-            luggages = try await getAllLuggages() ?? []
+            luggages = try await getUseCase.getAllLuggages() ?? []
+            // Não apaga a mensagem de um alerta que ainda está na tela (ex.: falha ao excluir).
+            if !showErrorAlert { errorMessage = "" }
         } catch {
-            let message = "Não foi possível carregar as bagagens."
             luggages = []
-            errorMessage = message
-            errorAlertMessage = message
+            errorMessage = "Não foi possível carregar as bagagens."
             showSucessAlert = false
             showErrorAlert = true
         }
-    }
-
-    /// Exclui uma bagagem (menu de contexto) e recarrega a lista.
-    func remove(_ bag: Luggage) async {
-        await delete(bag.id)
-        await load()
     }
 }

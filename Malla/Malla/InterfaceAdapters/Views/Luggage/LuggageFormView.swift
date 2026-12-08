@@ -15,6 +15,8 @@ struct LuggageFormView: View {
     init(viewModel: SaveLuggageViewModel) { _viewModel = State(initialValue: viewModel) }
 
     var body: some View {
+        @Bindable var state = viewModel
+
         Group {
             switch viewModel.state {
             case .loading:
@@ -38,6 +40,17 @@ struct LuggageFormView: View {
         }
         .toolbar(.hidden, for: .tabBar)
         .task { await viewModel.load() }
+        // A tela só fecha depois que o usuário confirma o alerta de sucesso.
+        .alert("Tudo certo", isPresented: $state.showSucess) {
+            Button("OK") { close() }
+        } message: {
+            Text(viewModel.sucessMessage)
+        }
+        .alert("Algo deu errado", isPresented: $state.showError) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text(viewModel.errorMessage)
+        }
     }
 
     private var form: some View {
@@ -71,9 +84,6 @@ struct LuggageFormView: View {
                         }
                     }
                 }
-                if let error = viewModel.errorMessage {
-                    Text(error).font(.jakarta(13)).foregroundStyle(MallaTheme.danger)
-                }
             }
             .padding(.horizontal, MallaTheme.margin).padding(.top, 28).padding(.bottom, 20)
         }
@@ -82,14 +92,15 @@ struct LuggageFormView: View {
             BottomBar {
                 PrimaryButton(viewModel.isEditing ? "Salvar Alterações" : "Salvar Bagagem",
                               isEnabled: viewModel.isValid) {
-                    Task {
-                        guard await viewModel.save() else { return }
-                        if viewModel.isEditing { coordinator.pop() }
-                        else { coordinator.dismissSheet() }
-                    }
+                    Task { await viewModel.save() }
                 }
             }
         }
+    }
+
+    private func close() {
+        if viewModel.isEditing { coordinator.pop() }
+        else { coordinator.dismissSheet() }
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
