@@ -11,10 +11,7 @@ import Testing
 
 final class MockLuggageRepository: LuggageRepository {
     func getAllLuggages() async throws -> [Malla.Luggage]? {
-        for luggage in addedLuggages {
-            return addedLuggages
-        }
-        return nil
+        addedLuggages.isEmpty ? nil : addedLuggages
     }
     
     private(set) var addedLuggages: [Luggage] = []

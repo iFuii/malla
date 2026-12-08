@@ -39,8 +39,13 @@ struct LuggageFormView: View {
         .toolbar {
             if !viewModel.isEditing {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { coordinator.dismissSheet() } label: { CircleIconButton(systemName: "xmark") }
-                        .accessibilityLabel("Fechar criação de bagagem")
+                    Button {
+                        coordinator.dismissSheet()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .foregroundStyle(MallaTheme.primary)
+                    }
+                    .accessibilityLabel("Fechar criação de bagagem")
                 }
             }
         }
@@ -96,8 +101,7 @@ struct LuggageFormView: View {
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
             BottomBar {
-                PrimaryButton(viewModel.isEditing ? "Salvar Alterações" : "Salvar Bagagem",
-                              isEnabled: viewModel.isValid && !viewModel.isSaving) {
+                PrimaryButton(viewModel.submitButtonTitle, isEnabled: viewModel.canSubmit) {
                     Task { await viewModel.save() }
                 }
             }

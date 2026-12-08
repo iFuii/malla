@@ -8,6 +8,7 @@ import Testing
 import Foundation
 @testable import Malla
 
+@MainActor
 struct SaveLuggageViewModelTests {
     private let repository = MockLuggageRepository()
 
@@ -19,79 +20,81 @@ struct SaveLuggageViewModelTests {
                                     luggageID: luggageID, get: get)
     }
 
-    // MARK: saveLuggage / updateLuggage
-
-    @Test("It should create a new luggage")
-    func createSucess() async throws {
-        let viewModel = makeViewModel()
-
-        let savedID = await viewModel.saveLuggage("Small Luggage", .s, "2dasbdashdbashjdba44")
-        let luggageID = try #require(savedID)
-        #expect(viewModel.showSucess)
-
-        let result = try #require(await repository.getLuggage(id: luggageID))
-
-        #expect(result.name == "Small Luggage")
-        #expect(result.liters == .s)
-        #expect(result.occupation == 244.0)
-    }
-
-    @Test("It should be update a luggage")
-    func updateSucess() async throws {
-        let original = Luggage(id: UUID(), name: "Small Luggage", liters: .s, occupation: 2.0)
-        try await repository.add(original)
-        let viewModel = makeViewModel(existingItem: original)
-        
-        let updatedID = await viewModel.updateLuggage(original.id, "Bigger Luggage", .xl, "3dasbdashdbashjdba.2dasdasdasdas2")
-        
-        let updated = try #require(await repository.getLuggage(id: original.id))
-        #expect(updated.id == updatedID)
-        #expect(updated.name == "Bigger Luggage")
-        #expect(updated.liters == .xl)
-        #expect(updated.occupation == 3.22)
-    }
-
-    @Test("It should show the error alert, and no success, when the name is empty")
-    func saveLuggageEmptyName() async {
-        let viewModel = makeViewModel()
-
-        let savedID = await viewModel.saveLuggage("   ", .s, "2")
-
-        #expect(savedID == nil)
-        #expect(viewModel.showError)
-        #expect(viewModel.errorMessage == "Preencha o nome da sua bagagem")
-        #expect(viewModel.showSucess == false)
-    }
-
     // MARK: form state
 
-    @Test("It should use the right screen title and mode")
+    @Test("It should use the right screen title, submit button title, and mode")
     func titleAndMode() {
         let creating = makeViewModel()
         #expect(creating.isEditing == false)
         #expect(creating.screenTitle == "Nova Bagagem")
+        #expect(creating.submitButtonTitle == "Salvar Bagagem")
         #expect(creating.state == .ready)
 
         let existing = Luggage(id: UUID(), name: "Small Luggage", liters: .s, occupation: 2.0)
         let editing = makeViewModel(existingItem: existing)
         #expect(editing.isEditing)
         #expect(editing.screenTitle == "Editar Bagagem")
+        #expect(editing.submitButtonTitle == "Salvar Alterações")
         #expect(editing.state == .ready)
     }
 
-    @Test("It should only be valid when the name is not empty")
-    func isValidDependsOnName() {
+    @Test("It should only be valid and submittable when the name is not empty")
+    func isValidAndCanSubmitDependOnName() {
         let viewModel = makeViewModel()
         #expect(viewModel.isValid == false)
+        #expect(viewModel.canSubmit == false)
 
         viewModel.name = "   "
         #expect(viewModel.isValid == false)
+        #expect(viewModel.canSubmit == false)
 
         viewModel.name = "Mala Grande"
         #expect(viewModel.isValid)
+        #expect(viewModel.canSubmit)
     }
 
     // MARK: save()
+
+    @Test("It should create a new luggage and sanitize occupation")
+    func createSucess() async throws {
+        let viewModel = makeViewModel()
+        viewModel.name = "Small Luggage"
+        viewModel.liters = .s
+        viewModel.occupation = "2dasbdashdbashjdba44"
+
+        let saved = await viewModel.save()
+
+        #expect(saved)
+        #expect(viewModel.showSucess)
+        #expect(viewModel.sucessMessage == "Bagagem criada com sucesso")
+
+        let result = try #require(repository.addedLuggages.first)
+        #expect(result.name == "Small Luggage")
+        #expect(result.liters == .s)
+        #expect(result.occupation == 244.0)
+    }
+
+    @Test("It should update a luggage and sanitize occupation")
+    func updateSucess() async throws {
+        let original = Luggage(id: UUID(), name: "Small Luggage", liters: .s, occupation: 2.0)
+        try await repository.add(original)
+        let viewModel = makeViewModel(existingItem: original)
+        viewModel.name = "Bigger Luggage"
+        viewModel.liters = .xl
+        viewModel.occupation = "3dasbdashdbashjdba.2dasdasdasdas2"
+
+        let saved = await viewModel.save()
+
+        #expect(saved)
+        #expect(viewModel.showSucess)
+        #expect(viewModel.sucessMessage == "Bagagem atualizada com sucesso")
+
+        let updated = try #require(await repository.getLuggage(id: original.id))
+        #expect(updated.id == original.id)
+        #expect(updated.name == "Bigger Luggage")
+        #expect(updated.liters == .xl)
+        #expect(updated.occupation == 3.22)
+    }
 
     @Test("It should create a luggage from the form fields, including its type")
     func saveCreatesFromForm() async throws {
@@ -112,15 +115,33 @@ struct SaveLuggageViewModelTests {
         #expect(result.occupation == SaveLuggageViewModel.defaultOccupation)
     }
 
-    @Test("It should not save and should set an error message when the name is empty")
+    @Test("It should show the error alert, and no success, when the name is empty")
     func saveWithEmptyNameFails() async {
         let viewModel = makeViewModel()
         viewModel.name = "   "
+        viewModel.occupation = "2"
 
         let saved = await viewModel.save()
 
         #expect(saved == false)
-        #expect(!viewModel.errorMessage.isEmpty)
+        #expect(viewModel.showError)
+        #expect(viewModel.errorMessage == "Preencha o nome da sua bagagem")
+        #expect(viewModel.showSucess == false)
+        #expect(repository.addedLuggages.isEmpty)
+    }
+
+    @Test("It should show the invalid occupation error message when occupation is zero or invalid")
+    func saveWithInvalidOccupationFails() async {
+        let viewModel = makeViewModel()
+        viewModel.name = "Mala Pequena"
+        viewModel.occupation = "0"
+
+        let saved = await viewModel.save()
+
+        #expect(saved == false)
+        #expect(viewModel.showError)
+        #expect(viewModel.errorMessage == "Preencha uma ocupação válida para a sua bagagem")
+        #expect(viewModel.showSucess == false)
         #expect(repository.addedLuggages.isEmpty)
     }
 

@@ -11,18 +11,19 @@ import Observation
 ///
 /// It depends only on the luggage input boundaries (``CreateLuggageInputBoundary``,
 /// ``UpdateLuggageInputBoundary`` and, optionally, ``GetLuggageInputBoundary``).
-/// ``save()`` is the entry point used by the view and delegates to ``saveLuggage(_:_:_:)`` or
-/// ``updateLuggage(_:_:_:_:)``, which sanitize the input before calling the use cases.
+/// ``save()`` is the single entry point used to create or update a luggage from the form
+/// properties, sanitizing the input before calling the corresponding use case.
 ///
 /// ## Screen mode
 ///
 /// The screen is in *edit* mode when `existingItem` or `luggageID` is provided; otherwise it
-/// is in *create* mode. See ``isEditing`` and ``screenTitle``.
+/// is in *create* mode. See ``isEditing``, ``screenTitle``, and ``submitButtonTitle``.
 ///
 /// ## Duplicate submissions
 ///
-/// While a save is in progress ``isSaving`` is `true`, the view disables the save button, and
-/// a second call is ignored. This prevents repeated taps from creating duplicate luggage.
+/// While a save is in progress ``isSaving`` is `true`, ``canSubmit`` becomes `false` so the
+/// view disables the submit button, and a second call is ignored. This prevents repeated taps
+/// from creating duplicate luggage.
 @Observable
 class SaveLuggageViewModel {
 
@@ -96,9 +97,19 @@ class SaveLuggageViewModel {
         isEditing ? "Editar Bagagem" : "Nova Bagagem"
     }
 
-    /// Whether the form can be submitted (the sanitized name is not empty).
+    /// The primary action button title for the current mode.
+    var submitButtonTitle: String {
+        isEditing ? "Salvar Alterações" : "Salvar Bagagem"
+    }
+
+    /// Whether the form fields are valid (the sanitized name is not empty).
     var isValid: Bool {
         !cleanName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Whether the form can be submitted right now (valid input and no save in progress).
+    var canSubmit: Bool {
+        isValid && !isSaving
     }
 
     private var cleanName: String { name.replaceTo(by: .onlyText) }
@@ -128,82 +139,65 @@ class SaveLuggageViewModel {
         }
     }
 
-    /// View entry point: creates or updates depending on the screen mode.
+    /// View entry point: creates or updates a luggage from the current form properties.
+    ///
+    /// Reads ``name``, ``liters``, ``type``, and ``occupation`` directly from this view model,
+    /// sanitizing ``name`` (`.onlyText`) and ``occupation`` (`.onlyNumbers`) before calling the
+    /// use case. On success it sets ``sucessMessage`` and ``showSucess``; on failure it sets
+    /// ``errorMessage`` and ``showError``. A call made while ``isSaving`` is `true` is ignored.
     ///
     /// - Returns: `true` if the luggage was saved.
     @discardableResult
     func save() async -> Bool {
         if let id = existingItem?.id ?? luggageID {
-            return await updateLuggage(id, name, liters, occupation) != nil
+            return await updateLuggage(id)
         }
-        return await saveLuggage(name, liters, occupation) != nil
+        return await saveLuggage()
     }
 
     // MARK: Create / update (sanitization before the use cases)
 
-    /// Creates a luggage after sanitizing the input.
-    ///
-    /// The name keeps only text (`.onlyText`) and the occupation only numbers (`.onlyNumbers`).
-    /// On success it sets ``sucessMessage`` and ``showSucess``; on failure it sets
-    /// ``errorMessage`` and ``showError``. A call made while ``isSaving`` is `true` is ignored.
-    ///
-    /// - Parameters:
-    ///   - name: The raw name typed by the user.
-    ///   - liters: The luggage size.
-    ///   - occupation: The raw occupation text.
-    /// - Returns: The identifier of the created luggage, or `nil` if it was not created.
-    func saveLuggage(_ name: String, _ liters: LitersModel, _ occupation: String) async -> UUID? {
-        guard !isSaving else { return nil }
+    private func saveLuggage() async -> Bool {
+        guard !isSaving else { return false }
         isSaving = true
         defer { isSaving = false }
         resetAlerts()
         do {
             let correctOccupation = occupation.replaceTo(by: .onlyNumbers).toDouble() ?? 0.0
-            let correctName = name.replaceTo(by: .onlyText)
+            let correctName = cleanName
 
             let luggage = CreateLuggageRequest(name: correctName, liters: liters,
                                                occupation: correctOccupation, type: type)
-            let response = try await create.createLuggage(luggage: luggage)
+            _ = try await create.createLuggage(luggage: luggage)
 
             sucessMessage = "Bagagem criada com sucesso"
             showSucess = true
-            return response.id
+            return true
         } catch {
             show(error)
-            return nil
+            return false
         }
     }
 
-    /// Updates an existing luggage after sanitizing the input.
-    ///
-    /// Same sanitization and alert behavior as ``saveLuggage(_:_:_:)``. A call made while
-    /// ``isSaving`` is `true` is ignored.
-    ///
-    /// - Parameters:
-    ///   - id: The identifier of the luggage to update.
-    ///   - name: The raw name typed by the user.
-    ///   - liters: The luggage size.
-    ///   - occupation: The raw occupation text.
-    /// - Returns: The identifier of the updated luggage, or `nil` if it was not updated.
-    func updateLuggage(_ id: UUID, _ name: String, _ liters: LitersModel, _ occupation: String) async -> UUID? {
-        guard !isSaving else { return nil }
+    private func updateLuggage(_ id: UUID) async -> Bool {
+        guard !isSaving else { return false }
         isSaving = true
         defer { isSaving = false }
         resetAlerts()
         do {
             let correctOccupation = occupation.replaceTo(by: .onlyNumbers).toDouble() ?? 0.0
-            let correctName = name.replaceTo(by: .onlyText)
+            let correctName = cleanName
 
             let luggage = UpdateLuggageRequest(id: id, name: correctName, liters: liters,
                                                occupation: correctOccupation, type: type)
-            let updated = try await update.updateLuggage(luggage: luggage)
+            _ = try await update.updateLuggage(luggage: luggage)
 
             sucessMessage = "Bagagem atualizada com sucesso"
             showSucess = true
-            return updated.id
+            return true
         } catch {
             show(error)
-            return nil
+            return false
         }
     }
 
@@ -222,6 +216,8 @@ class SaveLuggageViewModel {
             errorMessage = "Preencha o nome da sua bagagem"
         case LuggageError.emptyLitters:
             errorMessage = "Preencha a quantidade de litros da sua bagagem"
+        case LuggageError.InvalidOccupation:
+            errorMessage = "Preencha uma ocupação válida para a sua bagagem"
         default:
             errorMessage = "Ocorreu um erro inesperado, tente novamente"
         }

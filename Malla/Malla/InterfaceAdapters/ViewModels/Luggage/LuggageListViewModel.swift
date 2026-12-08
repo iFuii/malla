@@ -16,8 +16,9 @@ import Observation
 ///
 /// ## Loading state
 ///
-/// ``luggages`` is `nil` until the first call to ``load()`` finishes. The view uses this to
-/// show a progress indicator instead of an empty state while data is still being fetched.
+/// ``luggages`` is `nil` until the first call to ``load()`` finishes. The view reads
+/// ``isLoading``, ``isEmpty``, and ``emptyStateMessage`` to render the loading indicator,
+/// empty state, or luggage grid without duplicating presentation logic.
 @Observable
 class LuggageListViewModel {
     private let deleteUseCase: any DeleteLuggageInputBoundary
@@ -35,8 +36,21 @@ class LuggageListViewModel {
     /// The luggage shown on screen.
     ///
     /// `nil` means the first load has not finished yet; an empty array means it finished and
-    /// there is nothing to show (including when loading failed).
+    /// there is nothing to show (including when the initial load failed).
     var luggages: [Luggage]?
+
+    /// Whether the initial load is still in progress.
+    var isLoading: Bool { luggages == nil }
+
+    /// Whether there are no luggages to display.
+    var isEmpty: Bool { (luggages ?? []).isEmpty }
+
+    /// Message displayed in the empty state: ``errorMessage`` when non-empty, or the default hint.
+    var emptyStateMessage: String {
+        errorMessage.isEmpty
+            ? "Cadastre suas malas para selecioná-las em suas viagens e organizar tudo o que vai levar em cada uma."
+            : errorMessage
+    }
 
     /// Creates the view model.
     ///
@@ -48,10 +62,11 @@ class LuggageListViewModel {
         self.getUseCase = get
     }
 
-    /// Deletes the luggage with the given identifier and updates the alert state.
+    /// Deletes the luggage with the given identifier, updates the alert state, and reloads ``luggages``.
     ///
     /// All errors are handled internally: ``LuggageError/notFound`` and any other failure set
-    /// ``errorMessage`` and ``showErrorAlert``; success sets ``showSucessAlert``.
+    /// ``errorMessage`` and ``showErrorAlert``; success sets ``showSucessAlert`` and triggers
+    /// ``load()`` so the list stays synchronized.
     ///
     /// - Parameter id: The identifier of the luggage to delete.
     func delete(_ id: UUID) async {
@@ -61,6 +76,7 @@ class LuggageListViewModel {
         do {
             try await deleteUseCase.deleteLuggage(id)
             showSucessAlert = true
+            await load()
         } catch LuggageError.notFound {
             errorMessage = "Não foi possível deletar a sua bagagem."
             showErrorAlert = true
@@ -70,30 +86,20 @@ class LuggageListViewModel {
         }
     }
 
-    /// Reads all stored luggage without changing ``luggages``.
-    ///
-    /// - Returns: The stored luggage, or `nil` if reading failed (the error alert is shown).
-    func getAllLuggages() async -> [Luggage]? {
-        do {
-            return try await getUseCase.getAllLuggages()
-        } catch {
-            errorMessage = "Ocorreu um erro inesperado ao obter as suas bagagens."
-            showErrorAlert = true
-            return nil
-        }
-    }
-
     /// Loads the luggage list shown by the view and publishes it in ``luggages``.
     ///
-    /// On failure the list becomes empty and the error alert is shown. An error message that
-    /// is still on screen (for example a failed deletion) is not cleared by a successful load.
+    /// On failure, ``luggages`` is set to an empty array only if it was still `nil` (so a failed
+    /// refresh does not wipe previously loaded items) and the error alert is shown. An error message
+    /// that is still on screen (for example a failed deletion) is not cleared by a successful load.
     func load() async {
         do {
             luggages = try await getUseCase.getAllLuggages() ?? []
             // Does not erase the message of an alert that is still visible.
             if !showErrorAlert { errorMessage = "" }
         } catch {
-            luggages = []
+            if luggages == nil {
+                luggages = []
+            }
             errorMessage = "Não foi possível carregar as bagagens."
             showSucessAlert = false
             showErrorAlert = true

@@ -16,7 +16,8 @@ import TipKit
 /// navigation to the ``Coordinator``.
 ///
 /// The content has three states: a progress indicator while the first load is running
-/// (`luggages == nil`), an empty state when there is no luggage, and the grid.
+/// (``LuggageListViewModel/isLoading``), an empty state when there is no luggage
+/// (``LuggageListViewModel/isEmpty``), and the grid.
 struct LuggageListView: View {
     @State private var viewModel: LuggageListViewModel
     @Environment(Coordinator.self) private var coordinator
@@ -33,10 +34,17 @@ struct LuggageListView: View {
                     Button {
                         reuseLuggageTip.invalidate(reason: .actionPerformed)
                         coordinator.presentSheet(.createBag)
-                    } label: { CircleIconButton(systemName: "plus") }
-                        .accessibilityLabel("Nova bagagem")
-                        .popoverTip(reuseLuggageTip, arrowEdge: .top)
-                        .tipViewStyle(AppTipStyle())
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(.system(size: 20, weight: .medium))
+                            .foregroundStyle(MallaTheme.primary)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Nova bagagem")
+                    .popoverTip(reuseLuggageTip, arrowEdge: .top)
+                    .tipViewStyle(AppTipStyle())
                 }
 
                 Banner(title: "Cada mala\numa história",
@@ -45,17 +53,15 @@ struct LuggageListView: View {
 
                 VStack(alignment: .leading, spacing: MallaTheme.itemSpacing) {
                     SectionLabel("Bagagens")
-                    if viewModel.luggages == nil {
+                    if viewModel.isLoading {
                         // [AUDIT V5] First load still running: do not claim "no luggage" yet.
                         ProgressView()
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 48)
                             .accessibilityLabel("Carregando bagagens")
-                    } else if (viewModel.luggages ?? []).isEmpty {
+                    } else if viewModel.isEmpty {
                         EmptyStateView(systemName: "suitcase", title: "Nenhuma bagagem cadastrada",
-                                       message: viewModel.errorMessage.isEmpty
-                                           ? "Cadastre suas malas para selecioná-las em suas viagens e organizar tudo o que vai levar em cada uma."
-                                           : viewModel.errorMessage)
+                                       message: viewModel.emptyStateMessage)
                     } else {
                         // Grade adaptativa: 1, 2, 3… colunas conforme a largura (iPhone pequeno,
                         // paisagem, iPad). Cada card pede no mínimo 150pt.
@@ -70,10 +76,7 @@ struct LuggageListView: View {
                                         Label("Editar", systemImage: "pencil")
                                     }
                                     Button(role: .destructive) {
-                                        Task {
-                                            await viewModel.delete(bag.id)
-                                            await viewModel.load()
-                                        }
+                                        Task { await viewModel.delete(bag.id) }
                                     } label: {
                                         Label("Excluir", systemImage: "trash")
                                     }
