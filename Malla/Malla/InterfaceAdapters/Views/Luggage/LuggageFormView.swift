@@ -96,8 +96,7 @@ struct LuggageFormView: View {
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
             BottomBar {
-                PrimaryButton(viewModel.isEditing ? "Salvar Alterações" : "Salvar Bagagem",
-                              isEnabled: viewModel.isValid && !viewModel.isSaving) {
+                PrimaryButton(viewModel.submitButtonTitle, isEnabled: viewModel.canSubmit) {
                     Task { await viewModel.save() }
                 }
             }
