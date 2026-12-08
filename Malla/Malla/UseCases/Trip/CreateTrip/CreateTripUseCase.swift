@@ -23,13 +23,16 @@ final class CreateTripUseCase: CreateTripInputBoundary, Sendable {
     
     private let reminderRepository: any ReminderRepository
     private let tripRepository: any TripRepository
+    private let notificationScheduler: (any NotificationSchedulerProtocol)?
     
     init(
         reminderRepository: any ReminderRepository,
-        tripRepository: any TripRepository
+        tripRepository: any TripRepository,
+        notificationScheduler: (any NotificationSchedulerProtocol)? = nil
     ) {
         self.reminderRepository = reminderRepository
         self.tripRepository = tripRepository
+        self.notificationScheduler = notificationScheduler
     }
     
     private func combine(date: Date) -> Date {
@@ -61,5 +64,16 @@ final class CreateTripUseCase: CreateTripInputBoundary, Sendable {
         tripEntity.name = trimmedTitle
         
         try await tripRepository.create(tripEntity)
+
+        let activeReminders = tripEntity.reminders.filter { $0.offset != TripReminderOffset.none }
+        if !activeReminders.isEmpty, let notificationScheduler {
+            let granted = await notificationScheduler.requestAuthorizationIfNeeded()
+            if granted {
+                await notificationScheduler.scheduleNotifications(
+                    for: activeReminders,
+                    tripDestination: tripEntity.destination
+                )
+            }
+        }
     }
 }

@@ -14,9 +14,14 @@ import Foundation
 
 struct UpdateTripUseCase: UpdateTripInputBoundary {
     private let repository: any TripRepository
+    private let notificationScheduler: (any NotificationSchedulerProtocol)?
 
-    init(repository: any TripRepository) {
+    init(
+        repository: any TripRepository,
+        notificationScheduler: (any NotificationSchedulerProtocol)? = nil
+    ) {
         self.repository = repository
+        self.notificationScheduler = notificationScheduler
     }
 
     func updateTrip(_ trip: Trip) async throws -> Trip {
@@ -25,6 +30,38 @@ struct UpdateTripUseCase: UpdateTripInputBoundary {
 
         var entity = trip
         entity.name = name
-        return try await repository.update(entity)
+
+        let previousTrip = try? await repository.get().first(where: { $0.id == entity.id })
+        let updatedTrip = try await repository.update(entity)
+        await syncNotifications(previousTrip: previousTrip, updatedTrip: updatedTrip)
+        return updatedTrip
+    }
+
+    private func syncNotifications(previousTrip: Trip?, updatedTrip: Trip) async {
+        guard let notificationScheduler else { return }
+
+        let oldIDs = Set(previousTrip?.reminders.map(\.id) ?? [])
+        let activeReminders = updatedTrip.reminders.filter { $0.offset != TripReminderOffset.none }
+        let activeIDs = Set(activeReminders.map(\.id))
+        let disabledIDs = updatedTrip.reminders.filter { $0.offset == TripReminderOffset.none }.map(\.id)
+        let idsToCancel = Array(oldIDs.subtracting(activeIDs).union(disabledIDs))
+
+        if !idsToCancel.isEmpty {
+            await notificationScheduler.cancelNotifications(for: idsToCancel)
+        }
+
+        let shouldReschedule = previousTrip == nil
+            || previousTrip?.reminders != updatedTrip.reminders
+            || previousTrip?.destination != updatedTrip.destination
+
+        guard shouldReschedule, !activeReminders.isEmpty else { return }
+
+        let granted = await notificationScheduler.requestAuthorizationIfNeeded()
+        if granted {
+            await notificationScheduler.scheduleNotifications(
+                for: activeReminders,
+                tripDestination: updatedTrip.destination
+            )
+        }
     }
 }

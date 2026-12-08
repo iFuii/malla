@@ -108,4 +108,30 @@ struct UpdateReminderUseCaseTests {
             try await sut.updateReminder(request: request)
         }
     }
+
+    @MainActor
+    @Test("It should reschedule notification when updating a reminder")
+    func updateReschedulesNotification() async throws {
+        let reminderRepo = ReminderUseCaseMocks()
+        let scheduler = MockNotificationScheduler()
+        let sut = UpdateReminderUseCase(
+            reminderRepository: reminderRepo,
+            notificationScheduler: scheduler
+        )
+        let futureDate = Calendar.current.date(byAdding: .hour, value: 3, to: .now)!
+        let request = UpdateReminderRequest(
+            id: UUID(),
+            date: futureDate,
+            time: futureDate,
+            title: "Conferir documentos",
+            reminderDescription: "RG e passagem",
+            tripID: UUID()
+        )
+
+        _ = try await sut.updateReminder(request: request)
+        let scheduled = await scheduler.scheduledRecords
+        #expect(scheduled.count == 1)
+        #expect(scheduled.first?.reminder.id == request.id)
+        #expect(scheduled.first?.reminder.title == "Conferir documentos")
+    }
 }
