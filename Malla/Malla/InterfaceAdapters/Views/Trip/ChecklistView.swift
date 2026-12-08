@@ -210,10 +210,10 @@ struct ChecklistView: View {
                         ForEach(1...30, id: \.self) { Text("\($0)x").tag($0) }
                     }
                 } label: {
-                    Text("\(item.quantity)x").font(.jakarta(12))
-                        .foregroundStyle(dark ? .white.opacity(0.7) : MallaTheme.textSecondary)
-                        .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                    QuantityGlassButtonLabel(quantity: item.quantity, onDarkSurface: dark)
                 }
+                .accessibilityLabel("Quantidade de \(item.name)")
+                .accessibilityValue("\(item.quantity)x")
             }
             .frame(minHeight: MallaTheme.rowHeight)
         } else {
