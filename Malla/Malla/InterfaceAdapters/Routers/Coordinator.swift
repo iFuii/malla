@@ -35,6 +35,11 @@ final class Coordinator: CoordinatorProtocol {
     /// The current selected tab in the root `TabView`.
     var currentTab: TabModel = .trip
 
+    /// Text typed in the search bar.
+    var searchText = ""
+    var isSearchPresented = false
+    var isShowingSplash = true
+
     /// The active `NavigationPath` corresponding to ``currentTab``
     ///
     /// Reading or mutating this property forwards directly to ``tripPath``,
@@ -136,6 +141,39 @@ final class Coordinator: CoordinatorProtocol {
             searchPath = NavigationPath()
         }
     }
+
+    // MARK: Fluxos de navegação usados pelo checklist
+
+    /// Depois de gerar a lista, troca a tela de formulário pelo checklist numa única atualização
+    /// (limpar e dar push em sequência causa corrida no `NavigationStack`).
+    func showTripDetails(_ id: UUID) {
+        currentTab = .trip
+        pop()
+        push(.tripDetails(id))
+    }
+
+    /// Alerta de confirmação "Terminou de arrumar suas malas?" (lista de ida).
+    func confirmFinishPacking(onBackToList: @escaping @MainActor () -> Void,
+                              onFinish: @escaping @MainActor () -> Void) {
+        let alert = UIAlertController(
+            title: "Terminou de arrumar suas malas?",
+            message: "Ao confirmar, sua lista de ida será fechada e não poderá mais ser editada. Você ainda poderá adicionar itens à lista de volta.",
+            preferredStyle: .alert
+        )
+        alert.addAction(UIAlertAction(title: "Voltar à lista", style: .cancel) { _ in onBackToList() })
+        let finish = UIAlertAction(title: "Finalizar", style: .default) { _ in onFinish() }
+        alert.addAction(finish)
+        alert.preferredAction = finish
+
+        let scene = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive }
+        var presenter = scene?.windows.first(where: \.isKeyWindow)?.rootViewController
+        while let presented = presenter?.presentedViewController { presenter = presented }
+        presenter?.present(alert, animated: true)
+    }
+
+    func finishSplash() { isShowingSplash = false }
 
     //MARK: - Sheets
 

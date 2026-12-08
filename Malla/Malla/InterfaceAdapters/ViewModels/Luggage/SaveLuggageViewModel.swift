@@ -5,15 +5,11 @@
 //  Created by Leonardo Gonçalves da Silva on 03/12/26.
 //
 import Foundation
-import SwiftUI
+import Observation
 
 /// ViewModel do formulário "Nova Bagagem" / "Editar Bagagem".
-///
-/// [ALTERADO] Mudanças em relação à versão do Leonardo:
-/// - Depende dos PROTOCOLOS (`...InputBoundary`), como entrega o `AppViewFactory`.
-/// - Novo: `type`, `state`, `isEditing`, `isValid`, `errorMessage`, `load()` e `save()`,
-///   usados pela `LuggageFormView`. O `init` ganhou `luggageID` e `get` (opcionais).
-/// - Mantido: `saveLuggage(...)`, `updateLuggage(...)`, `occupation` e `screenTitle`.
+/// Depende apenas dos protocolos de Input Boundary. `save()` é a entrada da View e delega para
+/// `saveLuggage` / `updateLuggage`, onde a sanitização acontece.
 @Observable
 class SaveLuggageViewModel {
 
@@ -34,7 +30,6 @@ class SaveLuggageViewModel {
     /// O formulário não tem campo de ocupação, mas o Use Case rejeita ocupação <= 0.
     /// Bagagem nova usa este valor; ao editar, mantém a ocupação que já existia.
     static let defaultOccupation: Double = 1.0
-    private var currentOccupation: Double
 
     init(update: any UpdateLuggageInputBoundary,
          create: any CreateLuggageInputBoundary,
@@ -50,14 +45,14 @@ class SaveLuggageViewModel {
         self.name = existingItem?.name ?? ""
         self.liters = existingItem?.liters ?? .l
         self.type = existingItem?.type ?? .rodinhas
-        self.occupation = existingItem.map { String($0.occupation) } ?? ""
-        self.currentOccupation = existingItem?.occupation ?? Self.defaultOccupation
+        self.occupation = String(existingItem?.occupation ?? Self.defaultOccupation)
 
         // Só precisa carregar quando abre uma bagagem pelo id e ainda não tem o objeto.
         self.state = (luggageID != nil && existingItem == nil) ? .loading : .ready
     }
 
-    var isEditing: Bool { luggageID != nil }
+    /// `existingItem` define o modo; `luggageID` cobre o intervalo antes de `load()` terminar.
+    var isEditing: Bool { existingItem != nil || luggageID != nil }
 
     var screenTitle: String {
         isEditing ? "Editar Bagagem" : "Nova Bagagem"
@@ -83,7 +78,6 @@ class SaveLuggageViewModel {
             name = luggage.name
             liters = luggage.liters
             type = luggage.type
-            currentOccupation = luggage.occupation
             occupation = String(luggage.occupation)
             state = .ready
         } catch {
@@ -95,14 +89,10 @@ class SaveLuggageViewModel {
     func save() async -> Bool {
         errorMessage = nil
         do {
-            if let id = luggageID {
-                let request = UpdateLuggageRequest(id: id, name: cleanName, liters: liters,
-                                                   occupation: currentOccupation, type: type)
-                _ = try await update.updateLuggage(luggage: request)
+            if let id = existingItem?.id ?? luggageID {
+                _ = try await updateLuggage(id, name, liters, occupation)
             } else {
-                let request = CreateLuggageRequest(name: cleanName, liters: liters,
-                                                   occupation: currentOccupation, type: type)
-                _ = try await create.createLuggage(luggage: request)
+                _ = try await saveLuggage(name, liters, occupation)
             }
             return true
         } catch let error as LuggageError {
@@ -119,7 +109,7 @@ class SaveLuggageViewModel {
         }
     }
 
-    // MARK: API original do Leonardo (mantida para os testes)
+    // MARK: Criar / atualizar (sanitização antes dos Use Cases)
 
     func saveLuggage(_ name: String, _ liters: LitersModel, _ occupation: String) async throws -> UUID {
         let correctOccupation = occupation.replaceTo(by: .onlyNumbers).toDouble() ?? 0.0

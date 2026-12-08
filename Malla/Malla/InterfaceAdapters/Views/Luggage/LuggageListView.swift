@@ -17,6 +17,8 @@ struct LuggageListView: View {
     init(viewModel: LuggageListViewModel) { _viewModel = State(initialValue: viewModel) }
 
     var body: some View {
+        @Bindable var state = viewModel
+
         ScrollView {
             VStack(alignment: .leading, spacing: MallaTheme.sectionSpacing) {
                 ScreenHeader(title: "Minhas Bagagens") {
@@ -35,14 +37,14 @@ struct LuggageListView: View {
 
                 VStack(alignment: .leading, spacing: MallaTheme.itemSpacing) {
                     SectionLabel("Bagagens")
-                    if viewModel.luggage.isEmpty {
+                    if viewModel.luggages.isEmpty {
                         EmptyStateView(systemName: "suitcase", title: "Nenhuma bagagem cadastrada",
                                        message: viewModel.errorMessage ?? "Cadastre suas malas para selecioná-las em suas viagens e organizar tudo o que vai levar em cada uma.")
                     } else {
                         // Grade adaptativa: 1, 2, 3… colunas conforme a largura (iPhone pequeno,
                         // paisagem, iPad). Cada card pede no mínimo 150pt.
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
-                            ForEach(viewModel.luggage) { bag in
+                            ForEach(viewModel.luggages) { bag in
                                 Button { coordinator.push(.bagDetails(bag.id)) } label: {
                                     BagVisualCard(luggage: bag)
                                 }
@@ -65,6 +67,16 @@ struct LuggageListView: View {
         .background(MallaTheme.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .task { await viewModel.load() }
+        .alert("Tudo certo", isPresented: $state.showSucessAlert) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text(viewModel.sucessAlertMessage)
+        }
+        .alert("Algo deu errado", isPresented: $state.showErrorAlert) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text(viewModel.errorAlertMessage)
+        }
         .onChange(of: coordinator.luggagePath.count) { _, count in
             if count == 0 { Task { await viewModel.load() } }
         }

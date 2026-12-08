@@ -7,25 +7,19 @@
 import Foundation
 import Observation
 
-/// ViewModel da tela "Minhas Bagagens".
-///
-/// [ALTERADO] Mudanças em relação à versão do Leonardo:
-/// - Depende dos PROTOCOLOS (`DeleteLuggageInputBoundary`, `GetLuggageInputBoundary`) e não das
-///   classes concretas. É o que o `AppViewFactory` entrega. Passar os Use Cases concretos
-///   continua funcionando (eles conformam com os protocolos), então os testes não quebram.
-/// - Novo: `luggage`, `errorMessage`, `load()` e `remove(_:)`, usados pela `LuggageListView`.
-/// - Mantido: `delete(_:)`, `getAllLuggages()` e os alertas do Leonardo.
+/// ViewModel da tela "Minhas Bagagens": listagem, exclusão e estados de alerta.
+/// Depende apenas dos protocolos de Input Boundary.
 @Observable
 class LuggageListViewModel {
     private let deleteUseCase: any DeleteLuggageInputBoundary
     private let getUseCase: any GetLuggageInputBoundary
 
     let sucessAlertMessage: String = "Bagagem deletada com sucesso"
-    let errorAlertMessage: String = "Não foi possível deletar a sua bagagem"
+    private(set) var errorAlertMessage: String = ""
     var showSucessAlert: Bool = false
     var showErrorAlert: Bool = false
 
-    private(set) var luggage: [Luggage] = []
+    private(set) var luggages: [Luggage] = []
     private(set) var errorMessage: String?
 
     init(delete: any DeleteLuggageInputBoundary, get: any GetLuggageInputBoundary) {
@@ -33,32 +27,41 @@ class LuggageListViewModel {
         self.getUseCase = get
     }
 
-    func delete(_ id: UUID) async throws {
+    /// Exclui a bagagem e sinaliza o resultado pelos alertas.
+    func delete(_ id: UUID) async {
+        showSucessAlert = false
+        showErrorAlert = false
         do {
             try await deleteUseCase.deleteLuggage(id)
+            showSucessAlert = true
         } catch {
+            errorAlertMessage = "Não foi possível deletar a sua bagagem"
             showErrorAlert = true
         }
     }
 
     func getAllLuggages() async throws -> [Luggage]? {
-        return try await getUseCase.getAllLuggages()
+        try await getUseCase.getAllLuggages()
     }
 
     /// Carrega a lista exibida na tela.
     func load() async {
         errorMessage = nil
         do {
-            luggage = try await getUseCase.getAllLuggages() ?? []
+            luggages = try await getAllLuggages() ?? []
         } catch {
-            luggage = []
-            errorMessage = "Não foi possível carregar as bagagens."
+            let message = "Não foi possível carregar as bagagens."
+            luggages = []
+            errorMessage = message
+            errorAlertMessage = message
+            showSucessAlert = false
+            showErrorAlert = true
         }
     }
 
     /// Exclui uma bagagem (menu de contexto) e recarrega a lista.
     func remove(_ bag: Luggage) async {
-        try? await delete(bag.id)
+        await delete(bag.id)
         await load()
     }
 }

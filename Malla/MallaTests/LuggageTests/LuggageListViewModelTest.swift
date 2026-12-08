@@ -27,7 +27,7 @@ struct LuggageListViewModelTests {
         let luggage = Luggage(id: UUID(), name: "Small Luggage", liters: .s, occupation: 2.0)
         try await repository.add(luggage)
 
-        try await viewModel.delete(luggage.id)
+        await viewModel.delete(luggage.id)
 
         await #expect(throws: LuggageError.notFound) {
             try await repository.getLuggage(id: luggage.id)
@@ -35,8 +35,8 @@ struct LuggageListViewModelTests {
     }
 
     @Test("It should show the error alert when deleting a luggage that does not exist")
-    func deleteNotFoundShowsErrorAlert() async throws {
-        try await viewModel.delete(UUID())
+    func deleteNotFoundShowsErrorAlert() async {
+        await viewModel.delete(UUID())
 
         #expect(viewModel.showErrorAlert)
         #expect(viewModel.showSucessAlert == false)
@@ -74,8 +74,8 @@ struct LuggageListViewModelTests {
 
         await viewModel.load()
 
-        #expect(viewModel.luggage.count == 2)
-        #expect(viewModel.luggage.map(\.id) == [luggage.id, luggage2.id])
+        #expect(viewModel.luggages.count == 2)
+        #expect(viewModel.luggages.map(\.id) == [luggage.id, luggage2.id])
         #expect(viewModel.errorMessage == nil)
     }
 
@@ -83,7 +83,7 @@ struct LuggageListViewModelTests {
     func loadEmpty() async {
         await viewModel.load()
 
-        #expect(viewModel.luggage.isEmpty)
+        #expect(viewModel.luggages.isEmpty)
         #expect(viewModel.errorMessage == nil)
     }
 
@@ -99,7 +99,7 @@ struct LuggageListViewModelTests {
 
         await viewModel.remove(luggage)
 
-        #expect(viewModel.luggage.count == 1)
-        #expect(viewModel.luggage.first?.id == luggage2.id)
+        #expect(viewModel.luggages.count == 1)
+        #expect(viewModel.luggages.first?.id == luggage2.id)
     }
 }
