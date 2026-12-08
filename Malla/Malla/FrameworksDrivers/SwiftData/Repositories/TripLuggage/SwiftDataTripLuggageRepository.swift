@@ -11,22 +11,37 @@ import SwiftData
 @ModelActor
 actor SwiftDataTripLuggageRepository: TripLuggageRepository{
     
-    
-    private static func toDomain(_ model: TripLuggageModel) throws -> TripLuggage {
-           guard let trip = model.trip else {
-               throw TripLuggageUseCaseError.emptyTrip
-           }
+    // MARK: Mapeamento model ⇄ entidade
 
-           return TripLuggage(
-               id: model.id,
-               name: model.name,
-               litersTotal: model.litersTotal,
-               trip: model.trip!,
-               items: model.items!
-             
-           )
-       }
-    
+    private func makeModel(from luggage: TripLuggage, trip: TripModel, items: [TripItemModel]) -> TripLuggageModel {
+        TripLuggageModel(
+            id: luggage.id,
+            name: luggage.name,
+            litersTotal: luggage.litersTotal,
+            trip: trip,
+            itens: items
+        )
+    }
+
+    private func apply(_ luggage: TripLuggage, to model: TripLuggageModel, trip: TripModel, items: [TripItemModel]) {
+        model.name = luggage.name
+        model.litersTotal = luggage.litersTotal
+        model.trip = trip
+        model.items = items
+    }
+
+    private func makeEntity(from model: TripLuggageModel) throws -> TripLuggage {
+        guard let trip = model.trip else {
+            throw TripLuggageUseCaseError.emptyTrip
+        }
+        return TripLuggage(
+            id: model.id,
+            name: model.name,
+            litersTotal: model.litersTotal,
+            trip: trip,
+            items: model.items ?? []
+        )
+    }
     
     private func fetchTrip(id: UUID) throws -> TripModel {
            let descriptor = FetchDescriptor<TripModel>(
@@ -68,23 +83,20 @@ actor SwiftDataTripLuggageRepository: TripLuggageRepository{
         return models
     }
     
-    
   
     func add(_ luggage: TripLuggage) async throws {
-        let tripModel = try await fetchTrip(id: luggage.trip.id)
-        let itemModels = try await fetchItems(ids: luggage.items.map(\.id))
-
-
-           let model = TripLuggageModel(
-               id: luggage.id,
-               name: luggage.name,
-               litersTotal: luggage.litersTotal,
-               trip: tripModel,
-               itens: itemModels
-           )
-
-           modelContext.insert(model)
-           try modelContext.save()
+        
+        let tripModel = try fetchTrip(id: luggage.trip.id)
+        let itemModels = try fetchItems(ids: luggage.items.map(\.id))
+        
+        let model = makeModel(
+            from: luggage,
+            trip: tripModel,
+            items: itemModels
+        )
+        
+        modelContext.insert(model)
+        try modelContext.save()
     }
     
     func delete(luggageId ids: [UUID]) async throws {
@@ -122,12 +134,9 @@ actor SwiftDataTripLuggageRepository: TripLuggageRepository{
             modelContext.delete(antigo)
         }
 
-        // amarra os que entraram
-        for item in novos {
-            item.luggage = model
-        }
+        // reassign relationships and apply full mapping
+        for item in novos { item.luggage = model }
         model.items = novos
-
         try modelContext.save()
     }
     
@@ -139,19 +148,14 @@ actor SwiftDataTripLuggageRepository: TripLuggageRepository{
         guard let model = try modelContext.fetch(descriptor).first else {
             return nil
         }
-
-        guard let trip = model.trip else {
-            throw TripLuggageUseCaseError.emptyTrip
-        }
-
-        return await TripLuggage(
-            id: model.id,
-            name: model.name,
-            litersTotal: model.litersTotal,
-            trip: trip,
-            items: model.items ?? []
-        )
+        return try makeEntity(from: model)
     }
     
-  
+    func tripExists(id: UUID) async throws -> Bool {
+        let descriptor = FetchDescriptor<TripModel>(
+            predicate: #Predicate { $0.id == id }
+        )
+        return try modelContext.fetchCount(descriptor) > 0
+    }
 }
+

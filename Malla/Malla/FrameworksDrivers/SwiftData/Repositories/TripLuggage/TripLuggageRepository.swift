@@ -11,4 +11,6 @@ protocol TripLuggageRepository: Sendable {
     func delete(luggageId: [UUID]) async throws
     func update(_ luggage: TripLuggage) async throws
     func get(luggageIDs: UUID) async throws -> TripLuggage?
+    func tripExists(id: UUID) async throws -> Bool
+
 }
