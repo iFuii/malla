@@ -104,6 +104,17 @@ struct ChecklistView: View {
                     .popoverTip(organizeTip, arrowEdge: .top)
                     .tipViewStyle(AppTipStyle())
                 }
+            } else {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        coordinator.presentSheet(.createTripLuggage(trip.id))
+                    } label: {
+                        Image(systemName: "suitcase.rolling.fill")
+                            .foregroundStyle(MallaTheme.primary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Nova bagagem da viagem")
+                }
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -146,6 +157,11 @@ struct ChecklistView: View {
             Text("A mala e os itens dela serão removidos desta viagem. Ela continuará cadastrada em Minhas Bagagens.")
         }
         .onAppear { Task { await viewModel.loadLuggage() } }
+        .onChange(of: coordinator.sheet) { oldValue, newValue in
+            if case .createTripLuggage = oldValue, newValue == nil {
+                Task { await viewModel.loadLuggage() }
+            }
+        }
     }
 
     /// [ViewThatFits] Texto + ilustração da mala lado a lado; empilhados se não couberem.

@@ -1,7 +1,19 @@
 //
-//  Untitled.swift
+//  DeleteTripLugageRequeste.swift
 //  Malla
 //
-//  Created by Pedro Monge Silveira on 08/12/26.
-//
 
+import Foundation
+
+/// Request payload carrying the identifiers of trip luggages to delete.
+struct DeleteTripLugageRequeste: Sendable {
+    /// Identifiers of the trip luggages that should be removed.
+    var ids: [UUID]
+
+    /// Creates a delete request for the given trip luggage identifiers.
+    ///
+    /// - Parameter ids: Identifiers of the trip luggages to delete.
+    init(ids: [UUID]) {
+        self.ids = ids
+    }
+}
