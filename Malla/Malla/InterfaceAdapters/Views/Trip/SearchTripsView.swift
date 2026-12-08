@@ -20,9 +20,18 @@ struct SearchTripsView: View {
         let luggage = viewModel.luggage
         ScrollView {
             VStack(alignment: .leading, spacing: MallaTheme.itemSpacing) {
-                if trips.isEmpty && luggage.isEmpty && !query.isEmpty {
-                    EmptyStateView(systemName: "magnifyingglass", title: "Nada encontrado",
-                                   message: "Busque pelo destino, pela origem ou pelo nome da bagagem.")
+                // [ALTERADO] Antes o estado vazio só aparecia com texto digitado. Sem viagens,
+                // sem bagagens e sem texto, o ScrollView ficava sem NENHUM conteúdo (altura 0)
+                // e, com a barra de busca focada, o layout entrava em loop e a tela quebrava.
+                // Agora toda situação vazia mostra um estado vazio.
+                if trips.isEmpty && luggage.isEmpty {
+                    if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        EmptyStateView(systemName: "magnifyingglass", title: "Busque suas viagens e bagagens",
+                                       message: "Digite o destino, a origem ou o nome da bagagem.")
+                    } else {
+                        EmptyStateView(systemName: "magnifyingglass", title: "Nada encontrado",
+                                       message: "Busque pelo destino, pela origem ou pelo nome da bagagem.")
+                    }
                 }
                 if !trips.isEmpty {
                     SectionLabel("Viagens")
@@ -43,6 +52,7 @@ struct SearchTripsView: View {
                 }
             }
             .padding(.horizontal, MallaTheme.margin)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
         }
         .background(MallaTheme.background.ignoresSafeArea())
         .scrollDismissesKeyboard(.interactively)
@@ -50,6 +60,15 @@ struct SearchTripsView: View {
         .toolbarBackground(.visible, for: .navigationBar)
         .task { await viewModel.search(coordinator.searchText) }
         .onChange(of: coordinator.searchText) { _, value in Task { await viewModel.search(value) } }
+        // [NOVO] Ao abrir a aba Buscar, foca a barra de pesquisa e abre o teclado.
+        // O pequeno atraso espera a troca de aba terminar (apresentar a busca no meio da
+        // transição causava loop de layout). `.task` é cancelado se o usuário sair antes.
+        .task {
+            try? await Task.sleep(for: .milliseconds(350))
+            coordinator.isSearchPresented = true
+        }
+        // Ao sair da aba, desliga a busca: assim ela foca de novo na próxima vez que abrir.
+        .onDisappear { coordinator.isSearchPresented = false }
     }
 
     /// [ViewThatFits] título e detalhe na mesma linha; se o detalhe não couber, vai para baixo.
