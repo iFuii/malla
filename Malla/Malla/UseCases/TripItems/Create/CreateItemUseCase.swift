@@ -13,7 +13,8 @@ struct CreateItemUseCase: CreateItemInputBoundary {
     let idLuggage: UUID
 
     func execute(_ request: CreateItemRequest) async throws -> CreateItemResponse {
-        guard !request.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        let trimmedName = request.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedName.isEmpty else {
             throw ItemsUseCaseError.emptyName
         }
         guard request.quantity > 0 else {
@@ -23,17 +24,17 @@ struct CreateItemUseCase: CreateItemInputBoundary {
             throw ItemsUseCaseError.emptyLuggage
         }
         guard request.trip != nil else {
-            throw ItemsUseCaseError.emptyLuggage
+            throw ItemsUseCaseError.emptyTrip
         }
   
         let item = Items(
-            name: request.name,
+            id: request.id,
+            name: trimmedName,
             quantity: request.quantity,
             size: request.size,
             isEssencial: request.isEssencial,
             trip: request.trip,
             luggage: request.luggage
-
         )
 
         try await repository.create(item, luggage: idLuggage)
