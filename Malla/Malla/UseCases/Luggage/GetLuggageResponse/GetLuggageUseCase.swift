@@ -6,6 +6,10 @@
 //
 import Foundation
 
+/// Handles the business logic for fetching ``Luggage`` entities.
+///
+/// Conforms to ``GetLuggageInputBoundary`` and delegates fetch operations
+/// to a ``LuggageRepository``.
 class GetLuggageUseCase: GetLuggageInputBoundary, Sendable {
     
     private let luggageRepository: any LuggageRepository

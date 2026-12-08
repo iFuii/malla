@@ -6,7 +6,6 @@
 //
 
 import Foundation
-import SwiftUI
 
 struct LuggageItems: Identifiable, Sendable {
     var id: UUID

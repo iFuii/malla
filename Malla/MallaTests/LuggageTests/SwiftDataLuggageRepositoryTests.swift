@@ -33,6 +33,17 @@ struct SwiftDataLuggageRepositoryTests {
         
     }
     
+    @Test("It should keep the luggage type when creating")
+    func addLuggageKeepsType() async throws {
+        let (repository, _) = try luggageMock.makeSUT()
+        let luggage = Luggage(id: UUID(), name: "Backpack", liters: .m, occupation: 2.0, type: .mochila)
+
+        try await repository.add(luggage)
+        let fetched = try await repository.getLuggage(id: luggage.id)
+
+        #expect(fetched?.type == .mochila)
+    }
+
     @Test("It should be able to update luggage name")
     func updateLuggage() async throws{
         let (repository, container) = try luggageMock.makeSUT()

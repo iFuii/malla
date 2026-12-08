@@ -27,7 +27,7 @@ struct LuggageListViewModelTests {
         let luggage = Luggage(id: UUID(), name: "Small Luggage", liters: .s, occupation: 2.0)
         try await repository.add(luggage)
 
-        try await viewModel.delete(luggage.id)
+        await viewModel.delete(luggage.id)
 
         await #expect(throws: LuggageError.notFound) {
             try await repository.getLuggage(id: luggage.id)
@@ -35,8 +35,8 @@ struct LuggageListViewModelTests {
     }
 
     @Test("It should show the error alert when deleting a luggage that does not exist")
-    func deleteNotFoundShowsErrorAlert() async throws {
-        try await viewModel.delete(UUID())
+    func deleteNotFoundShowsErrorAlert() async {
+        await viewModel.delete(UUID())
 
         #expect(viewModel.showErrorAlert)
         #expect(viewModel.showSucessAlert == false)
@@ -51,7 +51,7 @@ struct LuggageListViewModelTests {
         try await repository.add(luggage)
         try await repository.add(luggage2)
 
-        let result = try await viewModel.getAllLuggages()
+        let result = await viewModel.getAllLuggages()
 
         #expect(result?.count == 2)
         #expect(result?.first?.name == luggage.name)
@@ -74,32 +74,33 @@ struct LuggageListViewModelTests {
 
         await viewModel.load()
 
-        #expect(viewModel.luggage.count == 2)
-        #expect(viewModel.luggage.map(\.id) == [luggage.id, luggage2.id])
-        #expect(viewModel.errorMessage == nil)
+        #expect(viewModel.luggages?.count == 2)
+        #expect(viewModel.luggages?.map(\.id) == [luggage.id, luggage2.id])
+        #expect(viewModel.errorMessage.isEmpty)
     }
 
     @Test("It should leave the list empty when there are no luggages")
     func loadEmpty() async {
         await viewModel.load()
 
-        #expect(viewModel.luggage.isEmpty)
-        #expect(viewModel.errorMessage == nil)
+        #expect(viewModel.luggages?.isEmpty == true)
+        #expect(viewModel.errorMessage.isEmpty)
     }
 
-    // MARK: remove
+    // MARK: delete + load
 
-    @Test("It should remove a luggage and reload the list")
-    func removeReloadsList() async throws {
+    @Test("It should delete a luggage and reload the list")
+    func deleteThenLoadUpdatesList() async throws {
         let luggage = Luggage(id: UUID(), name: "Small Luggage", liters: .s, occupation: 2.0)
         let luggage2 = Luggage(id: UUID(), name: "Big Luggage", liters: .xl, occupation: 4.0)
         try await repository.add(luggage)
         try await repository.add(luggage2)
         await viewModel.load()
 
-        await viewModel.remove(luggage)
+        await viewModel.delete(luggage.id)
+        await viewModel.load()
 
-        #expect(viewModel.luggage.count == 1)
-        #expect(viewModel.luggage.first?.id == luggage2.id)
+        #expect(viewModel.luggages?.count == 1)
+        #expect(viewModel.luggages?.first?.id == luggage2.id)
     }
 }

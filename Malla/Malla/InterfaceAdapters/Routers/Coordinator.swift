@@ -8,42 +8,42 @@ import SwiftUI
 import Observation
 import UIKit
 
+/// Maneges tab-based navigation stacks and modal sheet presentation across the app.
+///
+/// `Coordinator` maintains an independent `NavigationPath` for each tab defined in ``TabModel``.
+/// Navigation actions such as ``push(_:)`` and  ``pop()`` automatically target the stack
+///
+///  - Important: Isolated to `@MainActor` because it drives SwiftUI  navigation state.
+
 @Observable
 @MainActor
 final class Coordinator: CoordinatorProtocol {
 
-    // Navigation paths
-
+    //MARK: - Navigation paths
+    
+    /// The navigation stack for Trip tab.
     var tripPath = NavigationPath()
+    
+    /// The navigation stack for Luggage tab.
     var luggagePath = NavigationPath()
+    
+    /// The navigation stack for Search tab.
     var searchPath = NavigationPath()
 
     var sheet: AppRouter?
 
+    /// The current selected tab in the root `TabView`.
     var currentTab: TabModel = .trip
 
-    // [NOVO] Estado de navegação/UI global da aba Buscar e da splash.
+    /// Text typed in the search bar.
     var searchText = ""
     var isSearchPresented = false
     var isShowingSplash = true
-    //  Dependencies
 
-//    private let tripListPresenter: TripListPresenter
-//
-//    init(
-//        tripRepository: TripRepository = EmptyTripRepository()
-//    ) {
-//        let getTrips = GetTripsUseCase(
-//            repository: tripRepository
-//        )
-//
-//        self.tripListPresenter = TripListPresenter(
-//            getTrips: getTrips
-//        )
-//    }
-
-    // Active Navigation Path
-
+    /// The active `NavigationPath` corresponding to ``currentTab``
+    ///
+    /// Reading or mutating this property forwards directly to ``tripPath``,
+    /// ``luggagePath``, or ``searchPath`` depending on the selected tab.
     var path: NavigationPath {
 
         get {
@@ -73,8 +73,9 @@ final class Coordinator: CoordinatorProtocol {
         }
     }
 
-    // Navigation Methods
+    //MARK: - Navigation Methods
 
+    
     func push(_ route: AppRouter) {
 
         switch currentTab {
@@ -89,7 +90,8 @@ final class Coordinator: CoordinatorProtocol {
             searchPath.append(route)
         }
     }
-
+    
+    
     func pop() {
 
         switch currentTab {
@@ -111,6 +113,10 @@ final class Coordinator: CoordinatorProtocol {
         }
     }
 
+    /// Removes multiples elements from the active tab's navigation stack
+    ///
+    /// - Parameter count: The number of views will be remove. Value less than or equal to `0` are ignored.
+    /// - Note: If `count` exceeds the current stack depth, the stack safely stops at its root.
     func pop(count: Int) {
 
         guard count > 0 else { return }
@@ -119,7 +125,8 @@ final class Coordinator: CoordinatorProtocol {
             pop()
         }
     }
-
+    
+   
     func popToRoot() {
 
         switch currentTab {
@@ -135,7 +142,7 @@ final class Coordinator: CoordinatorProtocol {
         }
     }
 
-    // MARK: [NOVO] Fluxos de navegação usados pelo checklist
+    // MARK: Fluxos de navegação usados pelo checklist
 
     /// Depois de gerar a lista, troca a tela de formulário pelo checklist numa única atualização
     /// (limpar e dar push em sequência causa corrida no `NavigationStack`).
@@ -168,12 +175,14 @@ final class Coordinator: CoordinatorProtocol {
 
     func finishSplash() { isShowingSplash = false }
 
-    // Sheets
+    //MARK: - Sheets
 
+    
     func presentSheet(_ route: AppRouter) {
         sheet = route
     }
-
+    
+   
     func dismissSheet() {
         sheet = nil
     }

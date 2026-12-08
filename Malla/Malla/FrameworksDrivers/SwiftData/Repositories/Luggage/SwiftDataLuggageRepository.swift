@@ -7,25 +7,25 @@
 import Foundation
 import SwiftData
 
+/// A SwiftData-backed implementation of ``LuggageRepository``.
+///
+/// Annotated with `@ModelActor` so all database reads, writes, and mappings between
+/// ``Luggage`` and ``LuggageModel`` execute safely off the main thread.
 @ModelActor
 actor SwiftDataLuggageRepository: LuggageRepository {
     
     func add(_ luggage: Luggage) async throws {
             
-        let model = LuggageModel(
-            id: luggage.id,
-            name: luggage.name,
-            liters: luggage.liters,
-            occupation: luggage.occupation,
-            type: luggage.type
-        )
-    
-
-    
-        
-        modelContext.insert(model)
-        try modelContext.save()
-    }
+            let model = LuggageModel(
+                id: luggage.id,
+                name: luggage.name,
+                liters: luggage.liters,
+                occupation: luggage.occupation,
+                type: luggage.type
+            )
+            modelContext.insert(model)
+            try modelContext.save()
+        }
     
     func delete(id: UUID) async throws {
         let targetId = id

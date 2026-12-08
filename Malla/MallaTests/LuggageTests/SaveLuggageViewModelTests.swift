@@ -25,7 +25,9 @@ struct SaveLuggageViewModelTests {
     func createSucess() async throws {
         let viewModel = makeViewModel()
 
-        let luggageID = try await viewModel.saveLuggage("Small Luggage", .s, "2dasbdashdbashjdba44")
+        let savedID = await viewModel.saveLuggage("Small Luggage", .s, "2dasbdashdbashjdba44")
+        let luggageID = try #require(savedID)
+        #expect(viewModel.showSucess)
 
         let result = try #require(await repository.getLuggage(id: luggageID))
 
@@ -39,23 +41,26 @@ struct SaveLuggageViewModelTests {
         let original = Luggage(id: UUID(), name: "Small Luggage", liters: .s, occupation: 2.0)
         try await repository.add(original)
         let viewModel = makeViewModel(existingItem: original)
-
-        let updatedID = try await viewModel.updateLuggage(original.id, "Bigger Luggage", .xl, "30")
-
+        
+        let updatedID = await viewModel.updateLuggage(original.id, "Bigger Luggage", .xl, "3dasbdashdbashjdba.2dasdasdasdas2")
+        
         let updated = try #require(await repository.getLuggage(id: original.id))
         #expect(updated.id == updatedID)
         #expect(updated.name == "Bigger Luggage")
         #expect(updated.liters == .xl)
-        #expect(updated.occupation == 30.0)
+        #expect(updated.occupation == 3.22)
     }
 
-    @Test("It should throw an error when luggage name is empty")
+    @Test("It should show the error alert, and no success, when the name is empty")
     func saveLuggageEmptyName() async {
         let viewModel = makeViewModel()
 
-        await #expect(throws: LuggageError.emptyName) {
-            try await viewModel.saveLuggage("   ", .s, "2")
-        }
+        let savedID = await viewModel.saveLuggage("   ", .s, "2")
+
+        #expect(savedID == nil)
+        #expect(viewModel.showError)
+        #expect(viewModel.errorMessage == "Preencha o nome da sua bagagem")
+        #expect(viewModel.showSucess == false)
     }
 
     // MARK: form state
@@ -98,7 +103,7 @@ struct SaveLuggageViewModelTests {
         let saved = await viewModel.save()
 
         #expect(saved)
-        #expect(viewModel.errorMessage == nil)
+        #expect(viewModel.errorMessage.isEmpty)
         let result = try #require(repository.addedLuggages.first)
         #expect(repository.addedLuggages.count == 1)
         #expect(result.name == "Mochila Azul")
@@ -115,7 +120,7 @@ struct SaveLuggageViewModelTests {
         let saved = await viewModel.save()
 
         #expect(saved == false)
-        #expect(viewModel.errorMessage != nil)
+        #expect(!viewModel.errorMessage.isEmpty)
         #expect(repository.addedLuggages.isEmpty)
     }
 

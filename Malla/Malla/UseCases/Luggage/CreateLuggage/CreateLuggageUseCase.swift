@@ -6,10 +6,14 @@
 //
 import Foundation
 
-class CreateLuggageUseCase:  CreateLuggageInputBoundary, Sendable {
+/// Handles the business logic for validating and creating a new ``Luggage`` entity.
+///
+/// Conforms to ``CreateLuggageInputBoundary``. Trims whitespace from the luggage name,
+/// rejects blank names or non-positive occupation values, and persists the entity
+/// through a ``LuggageRepository``.
+class CreateLuggageUseCase: CreateLuggageInputBoundary, Sendable {
     
     private let luggageRepository: any LuggageRepository
-    
     
     init(luggageRepository: any LuggageRepository) {
         self.luggageRepository = luggageRepository
@@ -30,7 +34,7 @@ class CreateLuggageUseCase:  CreateLuggageInputBoundary, Sendable {
                                   occupation: luggage.occupation, type: luggage.type)
         
         try await luggageRepository.add(saveLuggage)
-        
+    
         return LuggageResponse(id: luggage.id, name: trimmedName, liters: luggage.liters, occupation: luggage.occupation)
     }
     

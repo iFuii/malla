@@ -7,6 +7,9 @@
 
 import Foundation
 
+/// A request payload containing the data needed to update a ``Luggage`` entity.
+///
+/// Defaults `occupation` to `0.0` if not provided.
 struct UpdateLuggageRequest: Sendable  {
     var id: UUID
     var name: String
