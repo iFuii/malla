@@ -62,7 +62,7 @@ enum TripBannerType {
     var backgroundColor: Color {
         switch self {
         case .type1:
-            return Color(.tertiary)
+            return Color(.tertiaryCard)
         case .type2:
             return Color(.accent) // Altere aqui caso o Tipo 2 tenha outra cor de fundo
         }
@@ -71,16 +71,16 @@ enum TripBannerType {
     var titleColor: Color {
         switch self {
         case .type1:
-            return Color(.black)
+            return Color(.greenAny)
         case .type2:
-            return Color(.black)
+            return Color(.secondary)
         }
     }
 
     var subtitleColor: Color {
         switch self {
         case .type1:
-            return Color(.secondaryLabel)
+            return Color(.greenAny)
         case .type2:
             return Color(.secondaryLabel)
         }
