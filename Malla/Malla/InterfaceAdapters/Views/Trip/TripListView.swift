@@ -65,7 +65,7 @@ struct TripListView: View {
                         CardTripComponent(
                             ufModel: trip.ufPicture,
                             typeTrip: trip.type,
-                            way: trip.leg,
+                            way: trip.way,   // [ALTERADO] "Ida" ou "Ida e volta" (antes: trip.leg)
                             title: trip.ufDestination,
                             interval: trip.periodText,
                             heading: trip.destination
