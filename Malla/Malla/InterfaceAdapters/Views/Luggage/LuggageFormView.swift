@@ -49,7 +49,10 @@ struct LuggageFormView: View {
                 }
             }
         }
+        .toolbarColorScheme(.light, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
+        .preferredColorScheme(.light)
+        .environment(\.colorScheme, .light)
         .task { await viewModel.load() }
         // A tela só fecha depois que o usuário confirma o alerta de sucesso.
         .alert("Tudo certo", isPresented: $state.showSucess) {

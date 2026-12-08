@@ -36,10 +36,11 @@ struct LuggageListView: View {
                         coordinator.presentSheet(.createBag)
                     } label: {
                         Image(systemName: "plus")
-                            .font(.system(size: 20, weight: .medium))
+                            .font(.system(size: 17, weight: .medium))
                             .foregroundStyle(MallaTheme.primary)
                             .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
+                            .contentShape(Circle())
+                            .glassSurface(in: Circle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Nova bagagem")
@@ -90,6 +91,8 @@ struct LuggageListView: View {
         }
         .background(MallaTheme.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
+        .preferredColorScheme(.light)
+        .environment(\.colorScheme, .light)
         .task { await viewModel.load() }
         .alert("Tudo certo", isPresented: $state.showSucessAlert) {
             Button("OK", role: .cancel) { }
