@@ -53,7 +53,7 @@ struct CardTripComponent: View {
         .frame(maxWidth: .infinity, minHeight: 170)
         .clipShape(RoundedRectangle(cornerRadius: MallaTheme.cardRadius, style: .continuous))
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(heading ?? title.rawValue), \(interval), \(typeTrip.rawValue), lista de \(way.rawValue.lowercased())")
+        .accessibilityLabel("\(heading ?? title.rawValue), \(interval), \(typeTrip.rawValue), \(way.rawValue.lowercased())")
     }
 
     /// Selos "motivo" + "ida/volta". Lado a lado quando cabem; empilhados quando não.
@@ -88,12 +88,12 @@ struct CardTripComponent: View {
         VStack(spacing: 16) {
             CardTripComponent(ufModel: .ma, typeTrip: .freeTime, way: .goWay, title: .ma,
                               interval: "12–18 dez.", heading: "São Luís")
-            CardTripComponent(ufModel: .ac, typeTrip: .work, way: .returnWay, title: .ac,
+            CardTripComponent(ufModel: .ac, typeTrip: .work, way: .roundTrip, title: .ac,
                               interval: "12–18 dez.")
             CardTripComponent(ufModel: .sp, typeTrip: .freeTime, way: .goWay, title: .sp,
                               interval: "12–18 dez.")
             // Sem foto no catálogo → degradê.
-            CardTripComponent(ufModel: .rr, typeTrip: .work, way: .returnWay, title: .rr,
+            CardTripComponent(ufModel: .rr, typeTrip: .work, way: .roundTrip, title: .rr,
                               interval: "12–18 dez.")
         }
         .padding()

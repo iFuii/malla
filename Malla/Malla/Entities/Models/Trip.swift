@@ -45,6 +45,9 @@ nonisolated struct Trip: Identifiable, Equatable, Sendable {
     var returnItems: [ChecklistItem]?
     // [NOVO] Marca a viagem como concluída (aba "Concluídas").
     var isReturnCompleted: Bool
+    // [NOVO] `true` = ida e volta; `false` = somente ida (toggle "Ida e volta" do formulário).
+    // O padrão é `true` porque todas as viagens criadas antes deste campo tinham ida e volta.
+    var isRoundTrip: Bool
 
     init(
         id: UUID = UUID(),
@@ -62,7 +65,8 @@ nonisolated struct Trip: Identifiable, Equatable, Sendable {
         reminders: [Reminder] = [],
         items: [ChecklistItem] = [],
         returnItems: [ChecklistItem]? = nil,
-        isReturnCompleted: Bool = false
+        isReturnCompleted: Bool = false,
+        isRoundTrip: Bool = true
     ) {
         self.id = id
         self.name = name
@@ -80,6 +84,7 @@ nonisolated struct Trip: Identifiable, Equatable, Sendable {
         self.items = items
         self.returnItems = returnItems
         self.isReturnCompleted = isReturnCompleted
+        self.isRoundTrip = isRoundTrip
     }
 
     // MARK: Regras de negócio da viagem
@@ -87,6 +92,10 @@ nonisolated struct Trip: Identifiable, Equatable, Sendable {
     /// Perna atual da viagem: ida enquanto não existe lista de volta.
     /// Reaproveita o `WayTypeModel` do Leonardo.
     var leg: WayTypeModel { returnItems == nil ? .goWay : .returnWay }
+
+    /// [NOVO] Tipo da viagem exibido no card: "Ida" ou "Ida e volta".
+    /// (Diferente de `leg`, que indica em qual lista do checklist o usuário está.)
+    var way: WayTypeModel { isRoundTrip ? .roundTrip : .goWay }
 
     /// Lista que o usuário está marcando agora (volta, se já existir; senão ida).
     var activeItems: [ChecklistItem] {

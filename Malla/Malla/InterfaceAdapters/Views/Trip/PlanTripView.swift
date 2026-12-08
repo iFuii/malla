@@ -48,6 +48,8 @@ struct PlanTripView: View {
                 section("Para onde você vai?") { routeCard }
                 section("Período") {
                     RangeCalendarView(start: Bindable(viewModel).startDate, end: Bindable(viewModel).endDate)
+                    // [NOVO] Define se a viagem é só de ida ou de ida e volta (selo do card).
+                    ToggleRow(title: "Ida e volta", isOn: Bindable(viewModel).isRoundTrip)
                 }
                 section("Motivo") { reasonPicker }
                 section("Bagagem") {
@@ -98,44 +100,38 @@ struct PlanTripView: View {
 
     /// Dois blocos, UM EM CIMA DO OUTRO:
     ///
-    ///     [SP]  cidade de origem   Ida
-    ///     [MG]  cidade de destino  Volta
+    ///     [SP]  cidade de origem
+    ///     [MG]  cidade de destino
     ///
     /// [ALTERADO] O seletor experimental (`ufMenu`) ficava lado a lado. Agora cada linha tem o
-    /// seletor de estado (Menu + Picker, como no experimento) seguido do campo de texto e do
-    /// trecho (`WayTypeModel`, do Leonardo). O destino escolhido define a foto do card.
+    /// seletor de estado (Menu + Picker, como no experimento) seguido do campo de texto. Os
+    /// textos "Ida"/"Volta" saíram daqui: o tipo da viagem agora é o toggle "Ida e volta" em
+    /// "Período". O destino escolhido define a foto do card.
     private var routeCard: some View {
         VStack(alignment: .leading, spacing: 18) {
             routeRow(title: "Origem", placeholder: "Ex. São Paulo",
                      city: Bindable(viewModel).origin,
-                     uf: Bindable(viewModel).originUF,
-                     way: .goWay)
+                     uf: Bindable(viewModel).originUF)
             routeRow(title: "Destino", placeholder: "Ex. Belo Horizonte",
                      city: Bindable(viewModel).destination,
-                     uf: Bindable(viewModel).destinationUF,
-                     way: .returnWay)
+                     uf: Bindable(viewModel).destinationUF)
         }
         .padding(MallaTheme.margin)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: MallaTheme.cardRadius).fill(MallaTheme.primary))
     }
 
-    /// [ViewThatFits] Em largura normal: `[UF] campo  trecho` numa linha.
-    /// Em tela estreita / fonte grande: `[UF] trecho` em cima e o campo embaixo.
+    /// [ViewThatFits] Em largura normal: `[UF] campo` numa linha.
+    /// Em tela estreita / fonte grande: `[UF]` em cima e o campo embaixo.
     private func routeRow(title: String, placeholder: String, city: Binding<String>,
-                          uf: Binding<UFModel?>, way: WayTypeModel) -> some View {
+                          uf: Binding<UFModel?>) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .bottom, spacing: 12) {
                 ufMenu(uf, title: title)
                 cityField(title, placeholder, text: city)
-                wayTag(way)
             }
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 12) {
-                    ufMenu(uf, title: title)
-                    Spacer(minLength: 0)
-                    wayTag(way)
-                }
+                ufMenu(uf, title: title)
                 cityField(title, placeholder, text: city)
             }
         }
@@ -179,15 +175,6 @@ struct PlanTripView: View {
             Rectangle().fill(MallaTheme.sage.opacity(0.5)).frame(height: 1)
         }
         .frame(minWidth: 120, maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func wayTag(_ way: WayTypeModel) -> some View {
-        Text(way.rawValue)
-            .font(.jakarta(12))
-            .foregroundStyle(MallaTheme.sage)
-            .lineLimit(1)
-            .padding(.bottom, 4)
-            .accessibilityLabel("Trecho de \(way.rawValue.lowercased())")
     }
 
     // MARK: Motivo

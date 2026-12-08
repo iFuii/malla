@@ -36,6 +36,9 @@ final class TripModel {
     var checklistData: Data? = nil
     var returnChecklistData: Data? = nil
     var isReturnCompleted: Bool? = nil
+    // [NOVO] Ida e volta (`true`) ou só ida (`false`). Opcional com default `nil` pelo mesmo
+    // motivo dos campos acima (migração leve). `nil` em bases antigas é lido como `true`.
+    var isRoundTrip: Bool? = nil
     
     
     
@@ -55,7 +58,8 @@ final class TripModel {
         destination: String,
         checklistData: Data? = nil,
         returnChecklistData: Data? = nil,
-        isReturnCompleted: Bool? = nil
+        isReturnCompleted: Bool? = nil,
+        isRoundTrip: Bool? = nil
     ) {
         self.id = id
         self.name = name
@@ -73,6 +77,7 @@ final class TripModel {
         self.checklistData = checklistData
         self.returnChecklistData = returnChecklistData
         self.isReturnCompleted = isReturnCompleted
+        self.isRoundTrip = isRoundTrip
     }
     
     

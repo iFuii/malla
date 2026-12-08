@@ -86,7 +86,8 @@ actor SwiftDataTripRepository: TripRepository {
             destination: trip.destination,
             checklistData: try? JSONEncoder().encode(trip.items),
             returnChecklistData: trip.returnItems.flatMap { try? JSONEncoder().encode($0) },
-            isReturnCompleted: trip.isReturnCompleted
+            isReturnCompleted: trip.isReturnCompleted,
+            isRoundTrip: trip.isRoundTrip
         )
         model.reminders = trip.reminders.map { makeReminderModel(from: $0, trip: model) }
         return model
@@ -107,6 +108,7 @@ actor SwiftDataTripRepository: TripRepository {
         model.checklistData = try? JSONEncoder().encode(trip.items)
         model.returnChecklistData = trip.returnItems.flatMap { try? JSONEncoder().encode($0) }
         model.isReturnCompleted = trip.isReturnCompleted
+        model.isRoundTrip = trip.isRoundTrip
     }
 
     private func makeEntity(from model: TripModel) -> Trip {
@@ -140,7 +142,8 @@ actor SwiftDataTripRepository: TripRepository {
             returnItems: model.returnChecklistData.flatMap {
                 try? JSONDecoder().decode([ChecklistItem].self, from: $0)
             },
-            isReturnCompleted: model.isReturnCompleted ?? false
+            isReturnCompleted: model.isReturnCompleted ?? false,
+            isRoundTrip: model.isRoundTrip ?? true
         )
     }
 

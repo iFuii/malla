@@ -48,6 +48,8 @@ final class PlanTripViewModel {
     var selectedLuggageIDs: [UUID] = []
     var reminders: [Reminder] = []
     var repeatChoice: TripRepeatChoice = .never
+    /// [NOVO] Toggle "Ida e volta" (ligado por padrão). Desligado = viagem só de ida.
+    var isRoundTrip = true
 
     private(set) var availableLuggage: [Luggage] = []
     private(set) var errorMessage: String?
@@ -126,6 +128,7 @@ final class PlanTripViewModel {
         selectedLuggageIDs = trip.luggageIDs
         reminders = trip.reminders
         repeatChoice = TripRepeatChoice(recurrence: trip.recurrence)
+        isRoundTrip = trip.isRoundTrip
     }
 
     // MARK: Derivados
@@ -222,6 +225,7 @@ final class PlanTripViewModel {
         // A foto do card é a do estado de destino escolhido (campo `ufPicture` do Júlio).
         trip.ufPicture = destinationUF
         trip.luggageIDs = selectedLuggageIDs
+        trip.isRoundTrip = isRoundTrip
         let savedTripID = trip.id
         trip.reminders = reminders.filter { $0.offset != TripReminderOffset.none }.map { reminder in
             var reminder = reminder
