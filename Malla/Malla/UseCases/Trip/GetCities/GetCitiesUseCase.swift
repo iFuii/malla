@@ -7,7 +7,7 @@
 
 import Foundation
 
-struct GetCitiesUseCase: GetCitiesInputBoundary {
+nonisolated struct GetCitiesUseCase: GetCitiesInputBoundary {
     private let service: any CityServiceProtocol
     
     init(service: any CityServiceProtocol) {
@@ -15,9 +15,9 @@ struct GetCitiesUseCase: GetCitiesInputBoundary {
     }
     
     func execute(uf: UFModel) async throws -> [Municipality] {
-        let cities: [Municipality] = try await service.getCities(uf)
-        return cities.sorted { (lhs: Municipality, rhs: Municipality) in
-            lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+        let cities = try await service.getCities(uf)
+        return cities.sorted {
+            $0.name.localizedStandardCompare($1.name) == .orderedAscending
         }
     }
 }

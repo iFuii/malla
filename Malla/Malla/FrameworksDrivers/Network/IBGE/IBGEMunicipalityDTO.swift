@@ -7,7 +7,7 @@
 
 import Foundation
 
-public struct IBGEMunicipalityDTO: Decodable {
+public nonisolated struct IBGEMunicipalityDTO: Decodable {
     let id: Int
     let nome: String
 }

@@ -5,7 +5,6 @@
 //  Created by Julio Sampaio on 07/12/26.
 //
 
-import Foundation
 import SwiftUI
 
 struct CityPickerSheet: View {
@@ -18,47 +17,108 @@ struct CityPickerSheet: View {
     
     @Environment(\.dismiss) private var dismiss
     @State private var searchText = ""
+    @State private var appliedQuery = ""
+    @State private var debounceTask: Task<Void, Never>?
+    @FocusState private var isSearchFocused: Bool
     
     private var displayedCities: [Municipality] {
-        filter(searchText)
+        filter(appliedQuery)
     }
     
     var body: some View {
-        NavigationStack {
-            Group {
-                if isLoading {
-                    VStack(spacing: 12) {
-                        ProgressView()
-                        Text("Carregando cidades...")
-                            .font(.jakarta(14))
-                            .foregroundStyle(MallaTheme.textSecondary)
+        VStack(spacing: 0) {
+            header
+                .padding(.horizontal, MallaTheme.margin)
+                .padding(.top, 16)
+                .padding(.bottom, 10)
+            
+            searchBar
+                .padding(.horizontal, MallaTheme.margin)
+                .padding(.bottom, 10)
+            
+            Divider()
+            
+            resultsContent
+                .transaction { $0.animation = nil }
+        }
+        .background(MallaTheme.background.ignoresSafeArea())
+        .presentationBackground(MallaTheme.background)
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .task {
+            try? await Task.sleep(for: .milliseconds(120))
+            guard !Task.isCancelled else { return }
+            isSearchFocused = true
+        }
+        .onChange(of: searchText) { _, newValue in
+            debounceTask?.cancel()
+            
+            if newValue.isEmpty {
+                appliedQuery = ""
+                return
+            }
+            
+            debounceTask = Task {
+                try? await Task.sleep(for: .milliseconds(150))
+                guard !Task.isCancelled else { return }
+                appliedQuery = newValue
+            }
+        }
+        .onDisappear {
+            debounceTask?.cancel()
+        }
+    }
+    
+    @ViewBuilder
+    private var resultsContent: some View {
+        if isLoading {
+            VStack(spacing: 12) {
+                ProgressView()
+                Text("Carregando cidades...")
+                    .font(.jakarta(14))
+                    .foregroundStyle(MallaTheme.textSecondary)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if let errorMessage {
+            VStack(spacing: 16) {
+                Text(errorMessage)
+                    .font(.jakarta(14))
+                    .foregroundStyle(MallaTheme.textSecondary)
+                    .multilineTextAlignment(.center)
+                
+                let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty {
+                    Button("Usar \"\(trimmed)\"") {
+                        selectedCity = trimmed
+                        dismiss()
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if let errorMessage {
-                    VStack(spacing: 16) {
-                        Text(errorMessage)
-                            .font(.jakarta(14))
-                            .foregroundStyle(MallaTheme.textSecondary)
-                            .multilineTextAlignment(.center)
-                        
-                        if !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            Button("Usar \"\(searchText.trimmingCharacters(in: .whitespacesAndNewlines))\"") {
-                                selectedCity = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-                                dismiss()
-                            }
-                            .buttonStyle(.borderedProminent)
-                        }
-                    }
-                    .padding()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    List(displayedCities) { city in
+                    .buttonStyle(.borderedProminent)
+                }
+            }
+            .padding()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if displayedCities.isEmpty {
+            VStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 28))
+                    .foregroundStyle(MallaTheme.textSecondary)
+                Text("Nenhuma cidade encontrada para \"\(appliedQuery)\"")
+                    .font(.jakarta(14))
+                    .foregroundStyle(MallaTheme.textSecondary)
+                    .multilineTextAlignment(.center)
+            }
+            .padding()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(displayedCities) { city in
                         Button {
                             selectedCity = city.name
                             dismiss()
                         } label: {
                             HStack {
-                                Text(city.name)
+                                Text(verbatim: city.name)
                                     .font(.jakarta(15))
                                     .foregroundStyle(MallaTheme.primary)
                                 Spacer()
@@ -68,32 +128,65 @@ struct CityPickerSheet: View {
                                         .foregroundStyle(MallaTheme.primary)
                                 }
                             }
+                            .padding(.horizontal, MallaTheme.margin)
+                            .frame(minHeight: 46)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                    }
-                    .listStyle(.plain)
-                    .overlay {
-                        if displayedCities.isEmpty {
-                            ContentUnavailableView.search(text: searchText)
-                        }
+                        
+                        Divider()
+                            .padding(.leading, MallaTheme.margin)
                     }
                 }
             }
-            .navigationTitle(uf.map { "\(title) (\($0.abbreviation))" } ?? title)
-            .navigationBarTitleDisplayMode(.inline)
-            .searchable(
-                text: $searchText,
-                placement: .navigationBarDrawer(displayMode: .always),
-                prompt: "Buscar cidade..."
-            )
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Fechar") { dismiss() }
+            .scrollDismissesKeyboard(.immediately)
+        }
+    }
+    
+    private var header: some View {
+        HStack {
+            Text(uf.map { "\(title) (\($0.abbreviation))" } ?? title)
+                .font(.jakarta(17, weight: .bold))
+                .foregroundStyle(MallaTheme.primary)
+            Spacer()
+            Button("Fechar") { dismiss() }
+                .font(.jakarta(15, weight: .medium))
+                .foregroundStyle(MallaTheme.primary)
+        }
+    }
+    
+    private var searchBar: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(MallaTheme.textSecondary)
+            
+            TextField("Buscar cidade...", text: $searchText)
+                .font(.jakarta(15))
+                .textInputAutocapitalization(.words)
+                .autocorrectionDisabled(true)
+                .textContentType(.none)
+                .submitLabel(.search)
+                .focused($isSearchFocused)
+            
+            if !searchText.isEmpty {
+                Button {
+                    debounceTask?.cancel()
+                    searchText = ""
+                    appliedQuery = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 15))
+                        .foregroundStyle(MallaTheme.textSecondary)
                 }
+                .buttonStyle(.plain)
             }
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .padding(.horizontal, 12)
+        .frame(height: 40)
+        .background(
+            RoundedRectangle(cornerRadius: MallaTheme.fieldRadius)
+                .fill(MallaTheme.card)
+        )
     }
 }

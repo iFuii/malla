@@ -6,25 +6,6 @@
 import Foundation
 import Observation
 
-enum TripRepeatChoice: String, CaseIterable, Identifiable {
-    case never = "Nunca"
-    case daily = "Todos os dias"
-    case weekly = "Todas as semanas"
-    case monthly = "Todos os meses"
-    case yearly = "Todos os anos"
-    
-    var id: String { rawValue }
-    
-    init(recurrence: RecurrenceModel?) {
-        switch recurrence {
-            case .daily: self = .daily
-            case .weekly: self = .weekly
-            case .monthly: self = .monthly
-            case .yearly: self = .yearly
-            case nil: self = .never
-        }
-    }
-}
 
 @MainActor
 @Observable
@@ -32,8 +13,20 @@ final class PlanTripViewModel {
     
     // MARK: Estado do formulário
     
-    var origin = ""
-    var destination = ""
+    var origin = "" {
+        didSet {
+            guard origin != oldValue else { return }
+            scheduleOriginFilter()
+        }
+    }
+    
+    var destination = "" {
+        didSet {
+            guard destination != oldValue else { return }
+            scheduleDestinationFilter()
+        }
+    }
+    
     var originUF: UFModel?
     var destinationUF: UFModel?
     var type: TripType?
@@ -45,6 +38,8 @@ final class PlanTripViewModel {
     
     private(set) var originCities: [Municipality] = []
     private(set) var destinationCities: [Municipality] = []
+    private(set) var filteredOriginCities: [Municipality] = []
+    private(set) var filteredDestinationCities: [Municipality] = []
     private(set) var isLoadingOriginCities = false
     private(set) var isLoadingDestinationCities = false
     private(set) var originCitiesError: String?
@@ -55,6 +50,7 @@ final class PlanTripViewModel {
     private(set) var state: ScreenLoadState
     
     static let ufOptions: [UFModel] = UFModel.allCases
+    private static let maxSuggestedCities = 25
     
     // MARK: Dependências (protocolos = portas dos Use Cases)
     
@@ -67,6 +63,11 @@ final class PlanTripViewModel {
     private let getCities: any GetCitiesInputBoundary
     private let generateChecklist: GenerateChecklistUseCase
     private let estimateLuggage: EstimateLuggageUseCase
+    
+    private var originFilterTask: Task<Void, Never>?
+    private var destinationFilterTask: Task<Void, Never>?
+    private var originFetchTask: Task<Void, Never>?
+    private var destinationFetchTask: Task<Void, Never>?
     
     init(
         tripID: UUID?,
@@ -133,8 +134,18 @@ final class PlanTripViewModel {
     
     // MARK: Localidades (UF e Cidades)
     
+    private struct IndexedCity: Sendable {
+        let municipality: Municipality
+        let normalizedName: String
+    }
+    
+    private var indexedOriginCities: [IndexedCity] = []
+    private var indexedDestinationCities: [IndexedCity] = []
+    
     func updateOriginUF(_ newUF: UFModel?) async {
         guard originUF != newUF else { return }
+        originFetchTask?.cancel()
+        originFilterTask?.cancel()
         originUF = newUF
         origin = ""
         await fetchOriginCities()
@@ -142,6 +153,8 @@ final class PlanTripViewModel {
     
     func updateDestinationUF(_ newUF: UFModel?) async {
         guard destinationUF != newUF else { return }
+        destinationFetchTask?.cancel()
+        destinationFilterTask?.cancel()
         destinationUF = newUF
         destination = ""
         await fetchDestinationCities()
@@ -150,60 +163,146 @@ final class PlanTripViewModel {
     func fetchOriginCities() async {
         guard let originUF else {
             originCities = []
+            indexedOriginCities = []
+            filteredOriginCities = []
             originCitiesError = nil
             return
         }
+        
+        originFetchTask?.cancel()
         isLoadingOriginCities = true
         originCitiesError = nil
-        defer { isLoadingOriginCities = false }
         
-        do {
-            originCities = try await getCities.execute(uf: originUF)
-        } catch is CancellationError {
-            return
-        } catch {
-            originCities = []
-            originCitiesError = "Não foi possível carregar as cidades. Digite manualmente abaixo."
+        let task = Task {
+            do {
+                let cities = try await getCities.execute(uf: originUF)
+                guard !Task.isCancelled else { return }
+                
+                let indexed = await Task.detached(priority: .userInitiated) {
+                    Self.buildIndex(from: cities)
+                }.value
+                
+                originCities = cities
+                indexedOriginCities = indexed
+                filteredOriginCities = Self.filterIndexed(indexed, with: origin)
+            } catch is CancellationError {
+                return
+            } catch {
+                guard !Task.isCancelled else { return }
+                originCities = []
+                indexedOriginCities = []
+                filteredOriginCities = []
+                originCitiesError = "Não foi possível carregar as cidades. Digite manualmente abaixo."
+            }
+            isLoadingOriginCities = false
         }
+        
+        originFetchTask = task
+        await task.value
     }
     
     func fetchDestinationCities() async {
         guard let destinationUF else {
             destinationCities = []
+            indexedDestinationCities = []
+            filteredDestinationCities = []
             destinationCitiesError = nil
             return
         }
+        
+        destinationFetchTask?.cancel()
         isLoadingDestinationCities = true
         destinationCitiesError = nil
-        defer { isLoadingDestinationCities = false }
         
-        do {
-            destinationCities = try await getCities.execute(uf: destinationUF)
-        } catch is CancellationError {
-            return
-        } catch {
-            destinationCities = []
-            destinationCitiesError = "Não foi possível carregar as cidades. Digite manualmente abaixo."
+        let task = Task {
+            do {
+                let cities = try await getCities.execute(uf: destinationUF)
+                guard !Task.isCancelled else { return }
+                
+                let indexed = await Task.detached(priority: .userInitiated) {
+                    Self.buildIndex(from: cities)
+                }.value
+                destinationCities = cities
+                indexedDestinationCities = indexed
+                filteredDestinationCities = Self.filterIndexed(indexed, with: destination)
+            } catch is CancellationError {
+                return
+            } catch {
+                guard !Task.isCancelled else { return }
+                destinationCities = []
+                indexedDestinationCities = []
+                filteredDestinationCities = []
+                destinationCitiesError = "Não foi possível carregar as cidades. Digite manualmente abaixo."
+            }
+            isLoadingDestinationCities = false
+        }
+        
+        destinationFetchTask = task
+        await task.value
+    }
+    
+    private func scheduleOriginFilter() {
+        originFilterTask?.cancel()
+        let currentQuery = origin
+        let snapshot = indexedOriginCities
+        
+        originFilterTask = Task {
+            try? await Task.sleep(for: .milliseconds(180))
+            guard !Task.isCancelled else { return }
+            filteredOriginCities = Self.filterIndexed(snapshot, with: currentQuery)
         }
     }
     
+    private func scheduleDestinationFilter() {
+        destinationFilterTask?.cancel()
+        let currentQuery = destination
+        let snapshot = indexedDestinationCities
+        
+        destinationFilterTask = Task {
+            try? await Task.sleep(for: .milliseconds(180))
+            guard !Task.isCancelled else { return }
+            filteredDestinationCities = Self.filterIndexed(snapshot, with: currentQuery)
+        }
+    }
+    
+    // Mantidos para compatibilidade caso sua View ainda chame estes métodos diretamente
     func filteredOriginCities(query: String) -> [Municipality] {
-        filterCities(originCities, with: query)
+        Self.filterIndexed(indexedOriginCities, with: query)
     }
     
     func filteredDestinationCities(query: String) -> [Municipality] {
-        filterCities(destinationCities, with: query)
+        Self.filterIndexed(indexedDestinationCities, with: query)
     }
     
-    private func filterCities(_ cities: [Municipality], with query: String) -> [Municipality] {
+    private static func filterIndexed(
+        _ cities: [IndexedCity],
+        with query: String,
+        limit: Int = maxSuggestedCities
+    ) -> [Municipality] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return cities }
+        guard !trimmed.isEmpty else {
+            return Array(cities.prefix(limit).map(\.municipality))
+        }
+        
         let normalizedQuery = normalize(trimmed)
-        return cities.filter { normalize($0.name).contains(normalizedQuery) }
+        var matches: [Municipality] = []
+        matches.reserveCapacity(min(limit, cities.count))
+        
+        for item in cities where item.normalizedName.contains(normalizedQuery) {
+            matches.append(item.municipality)
+            if matches.count == limit { break }
+        }
+        return matches
     }
     
-    private func normalize(_ text: String) -> String {
-        text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "pt_BR"))
+    private static let ptBRLocale = Locale(identifier: "pt_BR")
+    
+    private nonisolated static func normalize(_ text: String) -> String {
+        text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: ptBRLocale)
+    }
+    
+    private nonisolated static func buildIndex(from cities: [Municipality]) -> [IndexedCity] {
+        cities.map { IndexedCity(municipality: $0, normalizedName: normalize($0.name)) }
     }
     
     // MARK: Derivados
