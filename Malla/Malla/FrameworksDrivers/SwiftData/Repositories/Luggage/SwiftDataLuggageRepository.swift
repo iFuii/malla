@@ -21,6 +21,7 @@ actor SwiftDataLuggageRepository: LuggageRepository {
                 name: luggage.name,
                 liters: luggage.liters,
                 occupation: luggage.occupation,
+                type: luggage.type
             )
             modelContext.insert(model)
             try modelContext.save()

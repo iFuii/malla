@@ -9,6 +9,12 @@ import SwiftUI
 
 // [ALTERADO] Base do Felipe com: splash inicial, aba Buscar real (antes placeholder), busca
 // (`searchable`) ligada ao `Coordinator`, sheet de criação de bagagem e fechar teclado ao tocar fora.
+/// The app's root container: splash screen, the three-tab `TabView` (trips, luggage, search),
+/// the creation sheet, and the keyboard-dismissal hook.
+///
+/// Each tab owns a `NavigationStack` bound to a path in the ``Coordinator``. The view never
+/// decides where to go: it only renders the route the coordinator publishes, resolved by the
+/// `destination` closure supplied by the composition root (`AppViewFactory`).
 struct RootView<Destination: View>: View {
 
     @Environment(Coordinator.self)
@@ -90,6 +96,14 @@ struct RootView<Destination: View>: View {
                     .searchable(text: $navigation.searchText,
                                 isPresented: $navigation.isSearchPresented,
                                 prompt: "Viagens e bagagens")
+                    // [AUDIT V1] The search stack had no destination, so pushing `.bagDetails`
+                    // from a search result did nothing. Same registration as the other tabs.
+                    .navigationDestination(
+                        for: AppRouter.self
+                    ) { route in
+
+                        destination(route)
+                    }
             }
             .tabItem {
                 Label(
