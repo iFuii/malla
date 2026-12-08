@@ -43,17 +43,20 @@ final class ChecklistViewModel {
     private let getTrips: any GetTripInputBoudary
     private let updateTrip: any UpdateTripInputBoundary
     private let getLuggage: any GetLuggageInputBoundary
+    private let calculateLuggageOccupation: CalculateLuggageOccupationUseCase
 
     init(
         tripID: UUID,
         getTrips: any GetTripInputBoudary,
         updateTrip: any UpdateTripInputBoundary,
-        getLuggage: any GetLuggageInputBoundary
+        getLuggage: any GetLuggageInputBoundary,
+        calculateLuggageOccupation: CalculateLuggageOccupationUseCase = CalculateLuggageOccupationUseCase()
     ) {
         self.tripID = tripID
         self.getTrips = getTrips
         self.updateTrip = updateTrip
         self.getLuggage = getLuggage
+        self.calculateLuggageOccupation = calculateLuggageOccupation
     }
 
     // MARK: Loading
@@ -124,10 +127,22 @@ final class ChecklistViewModel {
     /// Items of the selected luggage filtered by whether they are essential.
     func items(essential: Bool) -> [ChecklistItem] { items.filter { $0.isEssential == essential } }
 
-    /// The fraction (0...1) of active items that are checked.
+    /// Occupation breakdown of the currently selected luggage weighted by each checked item's quantity.
+    var luggageOccupation: LuggageOccupation {
+        calculateLuggageOccupation.execute(
+            items: items,
+            capacityLiters: selectedBag?.liters.capacityLiters ?? 0
+        )
+    }
+
+    /// The clamped fraction (`0...1`) representing how much of the selected luggage is occupied.
     var progress: Double {
-        guard !activeItems.isEmpty else { return 0 }
-        return Double(activeItems.filter(\.isChecked).count) / Double(activeItems.count)
+        luggageOccupation.clampedProgress
+    }
+
+    /// Formatted summary label showing the current occupation percentage of the selected luggage.
+    var occupationSummaryText: String {
+        "Ocupação da mala • \(luggageOccupation.percentage)%"
     }
     /// Whether the active list is the return list.
     var isReturnLeg: Bool { trip?.returnItems != nil }

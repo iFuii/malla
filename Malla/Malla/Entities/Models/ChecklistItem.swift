@@ -22,14 +22,45 @@ nonisolated struct ChecklistItem: Identifiable, Codable, Equatable, Sendable {
     var isChecked: Bool
     /// Bagagem (Luggage.id) em que o item está.
     var luggageID: UUID?
+    /// Estimated unit volume in liters for catalog items, or `nil` when unknown.
+    var unitLiters: Double?
 
-    init(id: UUID = UUID(), name: String, quantity: Int = 1, isEssential: Bool = false,
-         isChecked: Bool = false, luggageID: UUID? = nil) {
+    init(
+        id: UUID = UUID(),
+        name: String,
+        quantity: Int = 1,
+        isEssential: Bool = false,
+        isChecked: Bool = false,
+        luggageID: UUID? = nil,
+        unitLiters: Double? = nil
+    ) {
         self.id = id
         self.name = name
         self.quantity = max(1, quantity)
         self.isEssential = isEssential
         self.isChecked = isChecked
         self.luggageID = luggageID
+        self.unitLiters = unitLiters
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case name
+        case quantity
+        case isEssential
+        case isChecked
+        case luggageID
+        case unitLiters
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try container.decode(UUID.self, forKey: .id)
+        self.name = try container.decode(String.self, forKey: .name)
+        self.quantity = max(1, try container.decode(Int.self, forKey: .quantity))
+        self.isEssential = try container.decode(Bool.self, forKey: .isEssential)
+        self.isChecked = try container.decode(Bool.self, forKey: .isChecked)
+        self.luggageID = try container.decodeIfPresent(UUID.self, forKey: .luggageID)
+        self.unitLiters = try container.decodeIfPresent(Double.self, forKey: .unitLiters)
     }
 }
