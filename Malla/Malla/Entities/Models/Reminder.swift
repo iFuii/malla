@@ -6,7 +6,6 @@
 //
 
 import Foundation
-import SwiftUI
 
 /// [NOVO] Antecedência do alerta escolhida no formulário de viagem.
 /// O `rawValue` é o texto exibido e também o que é gravado em `ReminderModel.offsetRawValue`.

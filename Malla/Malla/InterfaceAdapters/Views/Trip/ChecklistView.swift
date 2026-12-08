@@ -11,6 +11,15 @@
 import SwiftUI
 import TipKit
 
+/// The trip checklist screen: summary card, luggage chips, essential and other items, and the
+/// edit / conclude actions.
+///
+/// State and rules (progress, per-luggage filter, outbound → return cycle, persistence) live in
+/// ``ChecklistViewModel``. The view keeps only visual state (edit mode, the new-item draft, the
+/// expanded section, and the drag that checks several items).
+///
+/// Navigation happens only after the view model reports a successful save, so a failed save
+/// keeps the user on the screen where the error message is shown.
 struct ChecklistView: View {
     @State private var viewModel: ChecklistViewModel
     @Environment(Coordinator.self) private var coordinator
@@ -95,7 +104,12 @@ struct ChecklistView: View {
                 if isEditing {
                     PrimaryButton("Salvar alterações", isWide: true) {
                         commitDraft()
-                        Task { await viewModel.saveAndFinishEditing(); withAnimation(.snappy) { isEditing = false } }
+                        Task {
+                            // [AUDIT D2] Leave edit mode only if the save worked.
+                            if await viewModel.saveAndFinishEditing() {
+                                withAnimation(.snappy) { isEditing = false }
+                            }
+                        }
                     }
                     if let bag = viewModel.selectedBag {
                         PrimaryButton("Excluir \(bag.name)", style: .secondary, isWide: true,
@@ -106,7 +120,8 @@ struct ChecklistView: View {
                         PrimaryButton("Concluir Lista", isWide: true) { concludeList() }
                     }
                     PrimaryButton("Salvar alterações", style: .secondary, isWide: true) {
-                        Task { await viewModel.saveAndFinishEditing(); coordinator.pop() }
+                        // [AUDIT D2] Navigate back only if the save worked.
+                        Task { if await viewModel.saveAndFinishEditing() { coordinator.pop() } }
                     }
                 }
             }
@@ -225,13 +240,16 @@ struct ChecklistView: View {
     /// a tela "Boa Viagem!". A navegação fica aqui (View + Coordinator); a regra, no ViewModel.
     private func concludeList() {
         if viewModel.isReturnLeg {
-            Task { await viewModel.finishReturn(); coordinator.popToRoot() }
+            // [AUDIT D2] Navigate only if the save worked.
+            Task { if await viewModel.finishReturn() { coordinator.popToRoot() } }
             return
         }
         coordinator.confirmFinishPacking(onBackToList: {}) {
             Task {
-                await viewModel.closeOutbound()
-                coordinator.push(.packingDone)
+                // [AUDIT D2] Show "Boa Viagem!" only if the return list was saved.
+                if await viewModel.closeOutbound() {
+                    coordinator.push(.packingDone)
+                }
             }
         }
     }

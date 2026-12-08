@@ -9,6 +9,14 @@
 import SwiftUI
 import TipKit
 
+/// The "My Luggage" screen: a banner, an adaptive grid of luggage cards, and a button that
+/// opens the creation sheet.
+///
+/// All state and rules live in ``LuggageListViewModel``; this view only renders it and forwards
+/// navigation to the ``Coordinator``.
+///
+/// The content has three states: a progress indicator while the first load is running
+/// (`luggages == nil`), an empty state when there is no luggage, and the grid.
 struct LuggageListView: View {
     @State private var viewModel: LuggageListViewModel
     @Environment(Coordinator.self) private var coordinator
@@ -37,7 +45,13 @@ struct LuggageListView: View {
 
                 VStack(alignment: .leading, spacing: MallaTheme.itemSpacing) {
                     SectionLabel("Bagagens")
-                    if (viewModel.luggages ?? []).isEmpty {
+                    if viewModel.luggages == nil {
+                        // [AUDIT V5] First load still running: do not claim "no luggage" yet.
+                        ProgressView()
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 48)
+                            .accessibilityLabel("Carregando bagagens")
+                    } else if (viewModel.luggages ?? []).isEmpty {
                         EmptyStateView(systemName: "suitcase", title: "Nenhuma bagagem cadastrada",
                                        message: viewModel.errorMessage.isEmpty
                                            ? "Cadastre suas malas para selecioná-las em suas viagens e organizar tudo o que vai levar em cada uma."

@@ -8,6 +8,12 @@
 
 import SwiftUI
 
+/// The "New Luggage" / "Edit Luggage" form: name, type and size.
+///
+/// State, validation and saving are handled by ``SaveLuggageViewModel``. The view shows a
+/// progress indicator while an existing luggage loads, a "not found" message if it does not
+/// exist, and the form otherwise. After a successful save it closes only when the user
+/// confirms the success alert (pop when editing, dismiss the sheet when creating).
 struct LuggageFormView: View {
     @State private var viewModel: SaveLuggageViewModel
     @Environment(Coordinator.self) private var coordinator
@@ -91,7 +97,7 @@ struct LuggageFormView: View {
         .safeAreaInset(edge: .bottom) {
             BottomBar {
                 PrimaryButton(viewModel.isEditing ? "Salvar Alterações" : "Salvar Bagagem",
-                              isEnabled: viewModel.isValid) {
+                              isEnabled: viewModel.isValid && !viewModel.isSaving) {
                     Task { await viewModel.save() }
                 }
             }
