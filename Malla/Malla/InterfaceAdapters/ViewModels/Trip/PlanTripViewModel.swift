@@ -344,15 +344,55 @@ final class PlanTripViewModel {
     
     // MARK: Lembretes
     
-    func addReminder() {
+    /// Adiciona um novo lembrete com o campo de nome inicialmente vazio e antecedência padrão.
+    ///
+    /// - Returns: O identificador único do lembrete recém-criado.
+    @discardableResult
+    func addReminder() -> UUID {
         let id = UUID()
-        reminders.append(Reminder(id: id, date: .now, time: .now, title: "Alerta",
-                                  reminderDescription: "", tripID: existing?.id ?? UUID(), offset: .oneDay))
+        reminders.append(
+            Reminder(
+                id: id,
+                date: .now,
+                time: .now,
+                title: "",
+                reminderDescription: "",
+                tripID: existing?.id ?? UUID(),
+                offset: .oneDay
+            )
+        )
         updateReminderDate(id)
+        return id
     }
     
+    /// Remove um lembrete da lista pelo seu identificador.
+    ///
+    /// - Parameter id: Identificador único do lembrete a ser removido.
     func removeReminder(_ id: UUID) { reminders.removeAll { $0.id == id } }
     
+    /// Atualiza o título de um lembrete existente durante a edição do formulário.
+    ///
+    /// - Parameters:
+    ///   - id: Identificador único do lembrete a ser atualizado.
+    ///   - name: Novo nome digitado para o lembrete.
+    func updateReminderName(id: UUID, name: String) {
+        guard let index = reminders.firstIndex(where: { $0.id == id }) else { return }
+        reminders[index].title = name
+    }
+    
+    /// Sanitiza o título de um lembrete existente ao finalizar a edição do campo.
+    ///
+    /// - Parameter id: Identificador único do lembrete editado.
+    func commitReminderName(id: UUID) {
+        guard let index = reminders.firstIndex(where: { $0.id == id }) else { return }
+        reminders[index].title = Self.sanitizeReminderName(reminders[index].title)
+    }
+    
+    /// Atualiza a antecedência do alerta de um lembrete existente e recalcula sua data/hora.
+    ///
+    /// - Parameters:
+    ///   - id: Identificador único do lembrete.
+    ///   - offset: Nova antecedência selecionada.
     func setReminderOffset(_ id: UUID, _ offset: TripReminderOffset) {
         guard let index = reminders.firstIndex(where: { $0.id == id }) else { return }
         reminders[index].offset = offset
@@ -360,6 +400,13 @@ final class PlanTripViewModel {
     }
     
     func refreshReminderDates() { reminders.map(\.id).forEach(updateReminderDate) }
+    
+    private static func sanitizeReminderName(_ name: String) -> String {
+        name
+            .replacingOccurrences(of: "\r", with: " ")
+            .replacingOccurrences(of: "\n", with: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
     
     private func updateReminderDate(_ id: UUID) {
         guard let startDate, let index = reminders.firstIndex(where: { $0.id == id }),
@@ -399,10 +446,14 @@ final class PlanTripViewModel {
         trip.luggageIDs = selectedLuggageIDs
         trip.isRoundTrip = isRoundTrip
         let savedTripID = trip.id
-        trip.reminders = reminders.filter { $0.offset != TripReminderOffset.none }.map { reminder in
-            var reminder = reminder
-            reminder.tripID = savedTripID
-            return reminder
+        trip.reminders = reminders.compactMap { reminder in
+            guard reminder.offset != TripReminderOffset.none else { return nil }
+            let cleanTitle = Self.sanitizeReminderName(reminder.title)
+            guard !cleanTitle.isEmpty else { return nil }
+            var copy = reminder
+            copy.tripID = savedTripID
+            copy.title = cleanTitle
+            return copy
         }
         trip.recurrence = recurrence(for: repeatChoice, date: startDate)
         

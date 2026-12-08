@@ -10,10 +10,14 @@
 import SwiftUI
 
 struct PlanTripView: View {
+    private static let addReminderAnchorID = "addReminderAnchor"
+
     @State private var viewModel: PlanTripViewModel
     @Environment(Coordinator.self) private var coordinator
     @State private var showingLuggagePicker = false
     @State private var isGenerating = false
+    @State private var pendingFocusReminderID: UUID?
+    @FocusState private var focusedReminderID: UUID?
     
     init(viewModel: PlanTripViewModel) { _viewModel = State(initialValue: viewModel) }
     
@@ -42,51 +46,80 @@ struct PlanTripView: View {
     // MARK: Formulário
     
     private var form: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: MallaTheme.sectionSpacing) {
-                section("Para onde você vai?") {
-                    RouteCardView(viewModel: viewModel)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: MallaTheme.sectionSpacing) {
+                    section("Para onde você vai?") {
+                        RouteCardView(viewModel: viewModel)
+                    }
+                    section("Período") {
+                        RangeCalendarView(start: Bindable(viewModel).startDate, end: Bindable(viewModel).endDate)
+                        // [NOVO] Define se a viagem é só de ida ou de ida e volta (selo do card).
+                        ToggleRow(title: "Ida e volta", isOn: Bindable(viewModel).isRoundTrip)
+                    }
+                    section("Motivo") { reasonPicker }
+                    section("Bagagem") {
+                        bagSection
+                        repeatRow
+                    }
+                    section("Lembretes (Opcional)") { reminderSection }
+                    if let error = viewModel.errorMessage {
+                        Text(error).font(.jakarta(13)).foregroundStyle(MallaTheme.danger)
+                    }
                 }
-                section("Período") {
-                    RangeCalendarView(start: Bindable(viewModel).startDate, end: Bindable(viewModel).endDate)
-                    // [NOVO] Define se a viagem é só de ida ou de ida e volta (selo do card).
-                    ToggleRow(title: "Ida e volta", isOn: Bindable(viewModel).isRoundTrip)
-                }
-                section("Motivo") { reasonPicker }
-                section("Bagagem") {
-                    bagSection
-                    repeatRow
-                }
-                section("Lembretes (Opcional)") { reminderSection }
-                if let error = viewModel.errorMessage {
-                    Text(error).font(.jakarta(13)).foregroundStyle(MallaTheme.danger)
-                }
+                .padding(.horizontal, MallaTheme.margin)
+                .padding(.top, 8)
+                .padding(.bottom, 56)
             }
-            .padding(.horizontal, MallaTheme.margin)
-            .padding(.top, 8)
-            .padding(.bottom, 20)
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge: .bottom) {
-            BottomBar {
-                PrimaryButton(isGenerating ? "Gerando lista…" : "Gerar Lista",
-                              isEnabled: viewModel.isValid && !isGenerating) {
-                    Task {
-                        isGenerating = true
-                        defer { isGenerating = false }
-                        guard let trip = await viewModel.generateList() else { return }
-                        coordinator.showTripDetails(trip.id)
+            .scrollDismissesKeyboard(.interactively)
+            .onChange(of: focusedReminderID) { oldValue, newValue in
+                if let oldValue, oldValue != newValue {
+                    viewModel.commitReminderName(id: oldValue)
+                }
+                guard let newValue else { return }
+                let isLastReminder = newValue == viewModel.reminders.last?.id
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(150))
+                    guard focusedReminderID == newValue else { return }
+                    withAnimation(.easeInOut(duration: 0.25)) {
+                        if isLastReminder {
+                            proxy.scrollTo(Self.addReminderAnchorID, anchor: .bottom)
+                        } else {
+                            proxy.scrollTo(newValue, anchor: .center)
+                        }
                     }
                 }
             }
-        }
-        .sheet(isPresented: $showingLuggagePicker) {
-            SelectLuggageSheet(luggage: viewModel.availableLuggage,
-                               initialSelection: viewModel.selectedLuggageIDs) { ids in
-                viewModel.setSelectedLuggageIDs(ids)
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("OK") { focusedReminderID = nil }
+                        .font(.jakarta(14, weight: .semibold))
+                        .foregroundStyle(MallaTheme.primary)
+                }
             }
-                               .presentationDetents([.medium, .large])
-                               .presentationDragIndicator(.visible)
+            .safeAreaInset(edge: .bottom) {
+                BottomBar {
+                    PrimaryButton(isGenerating ? "Gerando lista…" : "Gerar Lista",
+                                  isEnabled: viewModel.isValid && !isGenerating) {
+                        focusedReminderID = nil
+                        Task {
+                            isGenerating = true
+                            defer { isGenerating = false }
+                            guard let trip = await viewModel.generateList() else { return }
+                            coordinator.showTripDetails(trip.id)
+                        }
+                    }
+                }
+            }
+            .sheet(isPresented: $showingLuggagePicker) {
+                SelectLuggageSheet(luggage: viewModel.availableLuggage,
+                                   initialSelection: viewModel.selectedLuggageIDs) { ids in
+                    viewModel.setSelectedLuggageIDs(ids)
+                }
+                                   .presentationDetents([.medium, .large])
+                                   .presentationDragIndicator(.visible)
+            }
         }
     }
     
@@ -244,35 +277,89 @@ struct PlanTripView: View {
     // MARK: Lembretes
     
     private var reminderSection: some View {
-        VStack(spacing: 8) {
-            ForEach(viewModel.reminders) { reminder in
-                HStack {
-                    Button { viewModel.removeReminder(reminder.id) } label: {
-                        Image(systemName: "minus.circle.fill").font(.system(size: 22)).foregroundStyle(MallaTheme.remove)
-                    }
-                    .accessibilityLabel("Remover lembrete")
-                    Text("Alerta").font(.jakarta(14)).foregroundStyle(MallaTheme.primary)
-                    Spacer()
-                    Menu {
-                        Picker("Alerta", selection: Binding(
-                            get: { reminder.offset ?? TripReminderOffset.none },
-                            set: { viewModel.setReminderOffset(reminder.id, $0) }
-                        )) {
-                            ForEach(TripReminderOffset.allCases) { Text($0.rawValue).tag($0) }
-                        }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Text((reminder.offset ?? TripReminderOffset.none).rawValue).font(.jakarta(14))
-                            Image(systemName: "chevron.up.chevron.down").font(.system(size: 11, weight: .semibold))
-                        }
-                        .foregroundStyle(MallaTheme.textSecondary).frame(minHeight: 44).contentShape(Rectangle())
+        VStack(alignment: .leading, spacing: 8) {
+            if !viewModel.reminders.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(viewModel.reminders) { reminder in
+                        reminderRow(reminder)
+                            .id(reminder.id)
+                        Divider().padding(.leading, 34)
                     }
                 }
-                .padding(.horizontal, MallaTheme.margin).frame(minHeight: MallaTheme.rowHeight)
-                .background(Capsule().fill(MallaTheme.card))
+                .padding(.horizontal, 10)
             }
-            AddRow(title: "Adicionar lembrete") { viewModel.addReminder() }
+            AddRow(title: "Adicionar lembrete") {
+                let newID = viewModel.addReminder()
+                pendingFocusReminderID = newID
+            }
+            .id(Self.addReminderAnchorID)
         }
+    }
+
+    private func reminderRow(_ reminder: Reminder) -> some View {
+        HStack(spacing: 12) {
+            Button {
+                if focusedReminderID == reminder.id { focusedReminderID = nil }
+                if pendingFocusReminderID == reminder.id { pendingFocusReminderID = nil }
+                viewModel.removeReminder(reminder.id)
+            } label: {
+                Image(systemName: "minus.circle.fill")
+                    .font(.system(size: 22))
+                    .foregroundStyle(MallaTheme.remove)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(reminder.title.isEmpty ? "Remover lembrete" : "Remover \(reminder.title)")
+
+            TextField(
+                "",
+                text: Binding(
+                    get: { reminder.title },
+                    set: { viewModel.updateReminderName(id: reminder.id, name: $0) }
+                ),
+                prompt: Text("Nome do lembrete")
+                    .foregroundColor(MallaTheme.textSecondary.opacity(0.7))
+            )
+            .font(.jakarta(14))
+            .foregroundStyle(MallaTheme.primary)
+            .textInputAutocapitalization(.sentences)
+            .submitLabel(.done)
+            .focused($focusedReminderID, equals: reminder.id)
+            .onSubmit {
+                viewModel.commitReminderName(id: reminder.id)
+                focusedReminderID = nil
+            }
+            .onAppear {
+                if pendingFocusReminderID == reminder.id {
+                    focusedReminderID = reminder.id
+                    pendingFocusReminderID = nil
+                }
+            }
+            .accessibilityLabel("Nome do lembrete")
+            .accessibilityValue(reminder.title.isEmpty ? "vazio" : reminder.title)
+
+            Menu {
+                Picker("Alerta", selection: Binding(
+                    get: { reminder.offset ?? TripReminderOffset.none },
+                    set: { viewModel.setReminderOffset(reminder.id, $0) }
+                )) {
+                    ForEach(TripReminderOffset.allCases) { Text($0.rawValue).tag($0) }
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Text((reminder.offset ?? TripReminderOffset.none).rawValue)
+                        .font(.jakarta(12))
+                        .lineLimit(1)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 10, weight: .semibold))
+                }
+                .foregroundStyle(MallaTheme.textSecondary)
+                .frame(minHeight: 44, alignment: .trailing)
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Antecedência do lembrete")
+            .accessibilityValue((reminder.offset ?? TripReminderOffset.none).rawValue)
+        }
+        .frame(minHeight: MallaTheme.rowHeight)
     }
 }
 
