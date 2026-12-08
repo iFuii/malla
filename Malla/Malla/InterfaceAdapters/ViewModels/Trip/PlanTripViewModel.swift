@@ -36,13 +36,6 @@ final class PlanTripViewModel {
     var reminders: [Reminder] = []
     var repeatChoice: TripRepeatChoice = .never
     
-    /// Indica se o usuário está preenchendo o rascunho de um novo lembrete.
-    private(set) var isAddingReminder = false
-    /// Título digitado no rascunho de um novo lembrete antes da confirmação.
-    var draftReminderName = ""
-    /// Antecedência selecionada para o rascunho de um novo lembrete.
-    var draftReminderOffset: TripReminderOffset = .oneDay
-    
     private(set) var originCities: [Municipality] = []
     private(set) var destinationCities: [Municipality] = []
     private(set) var filteredOriginCities: [Municipality] = []
@@ -351,46 +344,25 @@ final class PlanTripViewModel {
     
     // MARK: Lembretes
     
-    /// Inicia o rascunho de um novo lembrete com o campo vazio e antecedência padrão.
+    /// Adiciona um novo lembrete com o campo de nome inicialmente vazio e antecedência padrão.
     ///
-    /// Caso exista um rascunho em andamento, ele é confirmado antes de abrir o novo campo.
-    func startAddingReminder() {
-        commitReminderDraft()
-        draftReminderName = ""
-        draftReminderOffset = .oneDay
-        isAddingReminder = true
-    }
-    
-    /// Cancela o rascunho atual de lembrete sem adicioná-lo à lista.
-    func cancelAddingReminder() {
-        isAddingReminder = false
-        draftReminderName = ""
-        draftReminderOffset = .oneDay
-    }
-    
-    /// Confirma o rascunho atual, adicionando o lembrete à lista quando o nome sanitizado não está vazio.
-    ///
-    /// Nomes totalmente em branco são ignorados, mantendo a regra de domínio de ``Reminder``.
-    func commitReminderDraft() {
-        guard isAddingReminder else { return }
-        let cleanName = Self.sanitizeReminderName(draftReminderName)
-        let selectedOffset = draftReminderOffset
-        cancelAddingReminder()
-        guard !cleanName.isEmpty else { return }
-        
+    /// - Returns: O identificador único do lembrete recém-criado.
+    @discardableResult
+    func addReminder() -> UUID {
         let id = UUID()
         reminders.append(
             Reminder(
                 id: id,
                 date: .now,
                 time: .now,
-                title: cleanName,
+                title: "",
                 reminderDescription: "",
                 tripID: existing?.id ?? UUID(),
-                offset: selectedOffset
+                offset: .oneDay
             )
         )
         updateReminderDate(id)
+        return id
     }
     
     /// Remove um lembrete da lista pelo seu identificador.
@@ -449,7 +421,6 @@ final class PlanTripViewModel {
     // MARK: Salvar
     
     func generateList() async -> Trip? {
-        commitReminderDraft()
         guard isValid, let startDate, let type, let originUF, let destinationUF else { return nil }
         errorMessage = nil
         
