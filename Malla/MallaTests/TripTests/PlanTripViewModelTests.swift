@@ -116,87 +116,104 @@ struct PlanTripViewModelTests {
 
     // MARK: - Tests
 
-    @Test("It should update the reminder title for a matching reminder ID")
-    func updateReminderNameUpdatesTitle() throws {
+    @Test("It should start adding a reminder with an empty draft field and default offset")
+    func startAddingReminderInitializesEmptyDraft() {
         let (viewModel, _, _, _) = makeSUT()
-        viewModel.addReminder()
+
+        viewModel.startAddingReminder()
+
+        #expect(viewModel.isAddingReminder)
+        #expect(viewModel.draftReminderName.isEmpty)
+        #expect(viewModel.draftReminderOffset == .oneDay)
+        #expect(viewModel.reminders.isEmpty)
+    }
+
+    @Test("It should sanitize and append a reminder when committing a non-blank draft")
+    func commitReminderDraftSanitizesAndAddsReminder() throws {
+        let (viewModel, _, _, _) = makeSUT()
+        viewModel.startAddingReminder()
+        viewModel.draftReminderName = "  Check-in do voo\n "
+        viewModel.draftReminderOffset = .twoHours
+
+        viewModel.commitReminderDraft()
+
+        #expect(viewModel.isAddingReminder == false)
+        #expect(viewModel.draftReminderName.isEmpty)
+        #expect(viewModel.reminders.count == 1)
+
+        let added = try #require(viewModel.reminders.first)
+        #expect(added.title == "Check-in do voo")
+        #expect(added.offset == .twoHours)
+    }
+
+    @Test("It should ignore blank draft names when committing a reminder")
+    func commitReminderDraftIgnoresBlankName() {
+        let (viewModel, _, _, _) = makeSUT()
+        viewModel.startAddingReminder()
+        viewModel.draftReminderName = "   \n  "
+
+        viewModel.commitReminderDraft()
+
+        #expect(viewModel.isAddingReminder == false)
+        #expect(viewModel.draftReminderName.isEmpty)
+        #expect(viewModel.reminders.isEmpty)
+    }
+
+    @Test("It should discard draft state when canceling reminder creation")
+    func cancelAddingReminderDiscardsDraft() {
+        let (viewModel, _, _, _) = makeSUT()
+        viewModel.startAddingReminder()
+        viewModel.draftReminderName = "Passaporte"
+        viewModel.draftReminderOffset = .oneWeek
+
+        viewModel.cancelAddingReminder()
+
+        #expect(viewModel.isAddingReminder == false)
+        #expect(viewModel.draftReminderName.isEmpty)
+        #expect(viewModel.draftReminderOffset == .oneDay)
+        #expect(viewModel.reminders.isEmpty)
+    }
+
+    @Test("It should update and sanitize an existing reminder name and ignore unknown IDs")
+    func updateAndCommitExistingReminderName() throws {
+        let (viewModel, _, _, _) = makeSUT()
+        viewModel.startAddingReminder()
+        viewModel.draftReminderName = "Passaporte"
+        viewModel.commitReminderDraft()
         let reminderID = try #require(viewModel.reminders.first?.id)
 
-        viewModel.updateReminderName(id: reminderID, name: "Check-in do voo")
+        viewModel.updateReminderName(id: reminderID, name: "  Passaporte e visto\n ")
+        viewModel.commitReminderName(id: reminderID)
+        viewModel.updateReminderName(id: UUID(), name: "Outro")
 
-        #expect(viewModel.reminders.first?.title == "Check-in do voo")
-        #expect(viewModel.isReminderNameInvalid(reminderID) == false)
-        #expect(viewModel.reminderValidationError == nil)
+        #expect(viewModel.reminders.count == 1)
+        #expect(viewModel.reminders.first?.title == "Passaporte e visto")
     }
 
-    @Test("It should ignore reminder name updates for an unknown ID")
-    func updateReminderNameIgnoresUnknownID() throws {
-        let (viewModel, _, _, _) = makeSUT()
-        viewModel.addReminder()
-        let existingTitle = try #require(viewModel.reminders.first?.title)
-
-        viewModel.updateReminderName(id: UUID(), name: "Outro nome")
-
-        #expect(viewModel.reminders.first?.title == existingTitle)
-    }
-
-    @Test("It should invalidate the form and prevent saving when an active reminder has a blank name")
-    func blankReminderNameInvalidatesFormAndPreventsSaving() async throws {
+    @Test("It should commit an active draft and omit blank reminders when generating a trip")
+    func generateListCommitsActiveDraftAndIgnoresBlankReminders() async throws {
         let (viewModel, createTrip, _, luggage) = makeSUT()
         await fillValidForm(viewModel, luggageID: luggage.id)
-        viewModel.addReminder()
-        let reminderID = try #require(viewModel.reminders.first?.id)
 
-        viewModel.updateReminderName(id: reminderID, name: "   \n  ")
+        viewModel.startAddingReminder()
+        viewModel.draftReminderName = "Hotel"
+        viewModel.commitReminderDraft()
+        let clearedID = try #require(viewModel.reminders.first?.id)
+        viewModel.updateReminderName(id: clearedID, name: "   ")
 
-        #expect(viewModel.isReminderNameInvalid(reminderID))
-        #expect(viewModel.reminderValidationError == "Informe um nome para cada lembrete.")
-        #expect(viewModel.isValid == false)
-
-        let savedTrip = await viewModel.generateList()
-        #expect(savedTrip == nil)
-        #expect(createTrip.createdTrips.isEmpty)
-    }
-
-    @Test("It should allow saving when a reminder with blank name has offset set to none")
-    func reminderWithNoneOffsetAndBlankNameDoesNotBlockSaving() async throws {
-        let (viewModel, createTrip, _, luggage) = makeSUT()
-        await fillValidForm(viewModel, luggageID: luggage.id)
-        viewModel.addReminder()
-        let reminderID = try #require(viewModel.reminders.first?.id)
-
-        viewModel.updateReminderName(id: reminderID, name: "   ")
-        viewModel.setReminderOffset(reminderID, .none)
-
-        #expect(viewModel.isReminderNameInvalid(reminderID) == false)
-        #expect(viewModel.reminderValidationError == nil)
-        #expect(viewModel.isValid)
+        viewModel.startAddingReminder()
+        viewModel.draftReminderName = "  Levar passaporte  "
+        viewModel.draftReminderOffset = .oneWeek
 
         let savedTrip = try #require(await viewModel.generateList())
-        #expect(savedTrip.reminders.isEmpty)
-        #expect(createTrip.createdTrips.count == 1)
-    }
 
-    @Test("It should sanitize and persist edited reminder names when creating a trip")
-    func generateListSanitizesAndPersistsEditedReminderNames() async throws {
-        let (viewModel, createTrip, _, luggage) = makeSUT()
-        await fillValidForm(viewModel, luggageID: luggage.id)
-
-        viewModel.addReminder()
-        viewModel.addReminder()
-        let firstID = viewModel.reminders[0].id
-        let secondID = viewModel.reminders[1].id
-
-        viewModel.updateReminderName(id: firstID, name: "  Levar passaporte\n  ")
-        viewModel.updateReminderName(id: secondID, name: "  Confirmar hotel ")
-
-        let savedTrip = try #require(await viewModel.generateList())
-
-        #expect(savedTrip.reminders.map(\.title) == ["Levar passaporte", "Confirmar hotel"])
+        #expect(viewModel.isAddingReminder == false)
+        #expect(savedTrip.reminders.map(\.title) == ["Levar passaporte"])
+        #expect(savedTrip.reminders.first?.offset == .oneWeek)
         #expect(savedTrip.reminders.allSatisfy { $0.tripID == savedTrip.id })
 
         let persistedTrip = try #require(createTrip.createdTrips.first)
-        #expect(persistedTrip.reminders.map(\.title) == ["Levar passaporte", "Confirmar hotel"])
+        #expect(persistedTrip.reminders.map(\.title) == ["Levar passaporte"])
     }
 
     @Test("It should preserve edited reminder names when updating an existing trip")

@@ -10,11 +10,16 @@
 import SwiftUI
 
 struct PlanTripView: View {
+    private enum ReminderFocus: Hashable {
+        case draft
+        case existing(UUID)
+    }
+
     @State private var viewModel: PlanTripViewModel
     @Environment(Coordinator.self) private var coordinator
     @State private var showingLuggagePicker = false
     @State private var isGenerating = false
-    @FocusState private var focusedReminderID: UUID?
+    @FocusState private var focusedReminderField: ReminderFocus?
     
     init(viewModel: PlanTripViewModel) { _viewModel = State(initialValue: viewModel) }
     
@@ -68,10 +73,17 @@ struct PlanTripView: View {
             .padding(.bottom, 20)
         }
         .scrollDismissesKeyboard(.interactively)
+        .onChange(of: focusedReminderField) { oldValue, newValue in
+            if oldValue == .draft && newValue != .draft {
+                viewModel.commitReminderDraft()
+            } else if case .existing(let id) = oldValue, newValue != oldValue {
+                viewModel.commitReminderName(id: id)
+            }
+        }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button("OK") { focusedReminderID = nil }
+                Button("OK") { focusedReminderField = nil }
                     .font(.jakarta(14, weight: .semibold))
                     .foregroundStyle(MallaTheme.primary)
             }
@@ -253,91 +265,143 @@ struct PlanTripView: View {
     // MARK: Lembretes
     
     private var reminderSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(spacing: 0) {
             ForEach(viewModel.reminders) { reminder in
                 reminderRow(reminder)
+                Divider().padding(.leading, 34)
             }
-            if let reminderError = viewModel.reminderValidationError {
-                Text(reminderError)
-                    .font(.jakarta(11, weight: .semibold))
-                    .foregroundStyle(MallaTheme.danger)
+            addReminderRow
+        }
+        .padding(.horizontal, 10)
+    }
+
+    @ViewBuilder
+    private var addReminderRow: some View {
+        if viewModel.isAddingReminder {
+            reminderInputRow(
+                name: Bindable(viewModel).draftReminderName,
+                offset: Bindable(viewModel).draftReminderOffset,
+                label: "Lembrete",
+                prompt: "Nome do lembrete",
+                focusValue: .draft,
+                onSubmit: {
+                    focusedReminderField = nil
+                    viewModel.commitReminderDraft()
+                },
+                onRemove: {
+                    viewModel.cancelAddingReminder()
+                    if focusedReminderField == .draft { focusedReminderField = nil }
+                },
+                removeAccessibilityLabel: "Cancelar novo lembrete"
+            )
+            .onAppear { focusedReminderField = .draft }
+        } else {
+            Button {
+                focusedReminderField = nil
+                viewModel.startAddingReminder()
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "plus.circle.fill")
+                        .font(.system(size: 22))
+                        .foregroundStyle(MallaTheme.add)
+                    Text("Adicionar lembrete")
+                        .font(.jakarta(14))
+                        .foregroundStyle(MallaTheme.primary)
+                    Spacer()
+                }
+                .frame(minHeight: MallaTheme.rowHeight)
+                .contentShape(Rectangle())
             }
-            AddRow(title: "Adicionar lembrete") { viewModel.addReminder() }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Adicionar lembrete")
         }
     }
 
     private func reminderRow(_ reminder: Reminder) -> some View {
-        let isInvalid = viewModel.isReminderNameInvalid(reminder.id)
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                Button {
-                    if focusedReminderID == reminder.id { focusedReminderID = nil }
-                    viewModel.removeReminder(reminder.id)
-                } label: {
-                    Image(systemName: "minus.circle.fill")
-                        .font(.system(size: 22))
-                        .foregroundStyle(MallaTheme.remove)
-                        .frame(minWidth: 32, minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Remover lembrete")
+        reminderInputRow(
+            name: Binding(
+                get: { reminder.title },
+                set: { viewModel.updateReminderName(id: reminder.id, name: $0) }
+            ),
+            offset: Binding(
+                get: { reminder.offset ?? TripReminderOffset.none },
+                set: { viewModel.setReminderOffset(reminder.id, $0) }
+            ),
+            label: "Lembrete",
+            prompt: "Nome do lembrete",
+            focusValue: .existing(reminder.id),
+            onSubmit: {
+                viewModel.commitReminderName(id: reminder.id)
+                focusedReminderField = nil
+            },
+            onRemove: {
+                if focusedReminderField == .existing(reminder.id) { focusedReminderField = nil }
+                viewModel.removeReminder(reminder.id)
+            },
+            removeAccessibilityLabel: reminder.title.isEmpty ? "Remover lembrete" : "Remover \(reminder.title)"
+        )
+    }
 
+    private func reminderInputRow(
+        name: Binding<String>,
+        offset: Binding<TripReminderOffset>,
+        label: String,
+        prompt: String,
+        focusValue: ReminderFocus,
+        onSubmit: @escaping () -> Void,
+        onRemove: @escaping () -> Void,
+        removeAccessibilityLabel: String
+    ) -> some View {
+        HStack(spacing: 12) {
+            Button(action: onRemove) {
+                Image(systemName: "minus.circle.fill")
+                    .font(.system(size: 22))
+                    .foregroundStyle(MallaTheme.remove)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(removeAccessibilityLabel)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label)
+                    .font(.jakarta(11))
+                    .foregroundStyle(MallaTheme.textSecondary)
                 TextField(
                     "",
-                    text: Binding(
-                        get: { reminder.title },
-                        set: { viewModel.updateReminderName(id: reminder.id, name: $0) }
-                    ),
-                    prompt: Text("Nome do lembrete")
+                    text: name,
+                    prompt: Text(prompt)
                         .foregroundColor(MallaTheme.textSecondary.opacity(0.7))
                 )
                 .font(.jakarta(14))
                 .foregroundStyle(MallaTheme.primary)
                 .textInputAutocapitalization(.sentences)
                 .submitLabel(.done)
-                .focused($focusedReminderID, equals: reminder.id)
-                .onSubmit { focusedReminderID = nil }
-                .modifier(FieldSurface())
-                .overlay(
-                    RoundedRectangle(cornerRadius: MallaTheme.fieldRadius)
-                        .stroke(isInvalid ? MallaTheme.danger : Color.clear, lineWidth: 1.5)
-                )
-                .accessibilityLabel("Nome do lembrete")
-                .accessibilityHint("Digite o título deste lembrete")
+                .focused($focusedReminderField, equals: focusValue)
+                .onSubmit(onSubmit)
+                .accessibilityLabel(label)
+                .accessibilityValue(name.wrappedValue.isEmpty ? "vazio" : name.wrappedValue)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
 
-            HStack {
-                Text("Antecedência")
-                    .font(.jakarta(12))
-                    .foregroundStyle(MallaTheme.textSecondary)
-                Spacer()
-                Menu {
-                    Picker("Alerta", selection: Binding(
-                        get: { reminder.offset ?? TripReminderOffset.none },
-                        set: { viewModel.setReminderOffset(reminder.id, $0) }
-                    )) {
-                        ForEach(TripReminderOffset.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                } label: {
-                    HStack(spacing: 6) {
-                        Text((reminder.offset ?? TripReminderOffset.none).rawValue)
-                            .font(.jakarta(14))
-                        Image(systemName: "chevron.up.chevron.down")
-                            .font(.system(size: 11, weight: .semibold))
-                    }
-                    .foregroundStyle(MallaTheme.primary)
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
+            Menu {
+                Picker("Alerta", selection: offset) {
+                    ForEach(TripReminderOffset.allCases) { Text($0.rawValue).tag($0) }
                 }
-                .accessibilityLabel("Antecedência do lembrete")
-                .accessibilityValue((reminder.offset ?? TripReminderOffset.none).rawValue)
+            } label: {
+                HStack(spacing: 4) {
+                    Text(offset.wrappedValue.rawValue)
+                        .font(.jakarta(12))
+                        .lineLimit(1)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 10, weight: .semibold))
+                }
+                .foregroundStyle(MallaTheme.textSecondary)
+                .frame(minHeight: 44, alignment: .trailing)
+                .contentShape(Rectangle())
             }
-            .padding(.leading, 42)
+            .accessibilityLabel("Antecedência do lembrete")
+            .accessibilityValue(offset.wrappedValue.rawValue)
         }
-        .padding(.horizontal, MallaTheme.margin)
-        .padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: MallaTheme.cardRadius).fill(MallaTheme.card))
+        .frame(minHeight: MallaTheme.rowHeight)
     }
 }
 

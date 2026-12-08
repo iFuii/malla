@@ -36,6 +36,13 @@ final class PlanTripViewModel {
     var reminders: [Reminder] = []
     var repeatChoice: TripRepeatChoice = .never
     
+    /// Indica se o usuário está preenchendo o rascunho de um novo lembrete.
+    private(set) var isAddingReminder = false
+    /// Título digitado no rascunho de um novo lembrete antes da confirmação.
+    var draftReminderName = ""
+    /// Antecedência selecionada para o rascunho de um novo lembrete.
+    var draftReminderOffset: TripReminderOffset = .oneDay
+    
     private(set) var originCities: [Municipality] = []
     private(set) var destinationCities: [Municipality] = []
     private(set) var filteredOriginCities: [Municipality] = []
@@ -329,13 +336,6 @@ final class PlanTripViewModel {
         && startDate != nil
         && type != nil
         && !selectedBags.isEmpty
-        && reminderValidationError == nil
-    }
-    
-    /// Mensagem de validação quando algum lembrete ativo possui nome em branco.
-    var reminderValidationError: String? {
-        let hasInvalidName = reminders.contains { isReminderNameInvalid($0.id) }
-        return hasInvalidName ? "Informe um nome para cada lembrete." : nil
     }
     
     var assessment: LuggageAssessment? {
@@ -351,16 +351,54 @@ final class PlanTripViewModel {
     
     // MARK: Lembretes
     
-    func addReminder() {
+    /// Inicia o rascunho de um novo lembrete com o campo vazio e antecedência padrão.
+    ///
+    /// Caso exista um rascunho em andamento, ele é confirmado antes de abrir o novo campo.
+    func startAddingReminder() {
+        commitReminderDraft()
+        draftReminderName = ""
+        draftReminderOffset = .oneDay
+        isAddingReminder = true
+    }
+    
+    /// Cancela o rascunho atual de lembrete sem adicioná-lo à lista.
+    func cancelAddingReminder() {
+        isAddingReminder = false
+        draftReminderName = ""
+        draftReminderOffset = .oneDay
+    }
+    
+    /// Confirma o rascunho atual, adicionando o lembrete à lista quando o nome sanitizado não está vazio.
+    ///
+    /// Nomes totalmente em branco são ignorados, mantendo a regra de domínio de ``Reminder``.
+    func commitReminderDraft() {
+        guard isAddingReminder else { return }
+        let cleanName = Self.sanitizeReminderName(draftReminderName)
+        let selectedOffset = draftReminderOffset
+        cancelAddingReminder()
+        guard !cleanName.isEmpty else { return }
+        
         let id = UUID()
-        reminders.append(Reminder(id: id, date: .now, time: .now, title: "Alerta",
-                                  reminderDescription: "", tripID: existing?.id ?? UUID(), offset: .oneDay))
+        reminders.append(
+            Reminder(
+                id: id,
+                date: .now,
+                time: .now,
+                title: cleanName,
+                reminderDescription: "",
+                tripID: existing?.id ?? UUID(),
+                offset: selectedOffset
+            )
+        )
         updateReminderDate(id)
     }
     
+    /// Remove um lembrete da lista pelo seu identificador.
+    ///
+    /// - Parameter id: Identificador único do lembrete a ser removido.
     func removeReminder(_ id: UUID) { reminders.removeAll { $0.id == id } }
     
-    /// Atualiza o título de um lembrete da lista durante a edição do formulário.
+    /// Atualiza o título de um lembrete existente durante a edição do formulário.
     ///
     /// - Parameters:
     ///   - id: Identificador único do lembrete a ser atualizado.
@@ -370,16 +408,19 @@ final class PlanTripViewModel {
         reminders[index].title = name
     }
     
-    /// Indica se o lembrete ativo identificado por `id` possui título em branco após sanitização.
+    /// Sanitiza o título de um lembrete existente ao finalizar a edição do campo.
     ///
-    /// - Parameter id: Identificador único do lembrete.
-    /// - Returns: `true` quando o lembrete será salvo (`offset != .none`) e seu nome está vazio.
-    func isReminderNameInvalid(_ id: UUID) -> Bool {
-        guard let reminder = reminders.first(where: { $0.id == id }) else { return false }
-        return reminder.offset != TripReminderOffset.none
-            && Self.sanitizeReminderName(reminder.title).isEmpty
+    /// - Parameter id: Identificador único do lembrete editado.
+    func commitReminderName(id: UUID) {
+        guard let index = reminders.firstIndex(where: { $0.id == id }) else { return }
+        reminders[index].title = Self.sanitizeReminderName(reminders[index].title)
     }
     
+    /// Atualiza a antecedência do alerta de um lembrete existente e recalcula sua data/hora.
+    ///
+    /// - Parameters:
+    ///   - id: Identificador único do lembrete.
+    ///   - offset: Nova antecedência selecionada.
     func setReminderOffset(_ id: UUID, _ offset: TripReminderOffset) {
         guard let index = reminders.firstIndex(where: { $0.id == id }) else { return }
         reminders[index].offset = offset
@@ -408,6 +449,7 @@ final class PlanTripViewModel {
     // MARK: Salvar
     
     func generateList() async -> Trip? {
+        commitReminderDraft()
         guard isValid, let startDate, let type, let originUF, let destinationUF else { return nil }
         errorMessage = nil
         
@@ -433,11 +475,14 @@ final class PlanTripViewModel {
         trip.luggageIDs = selectedLuggageIDs
         trip.isRoundTrip = isRoundTrip
         let savedTripID = trip.id
-        trip.reminders = reminders.filter { $0.offset != TripReminderOffset.none }.map { reminder in
-            var reminder = reminder
-            reminder.tripID = savedTripID
-            reminder.title = Self.sanitizeReminderName(reminder.title)
-            return reminder
+        trip.reminders = reminders.compactMap { reminder in
+            guard reminder.offset != TripReminderOffset.none else { return nil }
+            let cleanTitle = Self.sanitizeReminderName(reminder.title)
+            guard !cleanTitle.isEmpty else { return nil }
+            var copy = reminder
+            copy.tripID = savedTripID
+            copy.title = cleanTitle
+            return copy
         }
         trip.recurrence = recurrence(for: repeatChoice, date: startDate)
         
