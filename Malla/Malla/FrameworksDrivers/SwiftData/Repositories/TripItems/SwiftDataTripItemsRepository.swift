@@ -39,6 +39,7 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
 
           modelContext.insert(model)
           model.luggage = luggage
+          model.trip = luggage.trip
           try modelContext.save()
         
     }

@@ -20,12 +20,19 @@ struct AppViewFactory {
     // MARK: Use Cases (sempre expostos pelo tipo do protocolo / InputBoundary)
 
     private var getTrips: any GetTripInputBoudary { GetTripsUseCase(repository: dependencies.tripRepository) }
-    private var deleteTrip: any DeleteTripInputBoudary { DeleteTripUseCase(repository: dependencies.tripRepository) }
-    private var updateTrip: any UpdateTripInputBoundary { UpdateTripUseCase(repository: dependencies.tripRepository) }
+    private var deleteTrip: any DeleteTripInputBoudary {
+        DeleteTripUseCase(repository: dependencies.tripRepository,
+                          notificationScheduler: dependencies.notificationScheduler)
+    }
+    private var updateTrip: any UpdateTripInputBoundary {
+        UpdateTripUseCase(repository: dependencies.tripRepository,
+                          notificationScheduler: dependencies.notificationScheduler)
+    }
     private var searchTrips: any SearchTripsInputBoundary { SearchTripsUseCase(repository: dependencies.tripRepository) }
     private var createTrip: any CreateTripInputBoundary {
         CreateTripUseCase(reminderRepository: dependencies.reminderRepository,
-                          tripRepository: dependencies.tripRepository)
+                          tripRepository: dependencies.tripRepository,
+                          notificationScheduler: dependencies.notificationScheduler)
     }
 
     private var getLuggage: any GetLuggageInputBoundary { GetLuggageUseCase(luggageRepository: dependencies.luggageRepository) }

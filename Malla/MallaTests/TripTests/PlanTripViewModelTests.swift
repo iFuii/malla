@@ -234,4 +234,89 @@ struct PlanTripViewModelTests {
         let persistedTrip = try #require(updateTrip.updatedTrips.first)
         #expect(persistedTrip.reminders.map(\.title) == ["Emitir cartão de embarque"])
     }
+
+    @Test("It should calculate exact reminder date and time from startDate and offset even when startDate has afternoon time")
+    func reminderDateAndTimeRecalculateFromStartDateAndOffset() async throws {
+        let (viewModel, createTrip, _, luggage) = makeSUT()
+        await fillValidForm(viewModel, luggageID: luggage.id)
+
+        let calendar = Calendar.current
+        var startComponents = DateComponents()
+        startComponents.year = 2027
+        startComponents.month = 3
+        startComponents.day = 15
+        startComponents.hour = 16
+        startComponents.minute = 40
+        let tripStart = try #require(calendar.date(from: startComponents))
+
+        let reminderID = viewModel.addReminder()
+        viewModel.updateReminderName(id: reminderID, name: "Chegar ao aeroporto")
+        viewModel.setReminderOffset(reminderID, .twoHours)
+        viewModel.startDate = tripStart
+        viewModel.endDate = calendar.date(byAdding: .day, value: 2, to: tripStart)
+
+        let savedTrip = try #require(await viewModel.generateList())
+        let savedReminder = try #require(savedTrip.reminders.first)
+
+        let dayComponents = calendar.dateComponents([.year, .month, .day], from: savedReminder.date)
+        let timeComponents = calendar.dateComponents([.hour, .minute], from: savedReminder.time)
+        #expect(dayComponents.year == 2027)
+        #expect(dayComponents.month == 3)
+        #expect(dayComponents.day == 15)
+        #expect(timeComponents.hour == 7)
+        #expect(timeComponents.minute == 0)
+        #expect(createTrip.createdTrips.first?.reminders.first?.id == reminderID)
+    }
+
+    @Test("It should shift reminder date and time when editing trip startDate")
+    func editingStartDateShiftsExistingReminderDate() async throws {
+        let luggage = makeDefaultLuggage()
+        let tripID = UUID()
+        let calendar = Calendar.current
+        let originalStart = calendar.date(byAdding: .day, value: 10, to: calendar.startOfDay(for: .now))!
+        let newStart = calendar.date(byAdding: .day, value: 15, to: calendar.startOfDay(for: .now))!
+
+        let existingReminder = Reminder(
+            id: UUID(),
+            date: originalStart,
+            time: originalStart,
+            title: "Separar passaporte",
+            reminderDescription: "",
+            tripID: tripID,
+            offset: .oneDay
+        )
+        let existingTrip = Trip(
+            id: tripID,
+            name: "Florianópolis",
+            date: originalStart,
+            ufPicture: .sc,
+            type: .freeTime,
+            duration: 3,
+            ufOrigin: .sp,
+            ufDestination: .sc,
+            origin: "São Paulo",
+            destination: "Florianópolis",
+            luggageIDs: [luggage.id],
+            reminders: [existingReminder]
+        )
+
+        let (viewModel, _, updateTrip, _) = makeSUT(
+            tripID: tripID,
+            existingTrips: [existingTrip],
+            luggages: [luggage]
+        )
+
+        await viewModel.load()
+        viewModel.startDate = newStart
+        viewModel.endDate = calendar.date(byAdding: .day, value: 2, to: newStart)
+
+        let updatedTrip = try #require(await viewModel.generateList())
+        let shiftedReminder = try #require(updatedTrip.reminders.first)
+
+        let expectedDay = calendar.date(byAdding: .day, value: -1, to: newStart)!
+        #expect(calendar.isDate(shiftedReminder.date, inSameDayAs: expectedDay))
+        #expect(calendar.component(.hour, from: shiftedReminder.time) == 9)
+        #expect(calendar.component(.minute, from: shiftedReminder.time) == 0)
+        #expect(updateTrip.updatedTrips.first?.reminders.first?.date == shiftedReminder.date)
+    }
 }
