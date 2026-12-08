@@ -24,6 +24,9 @@ final class MockLuggageRepository: LuggageRepository {
     }
     
     func delete(id: UUID) async throws {
+        guard addedLuggages.contains(where: { $0.id == id }) else {
+            throw LuggageError.notFound
+        }
         addedLuggages.removeAll(where: { $0.id == id })
     }
     func update(_ luggage: Luggage) async throws {

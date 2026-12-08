@@ -6,15 +6,16 @@
 //
 
 import Foundation
+import Observation
 
 @Observable
 class TripItemListViewModel{
-    let delete: DeleteTripItemUseCase
+    let delete: any DeleteTripItemBoundary
     let luggage: Luggage?
     
     
     
-    init(delete: DeleteTripItemUseCase, luggage: Luggage?) {
+    init(delete: any DeleteTripItemBoundary, luggage: Luggage?) {
         self.delete = delete
         self.luggage = luggage
     }
