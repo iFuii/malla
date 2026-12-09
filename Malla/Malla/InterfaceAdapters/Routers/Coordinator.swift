@@ -17,7 +17,7 @@ import UIKit
 
 @Observable
 @MainActor
-final class Coordinator: CoordinatorProtocol {
+final class Coordinator {
 
     //MARK: - Navigation paths
     

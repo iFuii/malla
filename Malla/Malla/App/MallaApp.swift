@@ -36,9 +36,7 @@ struct MallaApp: App {
         self.notificationDelegate = notificationDelegate
 
         let schema = Schema([
-            Item.self,
             TripModel.self,
-            ItemModel.self,
             TripItemModel.self,
             TripLuggageModel.self,
             LuggageModel.self,

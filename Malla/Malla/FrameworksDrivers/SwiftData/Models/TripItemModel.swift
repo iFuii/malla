@@ -51,14 +51,4 @@ final class TripItemModel {
         self.isReturn = isReturn
         self.isCustom = isCustom
     }
-
-    convenience init(copying template: ItemModel) {
-        self.init(
-            id: template.id,
-            name: template.name,
-            quantity: template.quantity,
-            size: template.size,
-            isEssencial: template.isEssencial
-        )
-    }
 }
