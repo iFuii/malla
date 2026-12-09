@@ -18,6 +18,7 @@ struct PlanTripViewModelFlowTests {
         let create: SpyCreateTripUseCase
         let update: SpyUpdateTripUseCase
         let cities: SpyGetCitiesUseCase
+        let createTripItem: SpyCreateTripItemUseCase
     }
 
     private func makeSUT(tripID: UUID? = nil, trips: [Trip] = [], luggage: [Luggage] = []) -> SUT {
@@ -25,13 +26,15 @@ struct PlanTripViewModelFlowTests {
         let update = SpyUpdateTripUseCase()
         let cities = SpyGetCitiesUseCase(cities: [Municipality(id: 1, name: "São Paulo"),
                                                   Municipality(id: 2, name: "Santos")])
+        let createTripItem = SpyCreateTripItemUseCase()
         let viewModel = PlanTripViewModel(tripID: tripID,
                                           getTrips: SpyGetTripUseCase(trips: trips),
                                           createTrip: create,
                                           updateTrip: update,
                                           getLuggage: SpyGetLuggageUseCase(luggage: luggage),
-                                          getCities: cities)
-        return SUT(viewModel: viewModel, create: create, update: update, cities: cities)
+                                          getCities: cities,
+                                          createTripItem: createTripItem)
+        return SUT(viewModel: viewModel, create: create, update: update, cities: cities, createTripItem: createTripItem)
     }
 
     private func fillForm(_ viewModel: PlanTripViewModel) async {
@@ -98,7 +101,7 @@ struct PlanTripViewModelFlowTests {
         #expect(trip.duration == 2)
         #expect(trip.recurrence == .daily)
         #expect(trip.luggageIDs == [bag.id])
-        #expect(trip.items.contains { $0.name == "Protetor solar" })
+        #expect(sut.createTripItem.requests.contains { $0.name == "Protetor solar" && $0.luggageID == bag.id })
     }
 
     @Test("It should not save an invalid form")
@@ -135,33 +138,32 @@ struct PlanTripViewModelFlowTests {
         #expect(sut.viewModel.errorMessage == "Não foi possível salvar a viagem. Tente novamente.")
     }
 
-    @Test("It should keep the checklist when editing without relevant changes")
-    func editKeepsChecklist() async throws {
+    @Test("It should update the trip when editing without creating a duplicate")
+    func editUpdatesExistingTrip() async throws {
         let bag = Fixture.luggage()
-        let item = ChecklistItem(name: "Passport", luggageID: bag.id)
-        let existing = Fixture.trip(luggageIDs: [bag.id], items: [item])
+        let existing = Fixture.trip(luggageIDs: [bag.id])
         let sut = makeSUT(tripID: existing.id, trips: [existing], luggage: [bag])
         await sut.viewModel.load()
 
         let trip = try #require(await sut.viewModel.generateList())
 
-        #expect(trip.items == [item])
+        #expect(trip.id == existing.id)
         #expect(sut.update.updatedTrips.count == 1)
         #expect(sut.create.createdTrips.isEmpty)
     }
 
-    @Test("It should regenerate the checklist when the reason changes")
-    func editRegeneratesChecklist() async throws {
+    @Test("It should persist the updated trip type when editing")
+    func editPersistsUpdatedReason() async throws {
         let bag = Fixture.luggage()
-        let existing = Fixture.trip(luggageIDs: [bag.id], items: [ChecklistItem(name: "Passport")])
+        let existing = Fixture.trip(luggageIDs: [bag.id])
         let sut = makeSUT(tripID: existing.id, trips: [existing], luggage: [bag])
         await sut.viewModel.load()
         sut.viewModel.type = .work
 
         let trip = try #require(await sut.viewModel.generateList())
 
-        #expect(trip.items.contains { $0.name == "Notebook" })
-        #expect(!trip.items.contains { $0.name == "Passport" })
+        #expect(trip.type == .work)
+        #expect(sut.update.updatedTrips.first?.type == .work)
     }
 
     @Test("It should flag luggage that is too small", arguments: [(LitersModel.s, true), (LitersModel.xl, false)])

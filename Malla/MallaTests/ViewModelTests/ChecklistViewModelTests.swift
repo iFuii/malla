@@ -14,30 +14,64 @@ struct ChecklistViewModelTests {
         let viewModel: ChecklistViewModel
         let update: SpyUpdateTripUseCase
         let luggage: SpyGetLuggageUseCase
+        let getItems: SpyGetTripItemsUseCase
+        let createItem: SpyCreateTripItemUseCase
+        let deleteItem: SpyDeleteTripItemUseCase
+        let updateQuantity: SpyUpdateTripItemQuantityUseCase
+        let updateChecked: SpyUpdateTripItemCheckedUseCase
+        let closeOutbound: SpyCloseOutboundItemsUseCase
         let first: Luggage
         let second: Luggage
-        let passport: ChecklistItem
-        let sunscreen: ChecklistItem
+        let shirts: Items
+        let sunscreen: Items
     }
 
     /// A trip with two bags: an essential item in the first, a regular item in the second.
     private func makeLoadedSUT() async -> SUT {
-        let first = Fixture.luggage(name: "First")
-        let second = Fixture.luggage(name: "Second")
-        let passport = ChecklistItem(name: "Passport", isEssential: true, luggageID: first.id)
-        let sunscreen = ChecklistItem(name: "Sunscreen", luggageID: second.id)
-        let trip = Fixture.trip(luggageIDs: [first.id, second.id], items: [passport, sunscreen])
+        let first = Fixture.luggage(name: "First", liters: .m) // 40L
+        let second = Fixture.luggage(name: "Second", liters: .s) // 22L
+        let shirts = Items(name: "Camisetas", quantity: 4, size: 1.5, isEssencial: true, isChecked: false, isReturn: false, luggageID: first.id)
+        let sunscreen = Items(name: "Protetor solar", quantity: 1, size: 0.5, isEssencial: false, isChecked: false, isReturn: false, luggageID: second.id)
+        let trip = Fixture.trip(luggageIDs: [first.id, second.id])
 
         let update = SpyUpdateTripUseCase()
         let luggage = SpyGetLuggageUseCase(luggage: [first, second])
-        let viewModel = ChecklistViewModel(tripID: trip.id,
-                                           getTrips: SpyGetTripUseCase(trips: [trip]),
-                                           updateTrip: update,
-                                           getLuggage: luggage)
+        let getItems = SpyGetTripItemsUseCase(items: [shirts, sunscreen])
+        let createItem = SpyCreateTripItemUseCase(source: getItems)
+        let deleteItem = SpyDeleteTripItemUseCase(source: getItems)
+        let updateQuantity = SpyUpdateTripItemQuantityUseCase(source: getItems)
+        let updateChecked = SpyUpdateTripItemCheckedUseCase(source: getItems)
+        let closeOutbound = SpyCloseOutboundItemsUseCase(source: getItems)
+
+        let viewModel = ChecklistViewModel(
+            tripID: trip.id,
+            getTrips: SpyGetTripUseCase(trips: [trip]),
+            updateTrip: update,
+            getLuggage: luggage,
+            getTripItems: getItems,
+            createTripItem: createItem,
+            deleteTripItem: deleteItem,
+            updateQuantity: updateQuantity,
+            updateChecked: updateChecked,
+            closeOutboundItems: closeOutbound
+        )
         await viewModel.load()
 
-        return SUT(viewModel: viewModel, update: update, luggage: luggage,
-                   first: first, second: second, passport: passport, sunscreen: sunscreen)
+        return SUT(
+            viewModel: viewModel,
+            update: update,
+            luggage: luggage,
+            getItems: getItems,
+            createItem: createItem,
+            deleteItem: deleteItem,
+            updateQuantity: updateQuantity,
+            updateChecked: updateChecked,
+            closeOutbound: closeOutbound,
+            first: first,
+            second: second,
+            shirts: shirts,
+            sunscreen: sunscreen
+        )
     }
 
     // MARK: Loading
@@ -49,17 +83,26 @@ struct ChecklistViewModelTests {
         #expect(sut.viewModel.state == .ready)
         #expect(sut.viewModel.selectedLuggageID == sut.first.id)
         #expect(sut.viewModel.bags.map(\.id) == [sut.first.id, sut.second.id])
-        #expect(sut.viewModel.items == [sut.passport])
-        #expect(sut.viewModel.items(essential: true) == [sut.passport])
+        #expect(sut.viewModel.items == [sut.shirts])
+        #expect(sut.viewModel.items(essential: true) == [sut.shirts])
         #expect(sut.viewModel.items(essential: false).isEmpty)
     }
 
     @Test("It should be not found when the trip does not exist")
     func loadNotFound() async {
-        let viewModel = ChecklistViewModel(tripID: UUID(),
-                                           getTrips: SpyGetTripUseCase(),
-                                           updateTrip: SpyUpdateTripUseCase(),
-                                           getLuggage: SpyGetLuggageUseCase())
+        let getItems = SpyGetTripItemsUseCase()
+        let viewModel = ChecklistViewModel(
+            tripID: UUID(),
+            getTrips: SpyGetTripUseCase(),
+            updateTrip: SpyUpdateTripUseCase(),
+            getLuggage: SpyGetLuggageUseCase(),
+            getTripItems: getItems,
+            createTripItem: SpyCreateTripItemUseCase(source: getItems),
+            deleteTripItem: SpyDeleteTripItemUseCase(source: getItems),
+            updateQuantity: SpyUpdateTripItemQuantityUseCase(source: getItems),
+            updateChecked: SpyUpdateTripItemCheckedUseCase(source: getItems),
+            closeOutboundItems: SpyCloseOutboundItemsUseCase(source: getItems)
+        )
 
         await viewModel.load()
 
@@ -92,46 +135,50 @@ struct ChecklistViewModelTests {
 
     // MARK: Items
 
-    @Test("It should toggle an item, update the progress and save")
+    @Test("It should toggle an item, update luggage occupation progress, and persist via boundary")
     func toggle() async {
         let sut = await makeLoadedSUT()
 
-        await sut.viewModel.toggle(sut.passport)
+        await sut.viewModel.toggle(sut.shirts)
 
-        #expect(sut.viewModel.progress == 0.5)
+        // 4 shirts * 1.5L = 6.0L out of 40L = 0.15
+        #expect(abs(sut.viewModel.progress - 0.15) < 0.0001)
         #expect(sut.viewModel.allChecked == false)
-        #expect(sut.update.updatedTrips.last?.items.first?.isChecked == true)
+        #expect(sut.updateChecked.calls.last?.id == sut.shirts.id)
+        #expect(sut.updateChecked.calls.last?.isChecked == true)
     }
 
-    @Test("It should add a trimmed item to the selected bag and ignore blank names")
+    @Test("It should add a trimmed custom item to the selected bag and ignore blank names")
     func addItem() async {
         let sut = await makeLoadedSUT()
 
         await sut.viewModel.addItem(name: "   ", essential: false)
-        #expect(sut.update.updatedTrips.isEmpty)
+        #expect(sut.createItem.requests.isEmpty)
 
         await sut.viewModel.addItem(name: "  Charger ", essential: false)
 
         let added = sut.viewModel.items(essential: false).first
         #expect(added?.name == "Charger")
         #expect(added?.luggageID == sut.first.id)
-        #expect(sut.update.updatedTrips.count == 1)
+        #expect(added?.isCustom == true)
+        #expect(sut.createItem.requests.count == 1)
     }
 
     @Test("It should remove an item")
     func removeItem() async {
         let sut = await makeLoadedSUT()
 
-        await sut.viewModel.remove(sut.passport.id)
+        await sut.viewModel.remove(sut.shirts.id)
 
         #expect(sut.viewModel.activeItems == [sut.sunscreen])
+        #expect(sut.deleteItem.calls.last?.itemIDs == [sut.shirts.id])
     }
 
     @Test("It should never set a quantity below one", arguments: [(5, 5), (0, 1), (-3, 1)])
     func setQuantity(input: Int, expected: Int) async {
         let sut = await makeLoadedSUT()
 
-        await sut.viewModel.setQuantity(sut.passport.id, input)
+        await sut.viewModel.setQuantity(sut.shirts.id, input)
 
         #expect(sut.viewModel.items.first?.quantity == expected)
     }
@@ -171,11 +218,12 @@ struct ChecklistViewModelTests {
     @Test("It should create an unchecked return list when closing the outbound list")
     func closeOutbound() async {
         let sut = await makeLoadedSUT()
-        await sut.viewModel.toggle(sut.passport)
+        await sut.viewModel.toggle(sut.shirts)
 
         let saved = await sut.viewModel.closeOutbound()
 
         #expect(saved)
+        #expect(sut.closeOutbound.calls == [[sut.first.id, sut.second.id]])
         #expect(sut.viewModel.isReturnLeg)
         #expect(sut.viewModel.activeItems.count == 2)
         #expect(sut.viewModel.activeItems.allSatisfy { !$0.isChecked })
@@ -191,16 +239,15 @@ struct ChecklistViewModelTests {
         #expect(sut.viewModel.isReturnCompleted)
     }
 
-    @Test("It should restore the trip and report the failure when saving fails")
-    func saveFailureRollsBack() async {
+    @Test("It should report the failure when closing the outbound list fails")
+    func closeOutboundFailureReportsError() async {
         let sut = await makeLoadedSUT()
-        let before = sut.viewModel.trip
-        sut.update.error = SpyError.failed
+        sut.closeOutbound.error = SpyError.failed
 
         let saved = await sut.viewModel.closeOutbound()
 
         #expect(saved == false)
-        #expect(sut.viewModel.trip == before)
-        #expect(sut.viewModel.errorMessage == "Não foi possível salvar as alterações do checklist.")
+        #expect(sut.viewModel.isReturnLeg == false)
+        #expect(sut.viewModel.errorMessage == "Não foi possível fechar a lista de ida.")
     }
 }

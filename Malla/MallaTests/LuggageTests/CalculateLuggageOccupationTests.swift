@@ -36,7 +36,7 @@ struct CalculateLuggageOccupationTests {
 
     // MARK: - Helpers
 
-    private func makeTrip(luggageIDs: [UUID], items: [ChecklistItem]) -> Trip {
+    private func makeTrip(luggageIDs: [UUID]) -> Trip {
         Trip(
             name: "Rio de Janeiro",
             date: Date.now,
@@ -47,8 +47,7 @@ struct CalculateLuggageOccupationTests {
             ufDestination: .rj,
             origin: "São Paulo",
             destination: "Rio de Janeiro",
-            luggageIDs: luggageIDs,
-            items: items
+            luggageIDs: luggageIDs
         )
     }
 
@@ -113,7 +112,7 @@ struct CalculateLuggageOccupationTests {
         let checkedItem = ChecklistItem(name: "Camisetas", quantity: 2, isChecked: true, unitLiters: 1.5)
 
         let zeroCapacity = useCase.execute(items: [checkedItem], capacityLiters: 0)
-        let emptyItems = useCase.execute(items: [], capacityLiters: 40)
+        let emptyItems = useCase.execute(items: [ChecklistItem](), capacityLiters: 40)
 
         #expect(zeroCapacity.clampedProgress == 0)
         #expect(zeroCapacity.occupiedLiters == 0)
@@ -150,29 +149,38 @@ struct CalculateLuggageOccupationTests {
         let smallBag = Luggage(id: UUID(), name: "Mala P", liters: .s, occupation: 1.0)
         let largeBag = Luggage(id: UUID(), name: "Mala G", liters: .l, occupation: 1.0)
 
-        let shirt = ChecklistItem(
+        let shirt = Items(
             name: "Camisetas",
             quantity: 2,
-            isEssential: true,
+            size: 1.5,
+            isEssencial: true,
             isChecked: true,
-            luggageID: smallBag.id,
-            unitLiters: 1.5
+            isReturn: false,
+            luggageID: smallBag.id
         )
-        let notebook = ChecklistItem(
+        let notebook = Items(
             name: "Notebook",
             quantity: 1,
-            isEssential: false,
+            size: 3.5,
+            isEssencial: false,
             isChecked: true,
-            luggageID: largeBag.id,
-            unitLiters: 3.5
+            isReturn: false,
+            luggageID: largeBag.id
         )
-        let trip = makeTrip(luggageIDs: [smallBag.id, largeBag.id], items: [shirt, notebook])
+        let trip = makeTrip(luggageIDs: [smallBag.id, largeBag.id])
+        let getItems = SpyGetTripItemsUseCase(items: [shirt, notebook])
 
         let viewModel = ChecklistViewModel(
             tripID: trip.id,
             getTrips: MockGetTrips(trips: [trip]),
             updateTrip: MockUpdateTrip(),
-            getLuggage: MockGetLuggage(luggages: [smallBag, largeBag])
+            getLuggage: MockGetLuggage(luggages: [smallBag, largeBag]),
+            getTripItems: getItems,
+            createTripItem: SpyCreateTripItemUseCase(source: getItems),
+            deleteTripItem: SpyDeleteTripItemUseCase(source: getItems),
+            updateQuantity: SpyUpdateTripItemQuantityUseCase(source: getItems),
+            updateChecked: SpyUpdateTripItemCheckedUseCase(source: getItems),
+            closeOutboundItems: SpyCloseOutboundItemsUseCase(source: getItems)
         )
 
         await viewModel.load()

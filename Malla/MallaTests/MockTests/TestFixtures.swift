@@ -20,8 +20,6 @@ enum Fixture {
         type: TripType = .freeTime,
         duration: Int = 3,
         luggageIDs: [UUID] = [],
-        items: [ChecklistItem] = [],
-        returnItems: [ChecklistItem]? = nil,
         isReturnCompleted: Bool = false
     ) -> Trip {
         Trip(
@@ -36,8 +34,6 @@ enum Fixture {
             origin: "São Paulo",
             destination: destination,
             luggageIDs: luggageIDs,
-            items: items,
-            returnItems: returnItems,
             isReturnCompleted: isReturnCompleted
         )
     }

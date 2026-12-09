@@ -53,10 +53,19 @@ struct TripViewTests {
     @Test("ChecklistView should load its trip when it appears")
     func checklist() async throws {
         let trip = Fixture.trip()
-        let viewModel = ChecklistViewModel(tripID: trip.id,
-                                           getTrips: SpyGetTripUseCase(trips: [trip]),
-                                           updateTrip: SpyUpdateTripUseCase(),
-                                           getLuggage: SpyGetLuggageUseCase())
+        let getItems = SpyGetTripItemsUseCase()
+        let viewModel = ChecklistViewModel(
+            tripID: trip.id,
+            getTrips: SpyGetTripUseCase(trips: [trip]),
+            updateTrip: SpyUpdateTripUseCase(),
+            getLuggage: SpyGetLuggageUseCase(),
+            getTripItems: getItems,
+            createTripItem: SpyCreateTripItemUseCase(source: getItems),
+            deleteTripItem: SpyDeleteTripItemUseCase(source: getItems),
+            updateQuantity: SpyUpdateTripItemQuantityUseCase(source: getItems),
+            updateChecked: SpyUpdateTripItemCheckedUseCase(source: getItems),
+            closeOutboundItems: SpyCloseOutboundItemsUseCase(source: getItems)
+        )
 
         let host = try HostedView(ChecklistView(viewModel: viewModel))
         defer { host.close() }
