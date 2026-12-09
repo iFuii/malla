@@ -9,8 +9,12 @@
 
 import Foundation
 
+/// Shared loading lifecycle state for screens that fetch a record by identifier.
 enum ScreenLoadState: Equatable, Sendable {
+    /// Initial fetch is in progress.
     case loading
+    /// Target data is loaded and ready for presentation.
     case ready
+    /// Requested record could not be found.
     case notFound
 }

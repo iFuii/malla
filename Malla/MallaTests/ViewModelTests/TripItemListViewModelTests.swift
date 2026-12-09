@@ -7,6 +7,7 @@ import Foundation
 import Testing
 @testable import Malla
 
+/// Unit tests for ``TripItemListViewModel`` covering item loading, editing, batch deletion, and errors.
 @Suite("TripItemListViewModel")
 @MainActor
 struct TripItemListViewModelTests {

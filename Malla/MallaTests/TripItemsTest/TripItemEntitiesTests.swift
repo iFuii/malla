@@ -9,6 +9,7 @@ import Foundation
 import Testing
 @testable import Malla
 
+/// Unit tests for ``Items``, ``TripItemModel``, and trip-item error types.
 @Suite("TripItem Entities, Models & Errors")
 @MainActor
 struct TripItemEntitiesTests {

@@ -9,6 +9,7 @@ import SwiftData
 import Testing
 @testable import Malla
 
+/// Integration tests for ``SwiftDataLuggageRepository`` using an in-memory SwiftData container.
 @MainActor
 struct SwiftDataLuggageRepositoryTests {
     

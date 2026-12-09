@@ -6,6 +6,7 @@
 import Foundation
 @testable import Malla
 
+/// In-memory ``ReminderRepository`` test double for reminder use case unit tests.
 final class ReminderUseCaseMocks: ReminderRepository {
     var createdReminders: [Reminder] = []
     var updatedReminders: [Reminder] = []
@@ -34,6 +35,7 @@ final class ReminderUseCaseMocks: ReminderRepository {
     }
 }
 
+/// In-memory ``TripRepository`` test double used by reminder use case tests.
 final class MockTripRepository: TripRepository {
     var trips: [Trip] = []
     var errorToThrow: Error?

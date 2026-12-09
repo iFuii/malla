@@ -7,6 +7,7 @@ import Foundation
 import Testing
 @testable import Malla
 
+/// Unit tests verifying luggage volume occupation calculations in ``ChecklistViewModel``.
 @Suite("Luggage Occupation Calculation (#162)")
 @MainActor
 struct CalculateLuggageOccupationTests {

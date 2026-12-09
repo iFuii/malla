@@ -15,11 +15,17 @@ private actor IBGECityCache {
     func set(_ cities: [Municipality], for uf: UFModel) { storage[uf] = cities }
 }
 
+/// ``CityServiceProtocol`` implementation that fetches Brazilian municipalities from the IBGE
+/// public API and caches decoded results in memory per state.
 nonisolated final class IBGEService: CityServiceProtocol, Sendable {
     private let session: URLSession
     private let ownsSession: Bool
     private let cache = IBGECityCache()
     
+    /// Creates an IBGE service using either a caller-provided or default `URLSession`.
+    ///
+    /// - Parameter session: Optional `URLSession` injected for testing; when `nil`, a dedicated
+    ///   session with a 15-second request timeout is created and invalidated on deinitialization.
     init(session: URLSession? = nil) {
         if let session {
             self.session = session
@@ -38,6 +44,10 @@ nonisolated final class IBGEService: CityServiceProtocol, Sendable {
         }
     }
     
+    /// Fetches all municipalities for `uf` from cache or the IBGE localities endpoint.
+    ///
+    /// - Parameter uf: Brazilian federative unit whose municipalities should be fetched.
+    /// - Returns: Decoded ``Municipality`` values ordered by name.
     func getCities(_ uf: UFModel) async throws -> [Municipality] {
         if let cached = await cache.get(uf) {
             return cached

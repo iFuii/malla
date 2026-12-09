@@ -9,6 +9,7 @@ import Testing
 import SwiftData
 @testable import Malla
 
+/// Integration tests for ``SwiftDataTripLuggageRepository`` CRUD and existence checks.
 @Suite(.serialized)
 @MainActor
 struct SwiftDataTripLuggageRepositoryTest {

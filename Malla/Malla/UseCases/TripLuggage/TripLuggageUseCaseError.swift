@@ -7,6 +7,7 @@
 
 import Foundation
 
+/// Domain errors thrown by trip luggage use cases and mappers.
 enum TripLuggageUseCaseError: LocalizedError {
     case emptyName
     case invalidLiters
@@ -15,7 +16,7 @@ enum TripLuggageUseCaseError: LocalizedError {
     case notFound
     case emptyIds
     
-
+    /// Localized Portuguese error message presented to the user.
     var errorDescription: String? {
         switch self {
         case .emptyName: "O nome da mala não pode ficar vazio."

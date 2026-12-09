@@ -11,6 +11,7 @@ import SwiftData
 import Testing
 @testable import Malla
 
+/// Unit tests for ``PlanTripViewModel`` trip loading, validation, checklist generation, and saving.
 @MainActor
 struct PlanTripViewModelFlowTests {
 

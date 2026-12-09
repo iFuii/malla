@@ -8,8 +8,10 @@
 
 import SwiftUI
 
+/// Circular glass-styled SF Symbol icon button used in screen headers and modal toolbars.
 struct CircleIconButton: View {
 
+    /// SF Symbol name displayed inside the circular button.
     let systemName: String
 
     var body: some View {

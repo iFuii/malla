@@ -7,6 +7,7 @@ import Foundation
 import Testing
 @testable import Malla
 
+/// Unit tests verifying custom-item informational captions and capacity formatting in ``ChecklistViewModel``.
 @Suite("Custom Item Informational Caption (#164)")
 @MainActor
 struct ChecklistCustomItemCaptionTests {

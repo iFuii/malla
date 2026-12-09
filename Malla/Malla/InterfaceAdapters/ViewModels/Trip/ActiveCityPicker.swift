@@ -7,8 +7,11 @@
 
 import Foundation
 
+/// Identifies which city selection sheet (origin or destination) is currently active.
 enum ActiveCityPicker: Identifiable {
     case origin
     case destination
+
+    /// Unique identity for SwiftUI `.sheet(item:)` presentation.
     var id: Self { self }
 }

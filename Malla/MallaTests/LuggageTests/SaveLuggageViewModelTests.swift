@@ -8,6 +8,7 @@ import Testing
 import Foundation
 @testable import Malla
 
+/// Unit tests for ``SaveLuggageViewModel`` covering creation, editing, validation, and alerts.
 @MainActor
 struct SaveLuggageViewModelTests {
     private let repository = MockLuggageRepository()

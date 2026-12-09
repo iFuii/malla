@@ -10,6 +10,7 @@ import SwiftData
 import Testing
 @testable import Malla
 
+/// Test helper configuring an in-memory ``SwiftDataTripLuggageRepository`` and seeding trip-luggage records.
 final class TripLuggageMock {
 
     func makeSUT() throws -> (repository: SwiftDataTripLuggageRepository, container: ModelContainer) {

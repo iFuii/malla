@@ -7,6 +7,7 @@ import Foundation
 import Testing
 @testable import Malla
 
+/// Unit tests for ``TripListViewModel`` covering loading, filtering, deletion, and errors.
 @MainActor
 struct TripListViewModelTests {
 

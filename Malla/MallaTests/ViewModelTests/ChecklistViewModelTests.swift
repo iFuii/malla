@@ -7,9 +7,11 @@ import Foundation
 import Testing
 @testable import Malla
 
+/// Unit tests for ``ChecklistViewModel`` covering loading, leg switching, item toggling, and capacity warnings.
 @MainActor
 struct ChecklistViewModelTests {
 
+    /// System-under-test bundle holding the view model, spies, and seeded entities.
     private struct SUT {
         let viewModel: ChecklistViewModel
         let update: SpyUpdateTripUseCase

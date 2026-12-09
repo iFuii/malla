@@ -9,6 +9,7 @@ import Testing
 @testable import Malla
 
 
+/// In-memory ``LuggageRepository`` test double recording calls and supporting stubbed errors.
 final class MockLuggageRepository: LuggageRepository, @unchecked Sendable {
     func getAllLuggages() async throws -> [Malla.Luggage]? {
         if let errorToThrow { throw errorToThrow }

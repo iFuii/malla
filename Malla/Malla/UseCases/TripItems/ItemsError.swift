@@ -7,6 +7,7 @@
 
 import Foundation
 
+/// Domain errors thrown during trip item validation and persistence operations.
 enum ItemsUseCaseError: LocalizedError {
     case emptyName
     case invalidQuantity
@@ -15,6 +16,7 @@ enum ItemsUseCaseError: LocalizedError {
     case notFound
     case emptyIds
 
+    /// Localized Portuguese error message presented to the user.
     var errorDescription: String? {
         switch self {
         case .emptyName: "O nome do item não pode ficar vazio."

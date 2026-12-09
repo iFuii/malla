@@ -7,6 +7,7 @@ import Foundation
 import Testing
 @testable import Malla
 
+/// Unit tests for SwiftData entity-model mappers and ``ReminderDateComposer``.
 @Suite("SwiftData Mappers & ReminderDateComposer")
 @MainActor
 struct SwiftDataMappersTests {

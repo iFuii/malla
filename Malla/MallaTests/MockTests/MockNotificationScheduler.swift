@@ -8,8 +8,10 @@
 import Foundation
 @testable import Malla
 
+/// Actor-isolated ``NotificationSchedulerProtocol`` mock recording scheduled and cancelled notifications.
 actor MockNotificationScheduler: NotificationSchedulerProtocol {
 
+    /// Captured notification scheduling invocation for assertion in tests.
     struct ScheduledRecord: Equatable, Sendable {
         let reminder: Reminder
         let tripDestination: String?

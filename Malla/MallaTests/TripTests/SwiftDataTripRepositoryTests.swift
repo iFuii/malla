@@ -10,6 +10,7 @@ import SwiftData
 import Testing
 @testable import Malla
 
+/// Integration tests for ``SwiftDataTripRepository`` using an in-memory SwiftData container.
 @MainActor
 struct SwiftDataTripRepositoryTests {
     

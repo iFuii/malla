@@ -10,6 +10,7 @@ import Testing
 import SwiftData
 @testable import Malla
 
+/// Test helper building an in-memory ``SwiftDataLuggageRepository`` and seeding ``Luggage`` records.
 final class LuggageMock {
     func makeSUT() throws -> (repository: SwiftDataLuggageRepository, container: ModelContainer) {
         // [ALTERADO] `delete` do repositório agora também limpa referências em `TripModel`; o schema

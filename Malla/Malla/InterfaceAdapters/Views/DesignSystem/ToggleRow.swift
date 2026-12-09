@@ -9,8 +9,11 @@
 
 import SwiftUI
 
+/// Capsule-styled row pairing a text label with a tinted SwiftUI `Toggle`.
 struct ToggleRow: View {
+    /// Leading row title.
     let title: String
+    /// Binding to the toggle's boolean state.
     @Binding var isOn: Bool
 
     var body: some View {

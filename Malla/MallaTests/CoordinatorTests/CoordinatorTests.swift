@@ -10,6 +10,7 @@ import SwiftUI
 import Testing
 @testable import Malla
 
+/// Unit tests for ``Coordinator`` navigation stacks, tab selection, and sheet presentation.
 @MainActor
 struct CoordinatorTests {
     let coordinator = Coordinator()

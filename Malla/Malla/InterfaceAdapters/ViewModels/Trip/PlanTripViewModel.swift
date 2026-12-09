@@ -7,12 +7,15 @@ import Foundation
 import Observation
 
 
+/// View model managing the trip creation and editing form, city autocomplete, luggage
+/// capacity assessment, reminder scheduling, and default checklist generation.
 @MainActor
 @Observable
 final class PlanTripViewModel {
     
     // MARK: Estado do formulário
     
+    /// Selected origin city name; updates trigger debounced city filtering.
     var origin = "" {
         didSet {
             guard origin != oldValue else { return }
@@ -20,6 +23,7 @@ final class PlanTripViewModel {
         }
     }
     
+    /// Selected destination city name; updates trigger debounced city filtering.
     var destination = "" {
         didSet {
             guard destination != oldValue else { return }
@@ -27,18 +31,26 @@ final class PlanTripViewModel {
         }
     }
     
+    /// Selected Brazilian origin state (UF).
     var originUF: UFModel?
+    /// Selected Brazilian destination state (UF).
     var destinationUF: UFModel?
+    /// Trip purpose selected by the user.
     var type: TripType?
+    /// Outbound departure date; changes automatically recalculate reminder trigger dates.
     var startDate: Date? {
         didSet {
             guard startDate != oldValue else { return }
             refreshReminderDates()
         }
     }
+    /// Return date for round-trip journeys, or `nil` when not set.
     var endDate: Date?
+    /// Ordered identifiers of luggages assigned to the trip.
     var selectedLuggageIDs: [UUID] = []
+    /// Draft and persisted reminders configured for this trip.
     var reminders: [Reminder] = []
+    /// Recurrence choice shown in the trip repetition picker.
     var repeatChoice: TripRepeatChoice = .never
     
     private(set) var originCities: [Municipality] = []
@@ -130,6 +142,7 @@ final class PlanTripViewModel {
     
     // MARK: Carregamento
     
+    /// Loads the trip being edited (when ``tripID`` is present), fetches cities, and loads luggages.
     func load() async {
         if let tripID, existing == nil {
             do {
@@ -153,6 +166,7 @@ final class PlanTripViewModel {
         state = .ready
     }
     
+    /// Reloads available registered luggages and preserves valid selections.
     func loadLuggage() async {
         let previousIDs = Set(availableLuggage.map(\.id))
         do {
@@ -185,6 +199,7 @@ final class PlanTripViewModel {
     
     // MARK: Localidades (UF e Cidades)
     
+    /// Cached municipality entry paired with its accent-folded lowercase name.
     private struct IndexedCity: Sendable {
         let municipality: Municipality
         let normalizedName: String
@@ -193,6 +208,7 @@ final class PlanTripViewModel {
     private var indexedOriginCities: [IndexedCity] = []
     private var indexedDestinationCities: [IndexedCity] = []
     
+    /// Updates the origin state, clears the selected origin city, and fetches its municipalities.
     func updateOriginUF(_ newUF: UFModel?) async {
         guard originUF != newUF else { return }
         originFetchTask?.cancel()
@@ -202,6 +218,7 @@ final class PlanTripViewModel {
         await fetchOriginCities()
     }
     
+    /// Updates the destination state, clears the selected destination city, and fetches its municipalities.
     func updateDestinationUF(_ newUF: UFModel?) async {
         guard destinationUF != newUF else { return }
         destinationFetchTask?.cancel()
@@ -211,6 +228,7 @@ final class PlanTripViewModel {
         await fetchDestinationCities()
     }
     
+    /// Fetches and indexes municipalities for ``originUF``.
     func fetchOriginCities() async {
         guard let originUF else {
             originCities = []
@@ -254,6 +272,7 @@ final class PlanTripViewModel {
         await task.value
     }
     
+    /// Fetches and indexes municipalities for ``destinationUF``.
     func fetchDestinationCities() async {
         guard let destinationUF else {
             destinationCities = []
@@ -381,6 +400,7 @@ final class PlanTripViewModel {
     
     // MARK: Derivados
     
+    /// Returns whether the form is editing an existing trip rather than creating a new one.
     var isEditing: Bool { tripID != nil }
     
     /// Inclusive number of travel days derived from ``startDate`` and ``endDate``.
@@ -396,10 +416,12 @@ final class PlanTripViewModel {
         return max(dayDiff + 1, 1)
     }
     
+    /// Registered ``Luggage`` entities matching ``selectedLuggageIDs``.
     var selectedBags: [Luggage] {
         selectedLuggageIDs.compactMap { id in availableLuggage.first { $0.id == id } }
     }
     
+    /// Whether all required trip fields and at least one luggage are filled in.
     var isValid: Bool {
         !destination.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         && originUF != nil
@@ -409,6 +431,7 @@ final class PlanTripViewModel {
         && !selectedBags.isEmpty
     }
     
+    /// Estimated luggage capacity assessment for the current duration, trip type, and bags.
     var assessment: LuggageAssessment? {
         guard startDate != nil, let type, !selectedBags.isEmpty else { return nil }
         return estimateLuggage.execute(days: duration, type: type, luggage: selectedBags)
@@ -416,6 +439,7 @@ final class PlanTripViewModel {
     
     // MARK: Bagagens
     
+    /// Replaces ``selectedLuggageIDs`` with the subset of `ids` that exist in ``availableLuggage``.
     func setSelectedLuggageIDs(_ ids: [UUID]) {
         selectedLuggageIDs = ids.filter { id in availableLuggage.contains { $0.id == id } }
     }
@@ -477,6 +501,7 @@ final class PlanTripViewModel {
         updateReminderDate(id)
     }
     
+    /// Recalculates fire dates for all staged reminders after ``startDate`` changes.
     func refreshReminderDates() { reminders.map(\.id).forEach(updateReminderDate) }
     
     private static func sanitizeReminderName(_ name: String) -> String {

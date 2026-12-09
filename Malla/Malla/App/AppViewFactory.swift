@@ -79,10 +79,12 @@ struct AppViewFactory {
 
     // MARK: ViewModels
 
+    /// Creates a ``TripListViewModel`` configured with trip listing and deletion boundaries.
     func makeTripListViewModel() -> TripListViewModel {
         TripListViewModel(getTrips: getTrips, deleteTrip: deleteTrip)
     }
 
+    /// Creates a ``PlanTripViewModel`` for creating a new trip or editing `tripID`.
     func makePlanTripViewModel(tripID: UUID?) -> PlanTripViewModel {
         PlanTripViewModel(
             tripID: tripID,
@@ -97,6 +99,7 @@ struct AppViewFactory {
         )
     }
 
+    /// Creates a ``ChecklistViewModel`` for the trip identified by `tripID`.
     func makeChecklistViewModel(tripID: UUID) -> ChecklistViewModel {
         ChecklistViewModel(
             tripID: tripID,
@@ -112,15 +115,18 @@ struct AppViewFactory {
         )
     }
 
+    /// Creates a ``LuggageListViewModel`` wired with luggage listing and deletion boundaries.
     func makeLuggageListViewModel() -> LuggageListViewModel {
         LuggageListViewModel(delete: deleteLuggage, get: getLuggage)
     }
 
+    /// Creates a ``SaveLuggageViewModel`` for creating a luggage or editing `luggageID`.
     func makeSaveLuggageViewModel(luggageID: UUID?) -> SaveLuggageViewModel {
         SaveLuggageViewModel(update: updateLuggage, create: createLuggage, existingItem: nil,
                              luggageID: luggageID, get: getLuggage)
     }
 
+    /// Creates a ``SearchViewModel`` configured with trip search and luggage lookup boundaries.
     func makeSearchViewModel() -> SearchViewModel {
         SearchViewModel(searchTrips: searchTrips, getLuggage: getLuggage)
     }

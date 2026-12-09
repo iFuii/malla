@@ -7,11 +7,18 @@
 
 import Foundation
 
+/// Validates reminder edits, persists changes, and reschedules or cancels local notifications.
 final class UpdateReminderUseCase: UpdateReminderInputBoundary, Sendable {
     private let reminderRepository: any ReminderRepository
     private let tripRepository: (any TripRepository)?
     private let notificationScheduler: (any NotificationSchedulerProtocol)?
     
+    /// Creates the update reminder use case.
+    ///
+    /// - Parameters:
+    ///   - reminderRepository: Persistence boundary for reminders.
+    ///   - tripRepository: Optional trip repository used to resolve destination names for alerts.
+    ///   - notificationScheduler: Optional notification scheduler for rescheduling alerts.
     init(
         reminderRepository: any ReminderRepository,
         tripRepository: (any TripRepository)? = nil,
@@ -22,6 +29,11 @@ final class UpdateReminderUseCase: UpdateReminderInputBoundary, Sendable {
         self.notificationScheduler = notificationScheduler
     }
     
+    /// Validates `request`, updates the reminder in storage, and synchronizes its notification.
+    ///
+    /// - Parameter request: Updated reminder details.
+    /// - Returns: A ``ReminderResponse`` containing the saved reminder fields.
+    /// - Throws: ``ReminderError/emptyTitle`` or ``ReminderError/dateNotAllowed`` on invalid input.
     func updateReminder(request: UpdateReminderRequest) async throws -> ReminderResponse {
         let trimmedTitle = request.title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedTitle.isEmpty else {

@@ -7,6 +7,7 @@ import Foundation
 import Testing
 @testable import Malla
 
+/// Unit tests for ``CitySearchViewModel`` covering loading, accent-insensitive filtering, and errors.
 @MainActor
 struct CitySearchViewModelTests {
 
