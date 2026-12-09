@@ -10,7 +10,7 @@
 import Foundation
 
 extension Trip {
-    /// Período legível, ex.: "12–18 dez.".
+    /// Formatted date interval string suitable for trip cards and checklist summaries (e.g. `"12–18 dez."`).
     var periodText: String {
         let formatter = DateIntervalFormatter()
         formatter.dateTemplate = "dMMM"

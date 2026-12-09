@@ -9,13 +9,8 @@ import SwiftUI
 import SwiftData
 import TipKit
 
-/// [ALTERADO] Mudanças em relação ao original (Júlio/Felipe):
-/// - O `Schema` só tinha `Item.self`, então o SwiftData NÃO criava as tabelas de viagem,
-///   bagagem, lembrete e itens e qualquer `insert` dos repositórios falhava. Agora registra todos
-///   os `@Model` do projeto.
-/// - O `ModelContainer` é criado no `init` para ser compartilhado com os repositórios
-///   (`AppDependencies.live(modelContainer:)`) — antes o container e a factory eram independentes.
-/// - `Tips.configure` inicializa o TipKit (dicas do design).
+/// Main application entry point configuring the shared SwiftData `ModelContainer`,
+/// ``AppDependencies``, ``AppViewFactory``, local notification handling, and TipKit.
 @main
 struct MallaApp: App {
 

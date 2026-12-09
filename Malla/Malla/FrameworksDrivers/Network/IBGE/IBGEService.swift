@@ -7,7 +7,7 @@
 
 import Foundation
 
-/// Cache em memória para não baixar nem decodificar o mesmo estado duas vezes.
+/// In-memory cache preventing redundant network fetches and JSON decoding per Brazilian state.
 private actor IBGECityCache {
     private var storage: [UFModel: [Municipality]] = [:]
     

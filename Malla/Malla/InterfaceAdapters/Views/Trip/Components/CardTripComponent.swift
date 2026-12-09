@@ -6,19 +6,8 @@
 //
 import SwiftUI
 
-/// Card de viagem (lista "Minhas Viagens").
-///
-/// [ALTERADO] Base do Leonardo: mesma API (`ufModel`, `typeTrip`, `way`, `title`, `interval`) e
-/// mesma estrutura (selos no topo sobre a foto + faixa escura embaixo). O que mudou:
-/// - Visual alinhado ao design aprovado: tokens do `MallaTheme` (cores, fontes, raio) no lugar
-///   dos `TODO: aplicar as cores` / `trocar essa cor`.
-/// - CORREÇÃO: `Image(ufModel.assetName)` não existia para Goiás ("goiais"), Rio Grande do Norte e
-///   Roraima. Agora `UFPhotoBackground` escolhe a foto certa e, se não houver, usa um degradê.
-/// - `heading` (opcional): título do card (cidade de destino). Sem ele, mostra o nome do estado
-///   como antes.
-/// - Responsivo: altura mínima (`minHeight`) em vez de fixa e selos em `ViewThatFits` — se não
-///   couberem lado a lado, empilham.
-/// - Removido o `.padding(.horizontal)` externo: a margem passa a ser responsabilidade da lista.
+/// Visual card displaying a trip summary with state photo background, purpose/direction badges,
+/// destination heading, and formatted travel period.
 struct CardTripComponent: View {
     let ufModel: UFModel
     let typeTrip: TripType
@@ -56,7 +45,7 @@ struct CardTripComponent: View {
         .accessibilityLabel("\(heading ?? title.rawValue), \(interval), \(typeTrip.rawValue), \(way.rawValue.lowercased())")
     }
 
-    /// Selos "motivo" + "ida/volta". Lado a lado quando cabem; empilhados quando não.
+    /// Trip purpose and direction badges arranged side by side when space allows, or stacked vertically.
     private var badges: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 6) { typeBadge; wayBadge }

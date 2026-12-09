@@ -8,23 +8,23 @@
 import Foundation
 @preconcurrency import UserNotifications
 
-/// Abstração mínima sobre `UNUserNotificationCenter` para permitir testes unitários determinísticos
-/// sem depender do daemon de notificações do sistema.
+/// Minimal abstraction over `UNUserNotificationCenter` enabling deterministic unit tests
+/// without depending on the system notification daemon.
 nonisolated protocol UserNotificationCenterProtocol: Sendable {
 
-    /// Retorna o status atual de autorização de notificações.
+    /// Returns the current notification authorization status.
     func authorizationStatus() async -> UNAuthorizationStatus
 
-    /// Solicita autorização ao usuário para exibir alertas, reproduzir sons e atualizar badge.
+    /// Requests user authorization to display alerts, play sounds, and update the app badge.
     func requestAuthorization(options: UNAuthorizationOptions) async throws -> Bool
 
-    /// Adiciona (ou substitui) uma requisição de notificação pendente.
+    /// Schedules or replaces a pending notification request.
     func add(_ request: UNNotificationRequest) async throws
 
-    /// Remove requisições de notificações pendentes pelos identificadores informados.
+    /// Cancels pending notification requests matching the given identifiers.
     func removePendingNotificationRequests(withIdentifiers identifiers: [String])
 
-    /// Lista as requisições de notificação atualmente pendentes.
+    /// Lists all currently pending notification requests.
     func pendingNotificationRequests() async -> [UNNotificationRequest]
 }
 
@@ -57,14 +57,14 @@ nonisolated final class SystemUserNotificationCenter: UserNotificationCenterProt
     }
 }
 
-/// Implementação concreta de ``NotificationSchedulerProtocol`` baseada em `UserNotifications`.
+/// Concrete `UserNotifications`-backed implementation of ``NotificationSchedulerProtocol``.
 ///
-/// Converte cada ``Reminder`` em uma requisição `UNNotificationRequest` com identificador
-/// determinístico (`"malla.reminder.<UUID>"`) e gatilho `UNCalendarNotificationTrigger`, garantindo
-/// que edições substituam o agendamento anterior sem duplicar alertas.
+/// Maps each ``Reminder`` into a `UNNotificationRequest` with a deterministic identifier
+/// (`"malla.reminder.<UUID>"`) and a `UNCalendarNotificationTrigger`, ensuring edits replace
+/// existing alerts cleanly without duplicating them.
 nonisolated final class LocalNotificationService: NotificationSchedulerProtocol, Sendable {
 
-    /// Chaves de metadados gravadas em `content.userInfo`.
+    /// Metadata keys stored inside `content.userInfo`.
     enum UserInfoKey {
         static let tripID = "tripID"
         static let reminderID = "reminderID"
@@ -74,12 +74,12 @@ nonisolated final class LocalNotificationService: NotificationSchedulerProtocol,
     private let calendar: Calendar
     private let nowProvider: @Sendable () -> Date
 
-    /// Cria uma instância do serviço de notificações locais.
+    /// Creates a local notification service instance.
     ///
     /// - Parameters:
-    ///   - center: Centro de notificações utilizado (padrão: `UNUserNotificationCenter.current()`).
-    ///   - calendar: Calendário usado para combinar data e hora do lembrete (padrão: `.current`).
-    ///   - nowProvider: Provedor do instante atual usado na validação contra datas no passado.
+    ///   - center: Notification center abstraction (defaults to `UNUserNotificationCenter.current()`).
+    ///   - calendar: Calendar used to combine reminder date and time (defaults to `.current`).
+    ///   - nowProvider: Current-date provider used when filtering past reminders.
     init(
         center: any UserNotificationCenterProtocol = SystemUserNotificationCenter(),
         calendar: Calendar = .current,
@@ -90,22 +90,21 @@ nonisolated final class LocalNotificationService: NotificationSchedulerProtocol,
         self.nowProvider = nowProvider
     }
 
-    /// Gera o identificador determinístico da requisição de notificação para um lembrete.
+    /// Builds the deterministic notification identifier for a reminder.
     ///
-    /// - Parameter reminderID: Identificador único do ``Reminder``.
-    /// - Returns: String determinística no formato `"malla.reminder.<UUID>"`.
+    /// - Parameter reminderID: Unique identifier of the ``Reminder``.
+    /// - Returns: Deterministic identifier formatted as `"malla.reminder.<UUID>"`.
     static func notificationIdentifier(for reminderID: UUID) -> String {
         "malla.reminder.\(reminderID.uuidString)"
     }
 
-    /// Combina o dia de ``Reminder/date`` com o horário de ``Reminder/time`` em `DateComponents`
-    /// compatíveis com `UNCalendarNotificationTrigger`.
+    /// Combines the calendar day of ``Reminder/date`` with the hour and minute of ``Reminder/time``
+    /// into `DateComponents` suitable for `UNCalendarNotificationTrigger`.
     ///
     /// - Parameters:
-    ///   - reminder: Lembrete origem da data e hora.
-    ///   - calendar: Calendário utilizado para extrair os componentes.
-    /// - Returns: Componentes `[.year, .month, .day, .hour, .minute]` ou `nil` se o lembrete
-    ///   estiver com `offset == .none`.
+    ///   - reminder: Source reminder.
+    ///   - calendar: Calendar used to extract components.
+    /// - Returns: `[.year, .month, .day, .hour, .minute]` components, or `nil` when `offset == .none`.
     static func fireDateComponents(
         for reminder: Reminder,
         calendar: Calendar = .current
@@ -126,13 +125,12 @@ nonisolated final class LocalNotificationService: NotificationSchedulerProtocol,
         return combined
     }
 
-    /// Calcula a data exata de disparo combinando ``Reminder/date`` e ``Reminder/time``.
+    /// Computes the exact fire date by combining ``Reminder/date`` and ``Reminder/time``.
     ///
     /// - Parameters:
-    ///   - reminder: Lembrete a ser avaliado.
-    ///   - calendar: Calendário utilizado para montar a `Date`.
-    /// - Returns: A `Date` resultante ou `nil` caso o lembrete tenha `offset == .none` ou
-    ///   componentes inválidos.
+    ///   - reminder: Reminder to evaluate.
+    ///   - calendar: Calendar used to build the `Date`.
+    /// - Returns: The resulting `Date`, or `nil` when `offset == .none` or components are invalid.
     static func fireDate(for reminder: Reminder, calendar: Calendar = .current) -> Date? {
         guard let components = fireDateComponents(for: reminder, calendar: calendar) else {
             return nil

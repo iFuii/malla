@@ -9,32 +9,28 @@
 import SwiftUI
 import UIKit
 
-/// Tokens visuais compartilhados pelas Views.
-///
-/// Camada **Interface Adapters / Controllers**. Só contém valores de apresentação;
-/// não conhece Entities, Use Cases nem SwiftData.
+/// Visual design tokens (colors, spacing, radii, and heights) shared across views.
 enum MallaTheme {
 
-    // MARK: Cores (Assets.xcassets/Colors)
+    // MARK: Colors (Assets.xcassets/Colors)
 
-    /// Verde escuro / petróleo.
+    /// Primary dark teal color.
     static let primary = Color("PrimaryColor")
 
-    /// Verde de ação.
+    /// Secondary action green color.
     static let secondary = Color("SecondaryColor")
 
-    /// Verde claro (campos, pílulas, período). Mesmo valor da "sálvia" do TravelChecklist.
+    /// Soft surface green used for fields, pills, and secondary containers.
     static let tertiary = Color("TertiaryColor")
 
-    /// Fundo da interface.
+    /// Main interface background color.
     static let background = Color("BackgroundColor")
 
-    // [NOVO] Tokens usados pelas telas de checklist/formulários.
-    /// Cor de destaque do catálogo de cores (banner de "Minhas Bagagens").
+    /// Accent color from the asset catalog.
     static let accent = Color("AccentColor")
-    /// "Sálvia": alias de `tertiary`, mantido porque o design nomeia essa cor assim.
+    /// Alias for ``tertiary`` matching the design specification naming.
     static let sage = tertiary
-    /// Vermelho de erro/alerta (mala pequena demais, falhas ao salvar).
+    /// Destructive/error highlight color.
     static let danger = Color(red: 0.65, green: 0.14, blue: 0.14)
 
     // MARK: Derivadas e do sistema
@@ -58,14 +54,14 @@ enum MallaTheme {
 
 extension Font {
 
-    /// Abhaya Libre Bold (títulos). Cai para a serifada do sistema se a fonte não estiver no projeto.
+    /// Abhaya Libre Bold display font with a system serif fallback.
     static func serif(_ size: CGFloat) -> Font {
         UIFont(name: "AbhayaLibre-Bold", size: size) != nil
             ? .custom("AbhayaLibre-Bold", size: size)
             : .system(size: size * 0.9, weight: .bold, design: .serif)
     }
 
-    /// Plus Jakarta Sans Medium (textos). Cai para a fonte do sistema se não estiver no projeto.
+    /// Plus Jakarta Sans Medium body font with a system font fallback.
     static func jakarta(_ size: CGFloat, weight: Font.Weight = .medium) -> Font {
         UIFont(name: "PlusJakartaSans-Medium", size: size) != nil
             ? .custom("PlusJakartaSans-Medium", size: size).weight(weight)

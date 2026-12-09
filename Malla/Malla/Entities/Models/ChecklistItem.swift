@@ -14,13 +14,15 @@
 
 import Foundation
 
+/// Pure domain template item produced by ``GenerateChecklistUseCase`` and evaluated by
+/// ``CalculateLuggageOccupationUseCase``.
 nonisolated struct ChecklistItem: Identifiable, Codable, Equatable, Sendable {
     var id: UUID
     var name: String
     var quantity: Int
     var isEssential: Bool
     var isChecked: Bool
-    /// Bagagem (Luggage.id) em que o item está.
+    /// Identifier of the luggage assigned to this item.
     var luggageID: UUID?
     /// Estimated unit volume in liters for catalog items, or `nil` when unknown.
     var unitLiters: Double?

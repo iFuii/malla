@@ -7,16 +7,7 @@
 import SwiftUI
 import TipKit
 
-/// Tela "Minhas Viagens".
-///
-/// [ALTERADO] Mesma tela do Felipe, agora com o visual aprovado e separação View × ViewModel:
-/// - A View só desenha e repassa intenções. Carregar, filtrar (motivo / "A fazer" × "Feitas") e
-///   excluir é do `TripListViewModel` (antes `TripListPresenter`).
-/// - `List` no lugar de `ScrollView + LazyVStack` para habilitar swipe (editar/excluir).
-/// - O card é o `CardTripComponent` do Leonardo, alimentado com `trip.ufPicture` (foto do estado
-///   de destino) e com a cidade de destino como título.
-/// - Atualiza ao voltar de qualquer tela empilhada (`tripPath.count == 0`) para refletir
-///   viagem criada/editada/concluída.
+/// Root screen of the Trips tab listing active and completed trips with filtering and swipe actions.
 struct TripListView: View {
     @State private var viewModel: TripListViewModel
     @Environment(Coordinator.self) private var coordinator
@@ -127,7 +118,7 @@ struct TripListView: View {
 }
 
 private extension View {
-    /// Linha de `List` sem separador/fundo, com a margem padrão do design.
+    /// Removes default `List` separators and backgrounds while applying the standard horizontal margin.
     func plainRow(bottom: CGFloat) -> some View {
         listRowInsets(EdgeInsets(top: 0, leading: MallaTheme.margin, bottom: bottom, trailing: MallaTheme.margin))
             .listRowSeparator(.hidden)
@@ -135,7 +126,7 @@ private extension View {
     }
 }
 private extension Image {
-    /// Ícone de swipe action colorido, sem o fundo circular do sistema.
+    /// Tinted SF Symbol image for swipe actions without the default circular backdrop.
     static func swipeIcon(_ name: String, color: UIColor) -> Image {
         let config = UIImage.SymbolConfiguration(pointSize: 26, weight: .semibold)
         let uiImage = UIImage(systemName: name, withConfiguration: config)!

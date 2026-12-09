@@ -3,27 +3,21 @@ import SwiftUI
 import UIKit
 import ImageIO
 
-/// Tela de abertura do app.
-///
-/// Camada Interface Adapters / Controllers.
-/// Puramente visual: não conhece presenters nem navegação.
-///
-/// Exibe um GIF diferente conforme a aparência do sistema,
-/// toca uma única vez e faz fade out ao terminar.
+/// Launch splash screen playing an appearance-aware animated GIF once before fading out.
 struct SplashView: View {
 
     @Environment(\.colorScheme) private var colorScheme
 
-    /// Duração do fade out ao final do GIF.
+    /// Duration of the fade-out animation after the GIF finishes playing.
     private let fadeDuration: Double = 0.5
 
-    /// Chamado depois que o fade out termina.
+    /// Callback invoked once the fade-out transition completes.
     var onFinished: (() -> Void)? = nil
 
     @State private var opacity: Double = 1
     @State private var didFinish = false
 
-    /// Seleciona o GIF conforme o tema atual.
+    /// Selects the light or dark splash GIF asset matching the active color scheme.
     private var gifName: String {
         colorScheme == .dark ? "splashDark" : "splash"
     }
@@ -68,8 +62,7 @@ struct SplashView: View {
 
 // MARK: - GIF animado
 
-/// Renderiza um GIF usando UIImageView.
-/// Toca uma única vez e congela no último frame.
+/// Renders a bundled GIF once in a `UIImageView` and holds the final frame upon completion.
 private struct AnimatedGIFView: UIViewRepresentable {
 
     let name: String
@@ -208,9 +201,7 @@ private enum GIFLoader {
         let duration: TimeInterval
     }
 
-    /// Carrega o GIF do bundle e devolve a animação,
-    /// o último frame e a duração total.
-
+    /// Loads a GIF from the main bundle and returns its animated image, final frame, and total duration.
     static func load(named name: String) -> Result? {
 
         guard

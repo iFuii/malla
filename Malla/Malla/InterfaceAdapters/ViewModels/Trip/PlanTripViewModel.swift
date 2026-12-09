@@ -50,7 +50,7 @@ final class PlanTripViewModel {
     private(set) var originCitiesError: String?
     private(set) var destinationCitiesError: String?
     
-    /// [NOVO] Toggle "Ida e volta" (ligado por padrão). Desligado = viagem só de ida.
+    /// Whether the trip is round-trip (`true` by default) or outbound-only (`false`).
     var isRoundTrip = true
 
     private(set) var availableLuggage: [Luggage] = []
@@ -410,9 +410,9 @@ final class PlanTripViewModel {
     
     // MARK: Lembretes
     
-    /// Adiciona um novo lembrete com o campo de nome inicialmente vazio e antecedência padrão.
+    /// Appends a new reminder with an empty title and the default lead time.
     ///
-    /// - Returns: O identificador único do lembrete recém-criado.
+    /// - Returns: The unique identifier of the newly created reminder.
     @discardableResult
     func addReminder() -> UUID {
         let id = UUID()
@@ -431,34 +431,34 @@ final class PlanTripViewModel {
         return id
     }
     
-    /// Remove um lembrete da lista pelo seu identificador.
+    /// Removes the reminder matching `id` from ``reminders``.
     ///
-    /// - Parameter id: Identificador único do lembrete a ser removido.
+    /// - Parameter id: Unique identifier of the reminder to remove.
     func removeReminder(_ id: UUID) { reminders.removeAll { $0.id == id } }
     
-    /// Atualiza o título de um lembrete existente durante a edição do formulário.
+    /// Updates the title of an existing reminder while editing the form.
     ///
     /// - Parameters:
-    ///   - id: Identificador único do lembrete a ser atualizado.
-    ///   - name: Novo nome digitado para o lembrete.
+    ///   - id: Unique identifier of the reminder to update.
+    ///   - name: New title typed by the user.
     func updateReminderName(id: UUID, name: String) {
         guard let index = reminders.firstIndex(where: { $0.id == id }) else { return }
         reminders[index].title = name
     }
     
-    /// Sanitiza o título de um lembrete existente ao finalizar a edição do campo.
+    /// Sanitizes the title of an existing reminder when its text field finishes editing.
     ///
-    /// - Parameter id: Identificador único do lembrete editado.
+    /// - Parameter id: Unique identifier of the edited reminder.
     func commitReminderName(id: UUID) {
         guard let index = reminders.firstIndex(where: { $0.id == id }) else { return }
         reminders[index].title = Self.sanitizeReminderName(reminders[index].title)
     }
     
-    /// Atualiza a antecedência do alerta de um lembrete existente e recalcula sua data/hora.
+    /// Updates a reminder's alert lead time and recalculates its scheduled date and time.
     ///
     /// - Parameters:
-    ///   - id: Identificador único do lembrete.
-    ///   - offset: Nova antecedência selecionada.
+    ///   - id: Unique identifier of the reminder.
+    ///   - offset: Newly selected alert offset.
     func setReminderOffset(_ id: UUID, _ offset: TripReminderOffset) {
         guard let index = reminders.firstIndex(where: { $0.id == id }) else { return }
         reminders[index].offset = offset
