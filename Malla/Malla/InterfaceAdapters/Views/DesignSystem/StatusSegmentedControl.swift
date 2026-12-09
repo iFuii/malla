@@ -22,7 +22,7 @@ struct StatusSegmentedControl: View {
             segment("Feitas", value: true)
         }
         .frame(height: 44)
-        .background(Capsule().fill(Color.unSelected))
+        .background(Capsule().fill(Color(.unSelected)))
     }
 
     private func segment(_ title: String, value: Bool) -> some View {
@@ -35,12 +35,12 @@ struct StatusSegmentedControl: View {
         } label: {
             Text(title)
                 .font(.jakarta(13, weight: .semibold))
-                .foregroundStyle(isOn ? Color.white : Color.titleNormal)
+                .foregroundStyle(isOn ? Color.white : MallaTheme.titleNormal)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background {
                     if isOn {
                         Capsule()
-                            .fill(.greenAny)
+                            .fill(Color(.greenAny))
                             .matchedGeometryEffect(id: "segment", in: namespace)
                     }
                 }

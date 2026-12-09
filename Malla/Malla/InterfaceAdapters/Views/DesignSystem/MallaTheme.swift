@@ -113,7 +113,7 @@ enum MallaTheme {
     ///
     /// Comes from the `cardColor` asset: white (`#FEFFFF`) in light mode and `#2F605C` in dark
     /// mode.
-    static let card = Color.card
+    static let card = Color(.card)
 
     /// Dimmed ``secondary`` (80% opacity) for captions and helper text.
     static let textSecondary = secondary.opacity(0.8)

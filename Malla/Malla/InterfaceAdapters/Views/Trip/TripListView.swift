@@ -65,28 +65,10 @@ struct TripListView: View {
                     .buttonStyle(.plain)
                     .plainRow(bottom: MallaTheme.itemSpacing)
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        Button(role: .destructive) { tripToDelete = trip } label: {
-                            Image.swipeIcon("trash", color: .systemRed)
-                        }
-                        .tint(.clear)
-
-                        Button { coordinator.push(.editTrip(trip.id)) } label: {
-                            Image.swipeIcon("pencil", color: .titleNormal)
-                        }
-                        .tint(.clear)
+                        swipeButtons(for: trip)
                     }
                     .contextMenu {
-                        Group {
-                            Button { coordinator.push(.editTrip(trip.id)) } label: {
-                                Label("Editar", systemImage: "pencil")
-                            }
-                            Button(role: .destructive) {
-                                tripToDelete = trip
-                            } label: {
-                                Label("Excluir", systemImage: "trash")
-                            }
-                        }
-                        .tint(nil)
+                        contextMenuButtons(for: trip)
                     }
                 }
             }
@@ -99,11 +81,60 @@ struct TripListView: View {
         .onChange(of: coordinator.tripPath.count) { _, count in
             if count == 0 { Task { await viewModel.loadTrips() } }
         }
-        .alert("Excluir viagem?", isPresented: Binding(get: { tripToDelete != nil }, set: { if !$0 { tripToDelete = nil } }), presenting: tripToDelete) { trip in
+        .alert("Excluir viagem?", isPresented: isDeleteAlertPresented, presenting: tripToDelete) { trip in
             Button("Excluir", role: .destructive) { Task { await viewModel.delete(trip) } }
             Button("Cancelar", role: .cancel) { }
         } message: { trip in
             Text("A viagem para \(trip.destination) será removida.")
+        }
+    }
+
+    // MARK: Row actions
+    //
+    // Kept outside `body` on purpose: a very large `List` expression makes the compiler give up
+    // with "unable to type-check this expression in reasonable time".
+
+    /// Color of the edit swipe icon. Typed explicitly so the compiler does not search for `.titleNormal`.
+    private static let editIconColor: UIColor = UIColor(named: "TitleNormal") ?? .label
+
+    private var isDeleteAlertPresented: Binding<Bool> {
+        Binding<Bool>(
+            get: { tripToDelete != nil },
+            set: { isPresented in
+                if !isPresented { tripToDelete = nil }
+            }
+        )
+    }
+
+    @ViewBuilder
+    private func swipeButtons(for trip: Trip) -> some View {
+        Button(role: .destructive) {
+            tripToDelete = trip
+        } label: {
+            Image.swipeIcon("trash", color: UIColor.systemRed)
+        }
+        .tint(.clear)
+
+        Button {
+            coordinator.push(.editTrip(trip.id))
+        } label: {
+            Image.swipeIcon("pencil", color: Self.editIconColor)
+        }
+        .tint(.clear)
+    }
+
+    @ViewBuilder
+    private func contextMenuButtons(for trip: Trip) -> some View {
+        Button {
+            coordinator.push(.editTrip(trip.id))
+        } label: {
+            Label("Editar", systemImage: "pencil")
+        }
+
+        Button(role: .destructive) {
+            tripToDelete = trip
+        } label: {
+            Label("Excluir", systemImage: "trash")
         }
     }
 
@@ -143,4 +174,3 @@ private extension Image {
         return Image(uiImage: uiImage)
     }
 }
-
