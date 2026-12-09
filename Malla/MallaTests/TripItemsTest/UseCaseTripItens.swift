@@ -19,33 +19,13 @@ private enum TestRepositoryError: Error, Equatable {
 @MainActor
 struct UseCaseTripItensTests {
 
-    private func makeSUT(luggageID: UUID = UUID()) -> (
+    private func makeSUT() -> (
         sut: CreateItemUseCase,
-        repository: MockTripItemsRepository,
-        luggageID: UUID
+        repository: MockTripItemsRepository
     ) {
         let repository = MockTripItemsRepository()
-        let sut = CreateItemUseCase(repository: repository, idLuggage: luggageID)
-        return (sut, repository, luggageID)
-    }
-
-    private func makeTrip() -> TripModel {
-        TripModel(
-            id: UUID(),
-            name: "Trip",
-            date: Date(),
-            UFPicture: .ac,
-            type: .freeTime,
-            duration: 10,
-            ufOrigin: .ac,
-            ufDestination: .al,
-            origin: "o",
-            destination: "d"
-        )
-    }
-
-    private func makeLuggage() -> TripLuggageModel {
-        TripLuggageModel(id: UUID(), name: "Mala", litersTotal: .s, trip: nil, itens: [])
+        let sut = CreateItemUseCase(repository: repository)
+        return (sut, repository)
     }
 
     private func makeRequest(
@@ -54,8 +34,9 @@ struct UseCaseTripItensTests {
         quantity: Int = 2,
         size: Double? = 2.0,
         isEssencial: Bool = false,
-        trip: TripModel? = nil,
-        luggage: TripLuggageModel? = nil
+        isReturn: Bool = false,
+        isCustom: Bool = false,
+        luggageID: UUID = UUID()
     ) -> CreateItemRequest {
         CreateItemRequest(
             id: id,
@@ -63,25 +44,26 @@ struct UseCaseTripItensTests {
             quantity: quantity,
             size: size,
             isEssencial: isEssencial,
-            trip: trip,
-            luggage: luggage
+            isReturn: isReturn,
+            isCustom: isCustom,
+            luggageID: luggageID
         )
     }
 
     @Test("It should create an item with trimmed name, preserve all fields, and call repository")
     func validItem() async throws {
-        let (sut, repository, luggageID) = makeSUT()
+        let (sut, repository) = makeSUT()
         let requestID = UUID()
-        let trip = makeTrip()
-        let luggage = makeLuggage()
+        let luggageID = UUID()
         let request = makeRequest(
             id: requestID,
             name: "  Camiseta  ",
             quantity: 3,
             size: 1.25,
             isEssencial: true,
-            trip: trip,
-            luggage: luggage
+            isReturn: true,
+            isCustom: true,
+            luggageID: luggageID
         )
 
         let response = try await sut.execute(request)
@@ -100,20 +82,20 @@ struct UseCaseTripItensTests {
         #expect(created.quantity == 3)
         #expect(created.size == 1.25)
         #expect(created.isEssencial == true)
-        #expect(created.trip?.id == trip.id)
-        #expect(created.luggage?.id == luggage.id)
+        #expect(created.isChecked == false)
+        #expect(created.isReturn == true)
+        #expect(created.isCustom == true)
+        #expect(created.luggageID == luggageID)
     }
 
     @Test("It should create an item when size is nil")
     func validItemWithNilSize() async throws {
-        let (sut, repository, _) = makeSUT()
+        let (sut, repository) = makeSUT()
         let request = makeRequest(
             name: "Documentos",
             quantity: 1,
             size: nil,
-            isEssencial: true,
-            trip: makeTrip(),
-            luggage: makeLuggage()
+            isEssencial: true
         )
 
         let response = try await sut.execute(request)
@@ -126,8 +108,8 @@ struct UseCaseTripItensTests {
 
     @Test("It should throw emptyName when name is empty and not call repository")
     func emptyName() async {
-        let (sut, repository, _) = makeSUT()
-        let request = makeRequest(name: "", trip: makeTrip(), luggage: makeLuggage())
+        let (sut, repository) = makeSUT()
+        let request = makeRequest(name: "")
 
         await #expect(throws: ItemsUseCaseError.emptyName) {
             try await sut.execute(request)
@@ -138,8 +120,8 @@ struct UseCaseTripItensTests {
 
     @Test("It should throw emptyName when name has only whitespace and not call repository")
     func whitespaceName() async {
-        let (sut, repository, _) = makeSUT()
-        let request = makeRequest(name: " \n\t ", trip: makeTrip(), luggage: makeLuggage())
+        let (sut, repository) = makeSUT()
+        let request = makeRequest(name: " \n\t ")
 
         await #expect(throws: ItemsUseCaseError.emptyName) {
             try await sut.execute(request)
@@ -150,8 +132,8 @@ struct UseCaseTripItensTests {
 
     @Test("It should throw invalidQuantity when quantity is zero and not call repository")
     func zeroQuantity() async {
-        let (sut, repository, _) = makeSUT()
-        let request = makeRequest(quantity: 0, trip: makeTrip(), luggage: makeLuggage())
+        let (sut, repository) = makeSUT()
+        let request = makeRequest(quantity: 0)
 
         await #expect(throws: ItemsUseCaseError.invalidQuantity) {
             try await sut.execute(request)
@@ -162,8 +144,8 @@ struct UseCaseTripItensTests {
 
     @Test("It should throw invalidQuantity when quantity is negative and not call repository")
     func negativeQuantity() async {
-        let (sut, repository, _) = makeSUT()
-        let request = makeRequest(quantity: -5, trip: makeTrip(), luggage: makeLuggage())
+        let (sut, repository) = makeSUT()
+        let request = makeRequest(quantity: -5)
 
         await #expect(throws: ItemsUseCaseError.invalidQuantity) {
             try await sut.execute(request)
@@ -172,34 +154,10 @@ struct UseCaseTripItensTests {
         #expect(repository.stored.isEmpty)
     }
 
-    @Test("It should throw emptyLuggage when luggage is nil and not call repository")
-    func nilLuggage() async {
-        let (sut, repository, _) = makeSUT()
-        let request = makeRequest(trip: makeTrip(), luggage: nil)
-
-        await #expect(throws: ItemsUseCaseError.emptyLuggage) {
-            try await sut.execute(request)
-        }
-        #expect(repository.createdItems.isEmpty)
-        #expect(repository.stored.isEmpty)
-    }
-
-    @Test("It should throw emptyTrip when trip is nil and not call repository")
-    func nilTrip() async {
-        let (sut, repository, _) = makeSUT()
-        let request = makeRequest(trip: nil, luggage: makeLuggage())
-
-        await #expect(throws: ItemsUseCaseError.emptyTrip) {
-            try await sut.execute(request)
-        }
-        #expect(repository.createdItems.isEmpty)
-        #expect(repository.stored.isEmpty)
-    }
-
-    @Test("It should validate name before quantity, luggage, and trip")
+    @Test("It should validate name before quantity")
     func validationPrecedence() async {
-        let (sut, repository, _) = makeSUT()
-        let request = makeRequest(name: " ", quantity: 0, trip: nil, luggage: nil)
+        let (sut, repository) = makeSUT()
+        let request = makeRequest(name: " ", quantity: 0)
 
         await #expect(throws: ItemsUseCaseError.emptyName) {
             try await sut.execute(request)
@@ -209,24 +167,22 @@ struct UseCaseTripItensTests {
 
     @Test("It should propagate domain errors thrown by repository")
     func propagatesRepositoryDomainError() async {
-        let (sut, repository, _) = makeSUT()
+        let (sut, repository) = makeSUT()
         repository.errorToThrow = ItemsUseCaseError.notFound
-        let request = makeRequest(trip: makeTrip(), luggage: makeLuggage())
 
         await #expect(throws: ItemsUseCaseError.notFound) {
-            try await sut.execute(request)
+            try await sut.execute(makeRequest())
         }
         #expect(repository.createdItems.isEmpty)
     }
 
     @Test("It should propagate unexpected errors thrown by repository")
     func propagatesRepositoryUnexpectedError() async {
-        let (sut, repository, _) = makeSUT()
+        let (sut, repository) = makeSUT()
         repository.errorToThrow = TestRepositoryError.persistenceFailure
-        let request = makeRequest(trip: makeTrip(), luggage: makeLuggage())
 
         await #expect(throws: TestRepositoryError.persistenceFailure) {
-            try await sut.execute(request)
+            try await sut.execute(makeRequest())
         }
     }
 }
@@ -247,8 +203,8 @@ struct DeleteTripItemUseCaseTests {
     func deleteSingleItemSuccess() async throws {
         let (sut, repository) = makeSUT()
         let luggageID = UUID()
-        let itemA = Items(name: "Escova", quantity: 1, isEssencial: true)
-        let itemB = Items(name: "Toalha", quantity: 1, isEssencial: false)
+        let itemA = Items(name: "Escova", quantity: 1, isEssencial: true, luggageID: luggageID)
+        let itemB = Items(name: "Toalha", quantity: 1, isEssencial: false, luggageID: luggageID)
         repository.seed([itemA, itemB])
 
         try await sut.deleteTripItem(itemIds: [itemA.id], luggege: luggageID)
@@ -263,8 +219,8 @@ struct DeleteTripItemUseCaseTests {
     func deleteMultipleItemsSuccess() async throws {
         let (sut, repository) = makeSUT()
         let luggageID = UUID()
-        let itemA = Items(name: "Camisa", quantity: 2, isEssencial: false)
-        let itemB = Items(name: "Calça", quantity: 1, isEssencial: false)
+        let itemA = Items(name: "Camisa", quantity: 2, isEssencial: false, luggageID: luggageID)
+        let itemB = Items(name: "Calça", quantity: 1, isEssencial: false, luggageID: luggageID)
         repository.seed([itemA, itemB])
 
         try await sut.deleteTripItem(itemIds: [itemA.id, itemB.id], luggege: luggageID)
@@ -331,26 +287,175 @@ struct GetTripItenUseCaseTests {
         return (sut, tripItemsRepository)
     }
 
-    @Test("It should delegate to tripItemsRepository.getItems(luggage:) and return stored items")
-    func getReturnsItemsForLuggage() async throws {
-        let (sut, tripItemsRepository) = makeSUT()
+    @Test("It should return empty array without calling repository when luggages is empty")
+    func getReturnsEmptyForEmptyLuggages() async throws {
+        let (sut, repository) = makeSUT()
+
+        let result = try await sut.get(luggages: [], isReturn: false)
+
+        #expect(result.isEmpty)
+        #expect(repository.getItemsByLuggageCalls.isEmpty)
+    }
+
+    @Test("It should delegate to repository filtering by luggages and leg")
+    func getReturnsFilteredItemsForLuggagesAndLeg() async throws {
+        let (sut, repository) = makeSUT()
         let luggageID = UUID()
-        let item = Items(name: "Camiseta", quantity: 2, size: 1.5, isEssencial: true)
-        tripItemsRepository.seed([item])
+        let outbound = Items(name: "Camiseta", quantity: 2, size: 1.5, isEssencial: true, isReturn: false, luggageID: luggageID)
+        let returning = Items(name: "Camiseta Volta", quantity: 2, size: 1.5, isEssencial: true, isReturn: true, luggageID: luggageID)
+        repository.seed([outbound, returning])
 
-        let result = try await sut.get(luggage: luggageID)
+        let outboundResult = try await sut.get(luggages: [luggageID], isReturn: false)
+        let returnResult = try await sut.get(luggages: [luggageID], isReturn: true)
 
-        #expect(result == [item])
-        #expect(tripItemsRepository.getItemsByLuggageCalls == [luggageID])
+        #expect(outboundResult == [outbound])
+        #expect(returnResult == [returning])
+        #expect(repository.getItemsByLuggageCalls.count == 2)
+        #expect(repository.getItemsByLuggageCalls[0].ids == [luggageID])
+        #expect(repository.getItemsByLuggageCalls[0].isReturn == false)
+        #expect(repository.getItemsByLuggageCalls[1].isReturn == true)
     }
 
     @Test("It should propagate unexpected errors from trip items repository")
     func getPropagatesUnexpectedRepositoryError() async {
-        let (sut, tripItemsRepository) = makeSUT()
-        tripItemsRepository.errorToThrow = TestRepositoryError.persistenceFailure
+        let (sut, repository) = makeSUT()
+        repository.errorToThrow = TestRepositoryError.persistenceFailure
 
         await #expect(throws: TestRepositoryError.persistenceFailure) {
-            try await sut.get(luggage: UUID())
+            try await sut.get(luggages: [UUID()], isReturn: false)
+        }
+    }
+}
+
+// MARK: - UpdateTripItemQuantityUseCase
+
+@Suite("UpdateTripItemQuantityUseCase")
+@MainActor
+struct UpdateTripItemQuantityUseCaseTests {
+
+    private func makeSUT() -> (sut: UpdateTripItemQuantityUseCase, repository: MockTripItemsRepository) {
+        let repository = MockTripItemsRepository()
+        let sut = UpdateTripItemQuantityUseCase(repository: repository)
+        return (sut, repository)
+    }
+
+    @Test("It should update quantity when value is positive")
+    func updatesPositiveQuantity() async throws {
+        let (sut, repository) = makeSUT()
+        let item = Items(name: "Meia", quantity: 1)
+        repository.seed([item])
+
+        try await sut.execute(id: item.id, quantity: 6)
+
+        #expect(repository.updatedCalls.count == 1)
+        #expect(repository.updatedCalls.first?.id == item.id)
+        #expect(repository.updatedCalls.first?.quantity == 6)
+        #expect(repository.stored.first?.quantity == 6)
+    }
+
+    @Test("It should throw invalidQuantity for zero or negative quantities without calling repository", arguments: [0, -1, -10])
+    func rejectsNonPositiveQuantity(invalidQuantity: Int) async {
+        let (sut, repository) = makeSUT()
+
+        await #expect(throws: ItemsUseCaseError.invalidQuantity) {
+            try await sut.execute(id: UUID(), quantity: invalidQuantity)
+        }
+        #expect(repository.updatedCalls.isEmpty)
+    }
+
+    @Test("It should propagate notFound error from repository")
+    func propagatesNotFound() async {
+        let (sut, repository) = makeSUT()
+        repository.errorToThrow = ItemsUseCaseError.notFound
+
+        await #expect(throws: ItemsUseCaseError.notFound) {
+            try await sut.execute(id: UUID(), quantity: 2)
+        }
+    }
+}
+
+// MARK: - UpdateTripItemCheckedUseCase
+
+@Suite("UpdateTripItemCheckedUseCase")
+@MainActor
+struct UpdateTripItemCheckedUseCaseTests {
+
+    private func makeSUT() -> (sut: UpdateTripItemCheckedUseCase, repository: MockTripItemsRepository) {
+        let repository = MockTripItemsRepository()
+        let sut = UpdateTripItemCheckedUseCase(repository: repository)
+        return (sut, repository)
+    }
+
+    @Test("It should persist checked and unchecked states through repository")
+    func updatesCheckedState() async throws {
+        let (sut, repository) = makeSUT()
+        let item = Items(name: "Passaporte", isChecked: false)
+        repository.seed([item])
+
+        try await sut.execute(id: item.id, isChecked: true)
+        #expect(repository.stored.first?.isChecked == true)
+
+        try await sut.execute(id: item.id, isChecked: false)
+        #expect(repository.stored.first?.isChecked == false)
+        #expect(repository.checkedCalls.count == 2)
+    }
+
+    @Test("It should propagate repository errors")
+    func propagatesRepositoryError() async {
+        let (sut, repository) = makeSUT()
+        repository.errorToThrow = ItemsUseCaseError.notFound
+
+        await #expect(throws: ItemsUseCaseError.notFound) {
+            try await sut.execute(id: UUID(), isChecked: true)
+        }
+    }
+}
+
+// MARK: - CloseOutboundItemsUseCase
+
+@Suite("CloseOutboundItemsUseCase")
+@MainActor
+struct CloseOutboundItemsUseCaseTests {
+
+    private func makeSUT() -> (sut: CloseOutboundItemsUseCase, repository: MockTripItemsRepository) {
+        let repository = MockTripItemsRepository()
+        let sut = CloseOutboundItemsUseCase(repository: repository)
+        return (sut, repository)
+    }
+
+    @Test("It should throw emptyLuggage when luggages is empty and not call repository")
+    func throwsWhenLuggagesEmpty() async {
+        let (sut, repository) = makeSUT()
+
+        await #expect(throws: ItemsUseCaseError.emptyLuggage) {
+            try await sut.execute(luggages: [])
+        }
+        #expect(repository.closedOutboundCalls.isEmpty)
+    }
+
+    @Test("It should copy outbound items to unchecked return items via repository")
+    func closesOutboundSuccessfully() async throws {
+        let (sut, repository) = makeSUT()
+        let luggageID = UUID()
+        let outbound = Items(name: "Camiseta", quantity: 3, isChecked: true, isReturn: false, luggageID: luggageID)
+        repository.seed([outbound])
+
+        try await sut.execute(luggages: [luggageID])
+
+        #expect(repository.closedOutboundCalls == [[luggageID]])
+        let returnItems = repository.stored.filter(\.isReturn)
+        #expect(returnItems.count == 1)
+        #expect(returnItems.first?.name == "Camiseta")
+        #expect(returnItems.first?.isChecked == false)
+    }
+
+    @Test("It should propagate repository errors")
+    func propagatesError() async {
+        let (sut, repository) = makeSUT()
+        repository.errorToThrow = TestRepositoryError.persistenceFailure
+
+        await #expect(throws: TestRepositoryError.persistenceFailure) {
+            try await sut.execute(luggages: [UUID()])
         }
     }
 }
