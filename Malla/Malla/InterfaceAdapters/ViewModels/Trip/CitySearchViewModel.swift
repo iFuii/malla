@@ -109,7 +109,7 @@ final class CitySearchViewModel {
                 guard !Task.isCancelled else { return }
                 indexedCities = []
                 results = []
-                errorMessage = "Não foi possível carregar as cidades. Digite manualmente abaixo."
+                errorMessage = "Não foi possível carregar as cidades."
             }
             isLoading = false
         }
