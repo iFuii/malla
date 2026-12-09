@@ -33,6 +33,18 @@ final class LuggageListViewModel {
     var showSuccessAlert: Bool = false
     /// Whether the error alert is visible.
     var showErrorAlert: Bool = false
+    /// Luggage item staged for deletion while the confirmation alert is displayed.
+    var luggageToDelete: Luggage?
+
+    /// Whether the delete confirmation alert is currently presented.
+    var isShowingDeleteConfirmation: Bool {
+        get { luggageToDelete != nil }
+        set {
+            if !newValue {
+                luggageToDelete = nil
+            }
+        }
+    }
 
     /// The luggage shown on screen.
     ///
@@ -61,6 +73,27 @@ final class LuggageListViewModel {
     init(delete: any DeleteLuggageInputBoundary, get: any GetLuggageInputBoundary) {
         self.deleteUseCase = delete
         self.getUseCase = get
+    }
+
+    /// Stages `luggage` for deletion so the view presents a confirmation alert before removing it.
+    ///
+    /// - Parameter luggage: The luggage item selected by the user for deletion.
+    func requestDelete(_ luggage: Luggage) {
+        luggageToDelete = luggage
+    }
+
+    /// Cancels the pending deletion and clears ``luggageToDelete`` without removing any item.
+    func cancelDelete() {
+        luggageToDelete = nil
+    }
+
+    /// Confirms deletion of ``luggageToDelete``, clears the pending state, and deletes the item.
+    ///
+    /// Does nothing when ``luggageToDelete`` is `nil`.
+    func confirmDelete() async {
+        guard let luggage = luggageToDelete else { return }
+        luggageToDelete = nil
+        await delete(luggage.id)
     }
 
     /// Deletes the luggage with the given identifier, updates the alert state, and reloads ``luggages``.

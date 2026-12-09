@@ -76,8 +76,17 @@ struct TripListView: View {
                         .tint(.clear)
                     }
                     .contextMenu {
-                        Button { coordinator.push(.editTrip(trip.id)) } label: { Label("Editar", systemImage: "pencil") }
-                        Button(role: .destructive) { tripToDelete = trip } label: { Label("Excluir", systemImage: "trash") }
+                        Group {
+                            Button { coordinator.push(.editTrip(trip.id)) } label: {
+                                Label("Editar", systemImage: "pencil")
+                            }
+                            Button(role: .destructive) {
+                                tripToDelete = trip
+                            } label: {
+                                Label("Excluir", systemImage: "trash")
+                            }
+                        }
+                        .tint(nil)
                     }
                 }
             }
