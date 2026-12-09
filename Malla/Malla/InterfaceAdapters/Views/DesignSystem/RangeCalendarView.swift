@@ -42,8 +42,9 @@ struct RangeCalendarView: View {
     private var days: [Date?] {
         guard let range = cal.range(of: .day, in: .month, for: month) else { return [] }
         let lead = (cal.component(.weekday, from: month) - cal.firstWeekday + 7) % 7
-        return Array(repeating: nil, count: lead)
-            + range.compactMap { cal.date(byAdding: .day, value: $0 - 1, to: month) }
+        let leading: [Date?] = Array(repeating: nil, count: lead)
+        let monthDays: [Date?] = range.compactMap { cal.date(byAdding: .day, value: $0 - 1, to: month) }
+        return leading + monthDays
     }
 
     private static let monthTitleFormatter: DateFormatter = {
@@ -56,69 +57,93 @@ struct RangeCalendarView: View {
         Self.monthTitleFormatter.string(from: month).capitalized
     }
 
+    /// Weekday labels use a lighter tone of the title color.
+    private let weekdayColor: Color = MallaTheme.titleNormal.opacity(0.9)
+
+    private let gridColumns: [GridItem] = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
+
+    // The body is split into small pieces so the compiler can type-check each one quickly.
     var body: some View {
         VStack(spacing: 10) {
-            HStack {
-                Text(monthTitle)
-                    .font(.system(size: 16, weight: .semibold))
-
-                Spacer()
-
-                Button { shift(-1) } label: {
-                    Image(systemName: "chevron.left").frame(width: 32, height: 32)
-                }
-                .accessibilityLabel("Mês anterior")
-
-                Button { shift(1) } label: {
-                    Image(systemName: "chevron.right").frame(width: 32, height: 32)
-                }
-                .accessibilityLabel("Próximo mês")
-            }
-            .foregroundStyle(MallaTheme.primary)
-
-            HStack(spacing: 0) {
-                ForEach(weekdays, id: \.self) {
-                    Text($0)
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(Color.gray.opacity(0.6))
-                        .frame(maxWidth: .infinity)
-                }
-            }
-
-            LazyVGrid(
-                columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7),
-                spacing: 4
-            ) {
-                ForEach(Array(days.enumerated()), id: \.offset) { _, date in
-                    if let date {
-                        cell(date)
-                    } else {
-                        Color.clear.frame(height: 38)
-                    }
-                }
-            }
+            header
+            weekdayRow
+            daysGrid
         }
         .padding(MallaTheme.margin)
         .background(RoundedRectangle(cornerRadius: MallaTheme.cardRadius).fill(MallaTheme.card))
     }
 
+    private var header: some View {
+        HStack {
+            Text(monthTitle)
+                .font(.system(size: 16, weight: .semibold))
+
+            Spacer()
+
+            Button { shift(-1) } label: {
+                Image(systemName: "chevron.left").frame(width: 32, height: 32)
+            }
+            .accessibilityLabel("Mês anterior")
+
+            Button { shift(1) } label: {
+                Image(systemName: "chevron.right").frame(width: 32, height: 32)
+            }
+            .accessibilityLabel("Próximo mês")
+        }
+        .foregroundStyle(MallaTheme.titleNormal)
+    }
+
+    private var weekdayRow: some View {
+        HStack(spacing: 0) {
+            ForEach(weekdays, id: \.self) { symbol in
+                weekdayLabel(symbol)
+            }
+        }
+    }
+
+    private func weekdayLabel(_ symbol: String) -> some View {
+        Text(symbol)
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(weekdayColor)
+            .frame(maxWidth: .infinity)
+    }
+
+    private var daysGrid: some View {
+        LazyVGrid(columns: gridColumns, spacing: 4) {
+            ForEach(Array(days.enumerated()), id: \.offset) { entry in
+                dayCell(entry.element)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func dayCell(_ date: Date?) -> some View {
+        if let date {
+            cell(date)
+        } else {
+            Color.clear.frame(height: 38)
+        }
+    }
+
     private func cell(_ date: Date) -> some View {
         let isEdge = isSame(date, start) || isSame(date, end)
         let isToday = cal.isDateInToday(date)
+        let dayNumber = cal.component(.day, from: date)
+        let textColor: Color = isEdge ? Color.white : MallaTheme.tertiaryText
 
         return Button { select(date) } label: {
             ZStack {
                 rangeBackground(date)
 
                 if isEdge {
-                    Circle().fill(MallaTheme.primary)
+                    Circle().fill(MallaTheme.secondaryText)
                 } else if isToday {
                     Circle().fill(MallaTheme.tertiary.opacity(0.6))
                 }
 
-                Text("\(cal.component(.day, from: date))")
+                Text("\(dayNumber)")
                     .font(.system(size: 16, weight: isEdge ? .semibold : .regular))
-                    .foregroundStyle(isEdge ? Color.white : MallaTheme.primary)
+                    .foregroundStyle(textColor)
             }
             .frame(height: 38)
         }

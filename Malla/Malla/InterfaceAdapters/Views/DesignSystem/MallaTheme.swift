@@ -1,4 +1,4 @@
- //  Created by Felipe Colares Cardoso on 03/12/26.
+//  Created by Felipe Colares Cardoso on 03/12/26.
 //
 //  MallaTheme.swift
 //  Malla
@@ -9,59 +9,173 @@
 import SwiftUI
 import UIKit
 
-/// Visual design tokens (colors, spacing, radii, and heights) shared across views.
+/// Visual tokens shared by the views: colors, dimensions and (through the `Font` extension)
+/// typography.
+///
+/// This type belongs to the **Interface Adapters / Controllers** layer. It only holds
+/// presentation values and knows nothing about Entities, Use Cases or SwiftData.
+///
+/// ## Colors and appearance
+///
+/// Most colors come from color sets in `Assets.xcassets/Colors`, so each one defines its own
+/// light and dark value. Prefer these tokens over fixed colors (`.white`, `.black`) so the screens
+/// follow the system appearance.
+///
+/// - Important: `Color("Name")` does not fail at build time when a color set is missing; the color
+///   silently renders as clear. Keep the names below in sync with the asset catalog.
 enum MallaTheme {
 
     // MARK: Colors (Assets.xcassets/Colors)
 
-    /// Primary dark teal color.
+    /// Dark green / petrol: the brand's main text and icon color.
+    ///
+    /// Light mode `#002B34`, dark mode `#2F605C`.
+    ///
+    /// - Important: In dark mode this is the same color as the card fill (``card``), so text drawn
+    ///   with it on a card becomes hard to read. Prefer ``titleNormal`` there.
     static let primary = Color("PrimaryColor")
 
-    /// Secondary action green color.
+    /// Action green: secondary text such as subtitles.
+    ///
+    /// Light mode `#2F605C`, dark mode `#B6CBB1` (it flips to a light tone to keep contrast).
     static let secondary = Color("SecondaryColor")
 
-    /// Soft surface green used for fields, pills, and secondary containers.
+    /// Secondary text that must contrast with ``secondary`` surfaces.
+    ///
+    /// Light mode `#2F605C`, dark mode `#002B34`. Used for the selected-day marker in the range
+    /// calendar.
+    static let secondaryText = Color("SecondaryText")
+
+    /// Main title color that adapts to the appearance.
+    ///
+    /// Near-black (`#1C1C1E`) in light mode and white (`#FEFFFF`) in dark mode. Also used as the
+    /// fill of the "My Trips" banner, always paired with ``titleInvert`` for its text.
+    static let titleNormal = Color("TitleNormal")
+
+    /// The opposite of ``titleNormal``: white (`#FEFFFF`) in light mode and near-black
+    /// (`#1C1C1E`) in dark mode.
+    ///
+    /// Use it for text drawn on a surface filled with ``titleNormal``.
+    static let titleInvert = Color("TitleInvert")
+
+    /// Dark green used for emphasis.
+    ///
+    /// - Important: The `DarkGreen` color set was not found in the project's asset catalog.
+    ///   Without it, this color fails silently at runtime instead of at build time.
+    static let DarkGreen = Color("DarkGreen")
+
+    /// Green used for screen header actions, such as the "new luggage" button in "My Luggage".
+    ///
+    /// - Important: The `TitleGreen` color set was not found in the project's asset catalog.
+    ///   Without it, this color fails silently at runtime instead of at build time.
+    static let TitleGreen = Color("TitleGreen")
+
+    /// Light green for fields, pills and the trip period.
+    ///
+    /// Light mode `#B6CBB1`, dark mode `#ADC2A8`. It is the same value as the "sage" color of the
+    /// TravelChecklist; see ``sage``.
     static let tertiary = Color("TertiaryColor")
 
-    /// Main interface background color.
+    /// Text color placed on ``tertiary`` surfaces.
+    ///
+    /// It reads the `TitleNormal` asset, so it is identical to ``titleNormal``. Used for the days
+    /// of the range calendar.
+    static let tertiaryText = Color("TitleNormal")
+
+    /// Card fill in the tertiary green family.
+    ///
+    /// Light mode `#B6CBB1`, dark mode `#92A88D` (slightly darker than ``tertiary`` in dark mode).
+    static let tertiaryCard = Color("TertiaryCard")
+
+    /// Background of the interface.
+    ///
+    /// Light mode `#F9F8F4` (off-white), dark mode `#002B34` (petrol).
     static let background = Color("BackgroundColor")
 
-    /// Accent color from the asset catalog.
+    // [NOVO] Tokens used by the checklist and form screens.
+
+    /// Highlight color from the color catalog, used by the "My Luggage" banner.
+    ///
+    /// The same light blue (`#B4DCE6`) in both light and dark mode.
     static let accent = Color("AccentColor")
-    /// Alias for ``tertiary`` matching the design specification naming.
+
+    /// "Sage": an alias of ``tertiary``, kept because the design names this color that way.
     static let sage = tertiary
-    /// Destructive/error highlight color.
+
+    /// Error and alert red (luggage too small, save failures).
+    ///
+    /// A fixed color (`rgb(0.65, 0.14, 0.14)`) that does not change with the appearance.
     static let danger = Color(red: 0.65, green: 0.14, blue: 0.14)
 
-    // MARK: Derivadas e do sistema
+    // MARK: Derived and system colors
 
-    static let card = Color.white
+    /// Fill of cards and pill-shaped rows.
+    ///
+    /// Comes from the `cardColor` asset: white (`#FEFFFF`) in light mode and `#2F605C` in dark
+    /// mode.
+    static let card = Color(.card)
+
+    /// Dimmed ``secondary`` (80% opacity) for captions and helper text.
     static let textSecondary = secondary.opacity(0.8)
+
+    /// The "add" action green (the `+` icons), taken from the system so it adapts to the
+    /// appearance and accessibility settings.
     static let add = Color(uiColor: .systemGreen)
+
+    /// The "remove" action red (delete buttons), taken from the system so it adapts to the
+    /// appearance and accessibility settings.
     static let remove = Color(uiColor: .systemRed)
 
-    // MARK: Dimensões
+    // MARK: Dimensions
 
+    /// Horizontal screen margin and inner horizontal padding of rows and cards, in points.
     static let margin: CGFloat = 16
+
+    /// Vertical space between the main sections of a screen, in points.
     static let sectionSpacing: CGFloat = 28
+
+    /// Vertical space between items inside a section (cards, list entries), in points.
     static let itemSpacing: CGFloat = 12
+
+    /// Corner radius of cards, in points.
     static let cardRadius: CGFloat = 24
+
+    /// Corner radius of text fields and small panels, in points.
     static let fieldRadius: CGFloat = 12
+
+    /// Height of the primary action button, in points.
     static let buttonHeight: CGFloat = 50
+
+    /// Minimum height of pill-shaped rows (add rows, selected luggage, settings rows), in points.
     static let rowHeight: CGFloat = 52
+
+    /// Height of text input fields, in points.
     static let fieldHeight: CGFloat = 48
 }
 
 extension Font {
 
-    /// Abhaya Libre Bold display font with a system serif fallback.
+    /// Abhaya Libre Bold, used for titles.
+    ///
+    /// Falls back to the system serif font (bold, at 90% of the size) when the font is not
+    /// included in the project, so the screens still render.
+    ///
+    /// - Parameter size: The font size in points.
+    /// - Returns: The custom font when available, otherwise a system serif font.
     static func serif(_ size: CGFloat) -> Font {
         UIFont(name: "AbhayaLibre-Bold", size: size) != nil
             ? .custom("AbhayaLibre-Bold", size: size)
             : .system(size: size * 0.9, weight: .bold, design: .serif)
     }
 
-    /// Plus Jakarta Sans Medium body font with a system font fallback.
+    /// Plus Jakarta Sans Medium, used for body text.
+    ///
+    /// Falls back to the system font when the font is not included in the project.
+    ///
+    /// - Parameters:
+    ///   - size: The font size in points.
+    ///   - weight: The weight applied on top of the font. Defaults to `.medium`.
+    /// - Returns: The custom font when available, otherwise the system font.
     static func jakarta(_ size: CGFloat, weight: Font.Weight = .medium) -> Font {
         UIFont(name: "PlusJakartaSans-Medium", size: size) != nil
             ? .custom("PlusJakartaSans-Medium", size: size).weight(weight)

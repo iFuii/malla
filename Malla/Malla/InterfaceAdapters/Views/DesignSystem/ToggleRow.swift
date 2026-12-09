@@ -20,7 +20,7 @@ struct ToggleRow: View {
         Toggle(isOn: $isOn) {
             Text(title)
                 .font(.jakarta(14))
-                .foregroundStyle(MallaTheme.primary)
+                .foregroundStyle(MallaTheme.secondary)
         }
         .tint(MallaTheme.add)
         .padding(.horizontal, MallaTheme.margin)

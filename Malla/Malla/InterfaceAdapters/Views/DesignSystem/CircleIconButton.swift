@@ -17,7 +17,7 @@ struct CircleIconButton: View {
     var body: some View {
         Image(systemName: systemName)
             .font(.system(size: 17, weight: .medium))
-            .foregroundStyle(MallaTheme.primary)
+            .foregroundStyle(Color(.cardColorInvert))
             .frame(width: 44, height: 44)
             .contentShape(Circle())
             .glassSurface(in: Circle())

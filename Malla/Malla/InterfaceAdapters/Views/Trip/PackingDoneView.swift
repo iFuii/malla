@@ -30,12 +30,12 @@ struct PackingDoneView: View {
 
             Text("Boa Viagem!")
                 .font(.serif(30))
-                .foregroundStyle(MallaTheme.primary)
+                .foregroundStyle(MallaTheme.TitleGreen)
                 .padding(.top, 28)
 
             Text("Quando chegar a hora de voltar, vamos lembrar você dos itens que precisa levar para não deixar nada para trás!")
                 .font(.jakarta(14))
-                .foregroundStyle(MallaTheme.primary)
+                .foregroundStyle(MallaTheme.TitleGreen)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 40)
                 .padding(.top, 12)
