@@ -53,6 +53,12 @@ final class PlanTripViewModel {
     /// Recurrence choice shown in the trip repetition picker.
     var repeatChoice: TripRepeatChoice = .never
     
+    /// Whether the "Ida e volta" toggle should be shown.
+    ///
+    /// Only same-day trips offer the choice: longer trips are always round trips, so the control
+    /// would have nothing to decide.
+    var showsRoundTripToggle: Bool { duration == 1 }
+    
     private(set) var originCities: [Municipality] = []
     private(set) var destinationCities: [Municipality] = []
     private(set) var filteredOriginCities: [Municipality] = []
