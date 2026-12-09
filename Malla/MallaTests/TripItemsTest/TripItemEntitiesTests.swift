@@ -22,22 +22,33 @@ struct TripItemEntitiesTests {
         #expect(defaultItem.quantity == 1)
         #expect(defaultItem.size == nil)
         #expect(defaultItem.isEssencial == false)
-        #expect(defaultItem.trip == nil)
-        #expect(defaultItem.luggage == nil)
+        #expect(defaultItem.isChecked == false)
+        #expect(defaultItem.isReturn == false)
+        #expect(defaultItem.isCustom == false)
+        #expect(defaultItem.luggageID == nil)
 
         let id = UUID()
+        let luggageID = UUID()
         let fullItem = Items(
             id: id,
             name: "Casaco",
             quantity: 2,
             size: 3.5,
-            isEssencial: true
+            isEssencial: true,
+            isChecked: true,
+            isReturn: true,
+            isCustom: true,
+            luggageID: luggageID
         )
         #expect(fullItem.id == id)
         #expect(fullItem.name == "Casaco")
         #expect(fullItem.quantity == 2)
         #expect(fullItem.size == 3.5)
         #expect(fullItem.isEssencial == true)
+        #expect(fullItem.isChecked == true)
+        #expect(fullItem.isReturn == true)
+        #expect(fullItem.isCustom == true)
+        #expect(fullItem.luggageID == luggageID)
     }
 
     @Test("Items conforms to Equatable comparing all fields")

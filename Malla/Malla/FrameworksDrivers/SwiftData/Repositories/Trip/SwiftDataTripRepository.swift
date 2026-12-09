@@ -8,16 +8,14 @@
 import Foundation
 import SwiftData
 
-/// [ALTERADO] Base do Júlio (mesmos 4 métodos do protocolo `TripRepository`).
-/// O que mudou e por quê:
-/// - CORREÇÃO (id): `get()` e `update()` criavam `Trip(...)` sem passar o `id` do model. Como o
-///   `init` antigo gerava um UUID novo, a entidade devolvida nunca batia com o registro salvo.
-///   Agora o id do model é repassado (`makeEntity(from:)`).
-/// - O mapeamento model ⇄ entidade foi centralizado em 3 funções privadas (`makeModel`, `apply`,
-///   `makeEntity`) para `create` e `update` não duplicarem 10 linhas cada.
-/// - `create`/`update` agora também persistem lembretes, bagagens (`luggageIDs`), checklist de
-///   ida/volta e `isReturnCompleted` — necessários para o fluxo Planejar Viagem → Checklist.
-/// - `update` devolve a entidade recebida (antes devolvia uma cópia com id novo).
+/// SwiftData implementation of ``TripRepository``.
+///
+/// [CHANGED] The checklist is no longer written here. `checklistData` and `returnChecklistData`
+/// were removed from ``TripModel`` — the items are rows in ``TripItemModel``, handled by
+/// ``TripItemsRepository`` — so saving a trip no longer rewrites the whole checklist as JSON.
+///
+/// The mapping model ⇄ entity stays centralised in `makeModel`, `apply` and `makeEntity`, and
+/// `create`/`update` keep persisting reminders, luggage and `isReturnCompleted`.
 @ModelActor
 actor SwiftDataTripRepository: TripRepository {
 
@@ -68,7 +66,7 @@ actor SwiftDataTripRepository: TripRepository {
         return try modelContext.fetch(descriptor).map(makeEntity(from:))
     }
 
-    // MARK: Mapeamento model ⇄ entidade
+    // MARK: Model ⇄ entity mapping
 
     private func makeModel(from trip: Trip) -> TripModel {
         let model = TripModel(
@@ -84,8 +82,6 @@ actor SwiftDataTripRepository: TripRepository {
             ufDestination: trip.ufDestination,
             origin: trip.origin,
             destination: trip.destination,
-            checklistData: try? JSONEncoder().encode(trip.items),
-            returnChecklistData: trip.returnItems.flatMap { try? JSONEncoder().encode($0) },
             isReturnCompleted: trip.isReturnCompleted,
             isRoundTrip: trip.isRoundTrip
         )
@@ -105,8 +101,6 @@ actor SwiftDataTripRepository: TripRepository {
         model.origin = trip.origin
         model.destination = trip.destination
         model.luggage = trip.luggageIDs
-        model.checklistData = try? JSONEncoder().encode(trip.items)
-        model.returnChecklistData = trip.returnItems.flatMap { try? JSONEncoder().encode($0) }
         model.isReturnCompleted = trip.isReturnCompleted
         model.isRoundTrip = trip.isRoundTrip
     }
@@ -136,21 +130,15 @@ actor SwiftDataTripRepository: TripRepository {
                     offset: reminder.offsetRawValue.flatMap(TripReminderOffset.init(rawValue:))
                 )
             },
-            items: model.checklistData.flatMap {
-                try? JSONDecoder().decode([ChecklistItem].self, from: $0)
-            } ?? [],
-            returnItems: model.returnChecklistData.flatMap {
-                try? JSONDecoder().decode([ChecklistItem].self, from: $0)
-            },
             isReturnCompleted: model.isReturnCompleted ?? false,
             isRoundTrip: model.isRoundTrip ?? true
         )
     }
 
-    // MARK: Lembretes
+    // MARK: Reminders
 
-    /// Deixa os lembretes do model iguais aos da entidade: remove os que saíram, atualiza os que
-    /// continuam e cria os novos.
+    /// Makes the stored reminders match the entity ones: removes the ones that are gone, updates
+    /// the ones that remain and creates the new ones.
     private func synchronizeReminders(_ reminders: [Reminder], for trip: TripModel) {
         let requestedIDs = Set(reminders.map(\.id))
         let current = trip.reminders ?? []

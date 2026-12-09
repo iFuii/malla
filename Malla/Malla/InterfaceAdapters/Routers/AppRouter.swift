@@ -57,6 +57,11 @@ enum AppRouter: Hashable, Identifiable {
     ///
     /// - Parameter tripID: The unique identifier of the trip that owns the luggage.
     case createTripLuggage(UUID)
+
+    /// The items list screen for a specific luggage.
+    ///
+    /// - Parameter luggageID: The unique identifier of the luggage whose items are managed.
+    case tripItems(UUID)
     
     /// A stable string representation of the route used to satisfy `Identifiable`.
     var id: String {

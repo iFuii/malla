@@ -69,6 +69,9 @@ final class PlanTripViewModel {
     private let updateTrip: any UpdateTripInputBoundary
     private let getLuggage: any GetLuggageInputBoundary
     private let getCities: any GetCitiesInputBoundary
+    private let createTripItem: (any CreateItemInputBoundary)?
+    private let getTripItems: (any GetTripItenBoundary)?
+    private let deleteTripItem: (any DeleteTripItemBoundary)?
     private let generateChecklist: GenerateChecklistUseCase
     private let estimateLuggage: EstimateLuggageUseCase
     
@@ -77,6 +80,20 @@ final class PlanTripViewModel {
     private var originFetchTask: Task<Void, Never>?
     private var destinationFetchTask: Task<Void, Never>?
     
+    /// Creates the trip planning view model.
+    ///
+    /// - Parameters:
+    ///   - tripID: Existing trip identifier when editing, or `nil` when creating a new trip.
+    ///   - getTrips: Boundary used to fetch existing trips.
+    ///   - createTrip: Boundary used to persist new trips.
+    ///   - updateTrip: Boundary used to update existing trips.
+    ///   - getLuggage: Boundary used to list registered luggages.
+    ///   - getCities: Boundary used to fetch municipalities by state.
+    ///   - createTripItem: Optional boundary used to persist default generated checklist items.
+    ///   - getTripItems: Optional boundary used to inspect existing checklist items before regeneration.
+    ///   - deleteTripItem: Optional boundary used to replace previously generated default items.
+    ///   - generateChecklist: Pure use case generating default essential and extra checklist items.
+    ///   - estimateLuggage: Pure use case estimating luggage capacity fit.
     init(
         tripID: UUID?,
         getTrips: any GetTripInputBoudary,
@@ -84,6 +101,9 @@ final class PlanTripViewModel {
         updateTrip: any UpdateTripInputBoundary,
         getLuggage: any GetLuggageInputBoundary,
         getCities: any GetCitiesInputBoundary,
+        createTripItem: (any CreateItemInputBoundary)? = nil,
+        getTripItems: (any GetTripItenBoundary)? = nil,
+        deleteTripItem: (any DeleteTripItemBoundary)? = nil,
         generateChecklist: GenerateChecklistUseCase = GenerateChecklistUseCase(),
         estimateLuggage: EstimateLuggageUseCase = EstimateLuggageUseCase()
     ) {
@@ -93,6 +113,9 @@ final class PlanTripViewModel {
         self.updateTrip = updateTrip
         self.getLuggage = getLuggage
         self.getCities = getCities
+        self.createTripItem = createTripItem
+        self.getTripItems = getTripItems
+        self.deleteTripItem = deleteTripItem
         self.generateChecklist = generateChecklist
         self.estimateLuggage = estimateLuggage
         self.state = tripID == nil ? .ready : .loading
@@ -318,9 +341,17 @@ final class PlanTripViewModel {
     
     var isEditing: Bool { tripID != nil }
     
+    /// Inclusive number of travel days derived from ``startDate`` and ``endDate``.
+    ///
+    /// Normalizes both dates to the start of their calendar day so same-day trips, single-day
+    /// trips, and trips crossing midnight compute accurate day counts (minimum `1`).
     var duration: Int {
         guard let startDate, let endDate else { return 1 }
-        return max((Calendar.current.dateComponents([.day], from: startDate, to: endDate).day ?? 0) + 1, 1)
+        let calendar = Calendar.current
+        let startDay = calendar.startOfDay(for: startDate)
+        let endDay = calendar.startOfDay(for: endDate)
+        let dayDiff = calendar.dateComponents([.day], from: startDay, to: endDay).day ?? 0
+        return max(dayDiff + 1, 1)
     }
     
     var selectedBags: [Luggage] {
@@ -426,6 +457,14 @@ final class PlanTripViewModel {
     
     // MARK: Salvar
     
+    /// Saves the trip and generates (or regenerates) its default essential and extra checklist items.
+    ///
+    /// When creating a new trip, default catalog items scaled by ``duration`` are persisted to the
+    /// selected luggages. When editing an open trip whose dates, duration, purpose, or luggages
+    /// changed, previously generated non-custom items are replaced while preserving user-added
+    /// custom items. Persistence errors are surfaced via ``errorMessage`` and never swallowed.
+    ///
+    /// - Returns: The persisted ``Trip`` on success, or `nil` when validation or persistence fails.
     func generateList() async -> Trip? {
         guard isValid, let startDate, let type, let originUF, let destinationUF else { return nil }
         errorMessage = nil
@@ -438,7 +477,7 @@ final class PlanTripViewModel {
         let oldDate = trip.date
         let oldDuration = trip.duration
         let oldType = trip.type
-        
+
         let cleanDestination = destination.trimmingCharacters(in: .whitespacesAndNewlines)
         trip.name = cleanDestination
         trip.origin = origin.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -464,33 +503,77 @@ final class PlanTripViewModel {
         }
         trip.recurrence = recurrence(for: repeatChoice, date: startDate)
         
-        let needsRegeneration = existing == nil || oldLuggage != trip.luggageIDs || oldDate != startDate
-        || oldDuration != duration || oldType != type
-        
-        if existing == nil {
-            trip.items = generateChecklist.execute(for: trip)
-        } else if trip.returnItems != nil {
-            let validIDs = Set(trip.luggageIDs)
-            trip.returnItems = trip.returnItems?.map { item in
-                var copy = item
-                if let luggageID = copy.luggageID, !validIDs.contains(luggageID) {
-                    copy.luggageID = trip.luggageIDs.first
-                }
-                return copy
-            }
-        } else if needsRegeneration {
-            trip.items = generateChecklist.execute(for: trip)
-        }
-        
+        let needsRegeneration = existing == nil
+            || oldLuggage != trip.luggageIDs
+            || oldDate != startDate
+            || oldDuration != duration
+            || oldType != type
+
         do {
-            if existing == nil { try await createTrip.createTrip(trip) }
-            else { try await updateTrip.updateTrip(trip) }
+            if existing == nil {
+                try await createTrip.createTrip(trip)
+                try await persistGeneratedChecklist(for: trip, replacingItemsIn: trip.luggageIDs)
+            } else {
+                try await updateTrip.updateTrip(trip)
+                if needsRegeneration {
+                    let affectedLuggages = Array(Set(oldLuggage + trip.luggageIDs))
+                    let existingReturn = try await getTripItems?.get(luggages: affectedLuggages, isReturn: true) ?? []
+                    if existingReturn.isEmpty {
+                        try await persistGeneratedChecklist(for: trip, replacingItemsIn: affectedLuggages)
+                    }
+                }
+            }
             return trip
         } catch {
-            errorMessage = (error as? TripError)?.errorDescription
-            ?? "Não foi possível salvar a viagem. Tente novamente."
+            errorMessage = message(for: error)
             return nil
         }
+    }
+
+    /// Persists the default checklist generated for `trip`, replacing any existing non-custom
+    /// outbound catalog items in `luggageIDs` so luggage reuse and trip edits never duplicate items.
+    private func persistGeneratedChecklist(for trip: Trip, replacingItemsIn luggageIDs: [UUID]) async throws {
+        guard let createTripItem else { return }
+
+        if let getTripItems, let deleteTripItem, !luggageIDs.isEmpty {
+            let existingOutbound = try await getTripItems.get(luggages: luggageIDs, isReturn: false)
+            let defaultItemsByLuggage = Dictionary(
+                grouping: existingOutbound.filter { !$0.isCustom && $0.luggageID != nil },
+                by: { $0.luggageID! }
+            )
+            for (luggageID, itemsToRemove) in defaultItemsByLuggage {
+                try await deleteTripItem.deleteTripItem(
+                    itemIds: itemsToRemove.map(\.id),
+                    luggege: luggageID
+                )
+            }
+        }
+
+        for generated in generateChecklist.execute(for: trip) {
+            guard let luggageID = generated.luggageID ?? trip.luggageIDs.first else { continue }
+            _ = try await createTripItem.execute(
+                CreateItemRequest(
+                    id: generated.id,
+                    name: generated.name,
+                    quantity: generated.quantity,
+                    size: generated.unitLiters,
+                    isEssencial: generated.isEssential,
+                    isReturn: false,
+                    isCustom: false,
+                    luggageID: luggageID
+                )
+            )
+        }
+    }
+
+    private func message(for error: any Error) -> String {
+        if let tripError = error as? TripError, let description = tripError.errorDescription {
+            return description
+        }
+        if error is ItemsUseCaseError {
+            return "Não foi possível gerar os itens da lista. Tente novamente."
+        }
+        return "Não foi possível salvar a viagem. Tente novamente."
     }
     
     private func recurrence(for choice: TripRepeatChoice, date: Date) -> RecurrenceModel? {

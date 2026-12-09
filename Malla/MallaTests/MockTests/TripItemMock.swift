@@ -16,7 +16,9 @@ final class TripItemMock {
         let schema = Schema([
             TripItemModel.self,
             TripLuggageModel.self,
-            TripModel.self
+            LuggageModel.self,
+            TripModel.self,
+            ReminderModel.self
         ])
         let configuration = ModelConfiguration(isStoredInMemoryOnly: true)
         let container = try ModelContainer(for: schema, configurations: [configuration])
@@ -65,13 +67,35 @@ final class TripItemMock {
 
     @MainActor
     @discardableResult
+    func seedRegisteredLuggage(
+        in container: ModelContainer,
+        name: String = "Mala Registrada",
+        liters: LitersModel = .m
+    ) throws -> UUID {
+        let model = LuggageModel(
+            id: UUID(),
+            name: name,
+            liters: liters,
+            occupation: 0,
+            type: .rodinhas
+        )
+        container.mainContext.insert(model)
+        try container.mainContext.save()
+        return model.id
+    }
+
+    @MainActor
+    @discardableResult
     func seedItem(
         in container: ModelContainer,
         luggageID: UUID,
         name: String = "Escova de dentes",
         quantity: Int = 1,
         size: Double? = nil,
-        isEssencial: Bool = false
+        isEssencial: Bool = false,
+        isChecked: Bool = false,
+        isReturn: Bool = false,
+        isCustom: Bool = false
     ) throws -> Items {
         let luggage = try fetchLuggage(id: luggageID, in: container)
 
@@ -80,7 +104,10 @@ final class TripItemMock {
             name: name,
             quantity: quantity,
             size: size,
-            isEssencial: isEssencial
+            isEssencial: isEssencial,
+            isChecked: isChecked,
+            isReturn: isReturn,
+            isCustom: isCustom
         )
         model.luggage = luggage
         model.trip = luggage.trip
@@ -93,7 +120,11 @@ final class TripItemMock {
             name: model.name,
             quantity: model.quantity,
             size: model.size,
-            isEssencial: model.isEssencial
+            isEssencial: model.isEssencial,
+            isChecked: model.isChecked,
+            isReturn: model.isReturn,
+            isCustom: model.isCustom,
+            luggageID: luggageID
         )
     }
 
@@ -141,8 +172,22 @@ final class TripItemMock {
         name: String = "Escova de dentes",
         quantity: Int = 1,
         size: Double? = nil,
-        isEssencial: Bool = false
+        isEssencial: Bool = false,
+        isChecked: Bool = false,
+        isReturn: Bool = false,
+        isCustom: Bool = false,
+        luggageID: UUID? = nil
     ) -> Items {
-        Items(id: id, name: name, quantity: quantity, size: size, isEssencial: isEssencial)
+        Items(
+            id: id,
+            name: name,
+            quantity: quantity,
+            size: size,
+            isEssencial: isEssencial,
+            isChecked: isChecked,
+            isReturn: isReturn,
+            isCustom: isCustom,
+            luggageID: luggageID
+        )
     }
 }

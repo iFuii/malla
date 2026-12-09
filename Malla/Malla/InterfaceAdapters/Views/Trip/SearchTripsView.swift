@@ -36,7 +36,7 @@ struct SearchTripsView: View {
                 if !trips.isEmpty {
                     SectionLabel("Viagens")
                     ForEach(trips) { trip in
-                        searchRow(title: trip.destination, detail: "\(trip.periodText) • \(trip.leg.rawValue)", icon: "airplane") {
+                        searchRow(title: trip.destination, detail: "\(trip.periodText) • \(trip.way.rawValue)", icon: "airplane") {
 //                            coordinator.currentTab = .trip
                             coordinator.push(.tripDetails(trip.id))
                         }

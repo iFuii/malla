@@ -129,10 +129,148 @@ final class SpyGetCitiesUseCase: GetCitiesInputBoundary {
 }
 
 @MainActor
+final class SpyGetTripItemsUseCase: GetTripItenBoundary {
+    var items: [Items]
+    var error: (any Error)?
+    private(set) var calls: [(luggages: [UUID], isReturn: Bool)] = []
+
+    init(items: [Items] = []) {
+        self.items = items
+    }
+
+    func get(luggages: [UUID], isReturn: Bool) async throws -> [Items] {
+        calls.append((luggages, isReturn))
+        if let error { throw error }
+        return items.filter { item in
+            item.isReturn == isReturn && (item.luggageID.map { luggages.contains($0) } ?? false)
+        }
+    }
+}
+
+@MainActor
+final class SpyCreateTripItemUseCase: CreateItemInputBoundary {
+    var error: (any Error)?
+    private(set) var requests: [CreateItemRequest] = []
+    private let source: SpyGetTripItemsUseCase?
+
+    init(source: SpyGetTripItemsUseCase? = nil) {
+        self.source = source
+    }
+
+    func execute(_ request: CreateItemRequest) async throws -> CreateItemResponse {
+        requests.append(request)
+        if let error { throw error }
+        let trimmed = request.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw ItemsUseCaseError.emptyName }
+        guard request.quantity > 0 else { throw ItemsUseCaseError.invalidQuantity }
+        let item = Items(
+            id: request.id,
+            name: trimmed,
+            quantity: request.quantity,
+            size: request.size,
+            isEssencial: request.isEssencial,
+            isChecked: false,
+            isReturn: request.isReturn,
+            isCustom: request.isCustom,
+            luggageID: request.luggageID
+        )
+        source?.items.append(item)
+        return CreateItemResponse(
+            id: item.id,
+            name: item.name,
+            quantity: item.quantity,
+            size: item.size,
+            isEssencial: item.isEssencial
+        )
+    }
+}
+
+@MainActor
 final class SpyDeleteTripItemUseCase: DeleteTripItemBoundary {
+    var error: (any Error)?
     private(set) var calls: [(itemIDs: [UUID], luggageID: UUID)] = []
+    private let source: SpyGetTripItemsUseCase?
+
+    init(source: SpyGetTripItemsUseCase? = nil) {
+        self.source = source
+    }
 
     func deleteTripItem(itemIds: [UUID], luggege: UUID) async throws {
         calls.append((itemIds, luggege))
+        if let error { throw error }
+        source?.items.removeAll { itemIds.contains($0.id) }
+    }
+}
+
+@MainActor
+final class SpyUpdateTripItemQuantityUseCase: UpdateTripItemQuantityInputBoundary {
+    var error: (any Error)?
+    private(set) var calls: [(id: UUID, quantity: Int)] = []
+    private let source: SpyGetTripItemsUseCase?
+
+    init(source: SpyGetTripItemsUseCase? = nil) {
+        self.source = source
+    }
+
+    func execute(id: UUID, quantity: Int) async throws {
+        calls.append((id, quantity))
+        if let error { throw error }
+        guard quantity > 0 else { throw ItemsUseCaseError.invalidQuantity }
+        if let index = source?.items.firstIndex(where: { $0.id == id }) {
+            source?.items[index].quantity = quantity
+        }
+    }
+}
+
+@MainActor
+final class SpyUpdateTripItemCheckedUseCase: UpdateTripItemCheckedInputBoundary {
+    var error: (any Error)?
+    private(set) var calls: [(id: UUID, isChecked: Bool)] = []
+    private let source: SpyGetTripItemsUseCase?
+
+    init(source: SpyGetTripItemsUseCase? = nil) {
+        self.source = source
+    }
+
+    func execute(id: UUID, isChecked: Bool) async throws {
+        calls.append((id, isChecked))
+        if let error { throw error }
+        if let index = source?.items.firstIndex(where: { $0.id == id }) {
+            source?.items[index].isChecked = isChecked
+        }
+    }
+}
+
+@MainActor
+final class SpyCloseOutboundItemsUseCase: CloseOutboundItemsInputBoundary {
+    var error: (any Error)?
+    private(set) var calls: [[UUID]] = []
+    private let source: SpyGetTripItemsUseCase?
+
+    init(source: SpyGetTripItemsUseCase? = nil) {
+        self.source = source
+    }
+
+    func execute(luggages: [UUID]) async throws {
+        calls.append(luggages)
+        if let error { throw error }
+        guard let source else { return }
+        guard !source.items.contains(where: \.isReturn) else { return }
+        let copies = source.items
+            .filter { !$0.isReturn && ($0.luggageID.map { luggages.contains($0) } ?? false) }
+            .map { item in
+                Items(
+                    id: UUID(),
+                    name: item.name,
+                    quantity: item.quantity,
+                    size: item.size,
+                    isEssencial: item.isEssencial,
+                    isChecked: false,
+                    isReturn: true,
+                    isCustom: item.isCustom,
+                    luggageID: item.luggageID
+                )
+            }
+        source.items.append(contentsOf: copies)
     }
 }

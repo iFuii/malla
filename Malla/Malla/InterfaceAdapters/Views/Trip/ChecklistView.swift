@@ -2,12 +2,11 @@
 //  ChecklistView.swift
 //  Malla
 //
-//  [NOVO] Tela "Checklist da viagem" com o visual aprovado.
+//  Tela "Checklist da viagem" com o visual aprovado.
 //  Estado e regras (progresso, filtro por bagagem, ida → volta, persistência) estão no
 //  `ChecklistViewModel`. A View guarda apenas estado visual: modo de edição, rascunho do novo item,
 //  seção expandida e o arrasto para marcar vários itens.
 //
-
 import SwiftUI
 import TipKit
 
@@ -18,7 +17,7 @@ import TipKit
 /// ``ChecklistViewModel``. The view keeps only visual state (edit mode, the new-item draft, the
 /// expanded section, and the drag that checks several items).
 ///
-/// Navigation happens only after the view model reports a successful save, so a failed save
+/// Navigation happens only after the view model reports a successful operation, so a failed write
 /// keeps the user on the screen where the error message is shown.
 struct ChecklistView: View {
     @State private var viewModel: ChecklistViewModel
@@ -31,6 +30,7 @@ struct ChecklistView: View {
     @State private var dragVisited: Set<UUID> = []
     @State private var draftEssential: Bool?
     @State private var newName = ""
+    @State private var newQuantity = 1
     @FocusState private var draftFocused: Bool
     private let organizeTip = OrganizeChecklistTip()
 
@@ -69,10 +69,15 @@ struct ChecklistView: View {
                 .animation(.snappy, value: viewModel.fullLuggageWarning)
                 BagChips(bags: viewModel.bags, selected: Bindable(viewModel).selectedLuggageID,
                          onAdd: isEditing ? { showingLuggagePicker = true } : nil)
-                EssentialsCard(isExpanded: $essentialsExpanded) {
+
+                EssentialsCard(
+                    isExpanded: $essentialsExpanded,
+                    isExpandable: isEditing || viewModel.hasEssentialItems
+                ) {
                     if isEditing { addRow(title: "Adicionar item essencial", essential: true) }
                     ForEach(viewModel.items(essential: true)) { item in itemRow(item, dark: true) }
                 }
+
                 SectionLabel("Outros itens").padding(.top, 4)
                 VStack(spacing: 0) {
                     if isEditing { addRow(title: "Adicionar item", essential: false) }
@@ -82,6 +87,7 @@ struct ChecklistView: View {
                     }
                 }
                 .padding(.horizontal, 10)
+
                 if let error = viewModel.errorMessage {
                     Text(error).font(.jakarta(13)).foregroundStyle(MallaTheme.danger)
                 }
@@ -90,14 +96,16 @@ struct ChecklistView: View {
             .coordinateSpace(.named("checklist"))
         }
         .scrollDismissesKeyboard(.interactively)
-        .onChange(of: draftFocused) { _, focused in if !focused { commitDraft() } }
         .onPreferenceChange(ChecklistFramePreferenceKey.self) { checkmarkFrames = $0 }
         .toolbar {
             if !isEditing {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         organizeTip.invalidate(reason: .actionPerformed)
-                        withAnimation(.snappy) { isEditing = true }
+                        withAnimation(.snappy) {
+                            essentialsExpanded = true
+                            isEditing = true
+                        }
                     } label: { Image(systemName: "square.and.pencil").foregroundStyle(.black) }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Editar checklist")
@@ -121,9 +129,9 @@ struct ChecklistView: View {
             BottomBar {
                 if isEditing {
                     PrimaryButton("Salvar alterações", isWide: true) {
-                        commitDraft()
                         Task {
-                            // [AUDIT D2] Leave edit mode only if the save worked.
+                            await commitDraftAsync()
+                            guard viewModel.errorMessage == nil else { return }
                             if await viewModel.saveAndFinishEditing() {
                                 withAnimation(.snappy) { isEditing = false }
                             }
@@ -138,7 +146,6 @@ struct ChecklistView: View {
                         PrimaryButton("Concluir Lista", isWide: true) { concludeList() }
                     }
                     PrimaryButton("Salvar alterações", style: .secondary, isWide: true) {
-                        // [AUDIT D2] Navigate back only if the save worked.
                         Task { if await viewModel.saveAndFinishEditing() { coordinator.pop() } }
                     }
                 }
@@ -168,7 +175,7 @@ struct ChecklistView: View {
     private func summaryCard(_ trip: Trip) -> some View {
         AdaptiveStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Resumo das informações • Lista de \(trip.leg.rawValue.lowercased())")
+                Text("Resumo das informações • Lista de \(viewModel.leg.rawValue.lowercased())")
                     .font(.jakarta(11)).foregroundStyle(MallaTheme.secondary)
                 Text(trip.destination).font(.serif(22)).foregroundStyle(MallaTheme.primary)
                 Text("\(trip.periodText) • \(trip.nights) noites • \(trip.type.rawValue)")
@@ -191,6 +198,7 @@ struct ChecklistView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+
             Image(viewModel.selectedBag?.liters.imageName ?? LitersModel.l.imageName)
                 .resizable().scaledToFit().frame(width: 76, height: 76)
                 .accessibilityHidden(true)
@@ -206,13 +214,27 @@ struct ChecklistView: View {
         if draftEssential == essential {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 12) {
-                    Image(systemName: "plus.circle.fill").font(.system(size: 22)).foregroundStyle(MallaTheme.add)
+                    Button { commitDraft() } label: {
+                        Image(systemName: "plus.circle.fill")
+                            .font(.system(size: 22))
+                            .foregroundStyle(MallaTheme.add)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Confirmar novo item")
                     TextField("", text: $newName, prompt: Text("Nome do item")
                         .foregroundColor(essential ? .white.opacity(0.6) : MallaTheme.textSecondary.opacity(0.7)))
                         .font(.jakarta(14)).foregroundStyle(essential ? Color.white : MallaTheme.primary)
                         .focused($draftFocused).submitLabel(.done).onSubmit { commitDraft() }
                         .onAppear { draftFocused = true }
-                    Text("1x").font(.jakarta(12)).foregroundStyle(essential ? .white.opacity(0.6) : MallaTheme.textSecondary)
+                    Menu {
+                        Picker("Quantidade", selection: $newQuantity) {
+                            ForEach(1...30, id: \.self) { Text("\($0)x").tag($0) }
+                        }
+                    } label: {
+                        QuantityGlassButtonLabel(quantity: newQuantity, onDarkSurface: essential)
+                    }
+                    .accessibilityLabel("Quantidade do novo item")
+                    .accessibilityValue("\(newQuantity)x")
                 }
                 Label(viewModel.addCustomItemHelperCaption, systemImage: "info.circle")
                     .font(.jakarta(11))
@@ -224,13 +246,16 @@ struct ChecklistView: View {
             .frame(minHeight: MallaTheme.rowHeight)
         } else {
             Button {
-                commitDraft(); newName = ""; draftEssential = essential
+                commitDraft()
+                newName = ""
+                newQuantity = 1
+                draftEssential = essential
             } label: {
                 HStack(spacing: 12) {
                     Image(systemName: "plus.circle.fill").font(.system(size: 22)).foregroundStyle(MallaTheme.add)
                     Text(title).font(.jakarta(14)).foregroundStyle(essential ? Color.white : MallaTheme.primary)
                     Spacer()
-                    Text("1x").font(.jakarta(12)).foregroundStyle(essential ? .white.opacity(0.6) : MallaTheme.textSecondary)
+                    QuantityGlassButtonLabel(quantity: 1, onDarkSurface: essential)
                 }
                 .frame(minHeight: MallaTheme.rowHeight).contentShape(Rectangle())
             }
@@ -239,7 +264,7 @@ struct ChecklistView: View {
     }
 
     @ViewBuilder
-    private func itemRow(_ item: ChecklistItem, dark: Bool) -> some View {
+    private func itemRow(_ item: Items, dark: Bool) -> some View {
         if isEditing {
             HStack(spacing: 12) {
                 Button { Task { await viewModel.remove(item.id) } } label: {
@@ -296,13 +321,11 @@ struct ChecklistView: View {
     /// a tela "Boa Viagem!". A navegação fica aqui (View + Coordinator); a regra, no ViewModel.
     private func concludeList() {
         if viewModel.isReturnLeg {
-            // [AUDIT D2] Navigate only if the save worked.
             Task { if await viewModel.finishReturn() { coordinator.popToRoot() } }
             return
         }
         coordinator.confirmFinishPacking(onBackToList: {}) {
             Task {
-                // [AUDIT D2] Show "Boa Viagem!" only if the return list was saved.
                 if await viewModel.closeOutbound() {
                     coordinator.push(.packingDone)
                 }
@@ -310,11 +333,34 @@ struct ChecklistView: View {
         }
     }
 
-    private func commitDraft() {
-        guard let essential = draftEssential else { return }
+    private func consumeDraft() -> (name: String, essential: Bool, quantity: Int)? {
+        guard let essential = draftEssential else { return nil }
         let value = newName
+        let quantity = newQuantity
         newName = ""
+        newQuantity = 1
         draftEssential = nil
-        Task { await viewModel.addItem(name: value, essential: essential) }
+        draftFocused = false
+        return (value, essential, quantity)
+    }
+
+    private func commitDraft() {
+        guard let draft = consumeDraft() else { return }
+        Task {
+            await viewModel.addItem(
+                name: draft.name,
+                essential: draft.essential,
+                quantity: draft.quantity
+            )
+        }
+    }
+
+    private func commitDraftAsync() async {
+        guard let draft = consumeDraft() else { return }
+        await viewModel.addItem(
+            name: draft.name,
+            essential: draft.essential,
+            quantity: draft.quantity
+        )
     }
 }
