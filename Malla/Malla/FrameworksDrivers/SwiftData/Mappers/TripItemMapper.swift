@@ -6,7 +6,7 @@
 import Foundation
 
 /// Translates between the pure domain ``Items`` entity and the SwiftData ``TripItemModel``.
-enum TripItemMapper {
+nonisolated enum TripItemMapper {
 
     /// Maps a persisted ``TripItemModel`` into a pure domain ``Items`` value.
     ///

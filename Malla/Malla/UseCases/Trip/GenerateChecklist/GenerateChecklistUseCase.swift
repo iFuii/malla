@@ -14,7 +14,7 @@ import Foundation
 /// Generates standard essential items—scaling clothing quantities from the trip's duration in
 /// days—plus purpose-specific extras (`.work` vs `.freeTime`), distributing essentials to the
 /// first selected luggage and extras to the last selected luggage.
-struct GenerateChecklistUseCase: Sendable {
+nonisolated struct GenerateChecklistUseCase: Sendable {
 
     /// Generates the default outbound checklist items for the given trip.
     ///

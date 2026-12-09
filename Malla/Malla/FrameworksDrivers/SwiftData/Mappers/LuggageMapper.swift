@@ -6,7 +6,7 @@
 import Foundation
 
 /// Translates between the pure domain ``Luggage`` entity and the SwiftData ``LuggageModel``.
-enum LuggageMapper {
+nonisolated enum LuggageMapper {
 
     /// Maps a persisted ``LuggageModel`` into a pure domain ``Luggage`` value.
     ///

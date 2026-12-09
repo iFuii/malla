@@ -6,7 +6,7 @@
 import Foundation
 
 /// Translates between the pure domain ``Reminder`` entity and the SwiftData ``ReminderModel``.
-enum ReminderMapper {
+nonisolated enum ReminderMapper {
 
     /// Maps a persisted ``ReminderModel`` into a pure domain ``Reminder`` value.
     ///

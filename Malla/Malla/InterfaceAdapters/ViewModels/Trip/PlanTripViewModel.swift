@@ -58,7 +58,7 @@ final class PlanTripViewModel {
     private(set) var state: ScreenLoadState
     
     static let ufOptions: [UFModel] = UFModel.allCases
-    private static let maxSuggestedCities = 25
+    private nonisolated static let maxSuggestedCities = 25
     
     // MARK: Dependências (protocolos = portas dos Use Cases)
     
@@ -357,7 +357,7 @@ final class PlanTripViewModel {
         return matches
     }
     
-    private static let ptBRLocale = Locale(identifier: "pt_BR")
+    private nonisolated static let ptBRLocale = Locale(identifier: "pt_BR")
     
     private nonisolated static func normalize(_ text: String) -> String {
         text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: ptBRLocale)
