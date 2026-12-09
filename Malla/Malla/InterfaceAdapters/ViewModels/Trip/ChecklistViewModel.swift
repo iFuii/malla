@@ -173,6 +173,9 @@ final class ChecklistViewModel {
     /// Items of the selected luggage filtered by whether they are essential.
     func items(essential: Bool) -> [Items] { items.filter { $0.isEssencial == essential } }
 
+    /// Whether the selected luggage currently has at least one essential item.
+    var hasEssentialItems: Bool { !items(essential: true).isEmpty }
+
     /// Occupation breakdown of the currently selected luggage weighted by each checked item's quantity.
     var luggageOccupation: LuggageOccupation {
         calculateLuggageOccupation.execute(

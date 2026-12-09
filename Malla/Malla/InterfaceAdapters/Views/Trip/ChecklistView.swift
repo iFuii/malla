@@ -69,7 +69,10 @@ struct ChecklistView: View {
                 BagChips(bags: viewModel.bags, selected: Bindable(viewModel).selectedLuggageID,
                          onAdd: isEditing ? { showingLuggagePicker = true } : nil)
 
-                EssentialsCard(isExpanded: $essentialsExpanded) {
+                EssentialsCard(
+                    isExpanded: $essentialsExpanded,
+                    isExpandable: isEditing || viewModel.hasEssentialItems
+                ) {
                     if isEditing { addRow(title: "Adicionar item essencial", essential: true) }
                     ForEach(viewModel.items(essential: true)) { item in itemRow(item, dark: true) }
                 }

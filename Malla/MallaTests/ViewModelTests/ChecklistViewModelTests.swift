@@ -207,6 +207,20 @@ struct ChecklistViewModelTests {
         #expect(sut.viewModel.hasCustomItemsInSelectedBag)
     }
 
+    @Test("It should report whether the selected luggage has essential items")
+    func hasEssentialItemsTracksSelectedLuggage() async {
+        let sut = await makeLoadedSUT()
+
+        #expect(sut.viewModel.hasEssentialItems == true)
+
+        sut.viewModel.selectedLuggageID = sut.second.id
+        #expect(sut.viewModel.hasEssentialItems == false)
+
+        sut.viewModel.selectedLuggageID = sut.first.id
+        await sut.viewModel.remove(sut.shirts.id)
+        #expect(sut.viewModel.hasEssentialItems == false)
+    }
+
     @Test("It should remove an item")
     func removeItem() async {
         let sut = await makeLoadedSUT()
