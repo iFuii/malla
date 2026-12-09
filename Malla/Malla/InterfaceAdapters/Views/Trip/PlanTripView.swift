@@ -102,7 +102,7 @@ struct PlanTripView: View {
                     Spacer()
                     Button("OK") { focusedReminderID = nil }
                         .font(.jakarta(14, weight: .semibold))
-                        .foregroundStyle(MallaTheme.primary)
+                        .foregroundStyle(MallaTheme.titleNormal)
                 }
             }
             .safeAreaInset(edge: .bottom) {
@@ -173,10 +173,10 @@ struct PlanTripView: View {
                 Button { showingLuggagePicker = true } label: {
                     HStack(spacing: 10) {
                         Image(bag.liters.imageName).resizable().scaledToFit().frame(width: 28, height: 28)
-                        Text(bag.name).font(.jakarta(14)).foregroundStyle(MallaTheme.primary).lineLimit(1)
+                        Text(bag.name).font(.jakarta(14)).foregroundStyle(MallaTheme.TitleGreen).lineLimit(1)
                         Spacer(minLength: 8)
                         Text("\(bag.liters.sizeCode) • \(bag.liters.rawValue)")
-                            .font(.jakarta(11)).foregroundStyle(MallaTheme.textSecondary).lineLimit(1)
+                            .font(.jakarta(11)).foregroundStyle(MallaTheme.TitleGreen).lineLimit(1)
                     }
                     .padding(.horizontal, MallaTheme.margin).frame(minHeight: MallaTheme.rowHeight)
                     .background(Capsule().fill(MallaTheme.card)).contentShape(Capsule())
@@ -190,7 +190,7 @@ struct PlanTripView: View {
     
     private var repeatRow: some View {
         AdaptiveStack(spacing: 4) {
-            Text("Repetir viagem (Opcional)").font(.jakarta(14)).foregroundStyle(MallaTheme.primary)
+            Text("Repetir viagem (Opcional)").font(.jakarta(14)).foregroundStyle(MallaTheme.titleNormal)
             Picker("Repetir viagem (Opcional)", selection: Bindable(viewModel).repeatChoice) {
                 ForEach(TripRepeatChoice.allCases) { Text($0.rawValue).tag($0) }
             }
@@ -244,10 +244,10 @@ struct PlanTripView: View {
                     set: { viewModel.updateReminderName(id: reminder.id, name: $0) }
                 ),
                 prompt: Text("Nome do lembrete")
-                    .foregroundColor(MallaTheme.textSecondary.opacity(0.7))
+                    .foregroundColor(MallaTheme.tertiaryText.opacity(0.7))
             )
             .font(.jakarta(14))
-            .foregroundStyle(MallaTheme.primary)
+            .foregroundStyle(MallaTheme.tertiaryText)
             .textInputAutocapitalization(.sentences)
             .submitLabel(.done)
             .focused($focusedReminderID, equals: reminder.id)
@@ -279,7 +279,7 @@ struct PlanTripView: View {
                     Image(systemName: "chevron.up.chevron.down")
                         .font(.system(size: 10, weight: .semibold))
                 }
-                .foregroundStyle(MallaTheme.textSecondary)
+                .foregroundStyle(MallaTheme.tertiaryText)
                 .frame(minHeight: 44, alignment: .trailing)
                 .contentShape(Rectangle())
             }
@@ -405,12 +405,12 @@ private struct RouteCardView: View {
             HStack(spacing: 4) {
                 Text(selectedUF?.abbreviation ?? "UF")
                     .font(.jakarta(14, weight: .semibold))
-                    .foregroundStyle(selectedUF == nil ? Color.white.opacity(0.5) : Color.white)
+                    .foregroundStyle(selectedUF == nil ? MallaTheme.TitleGreen.opacity(0.8) : MallaTheme.TitleGreen)
                     .lineLimit(1)
                 
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(MallaTheme.tertiary)
+                    .foregroundStyle(MallaTheme.TitleGreen)
             }
             .padding(.horizontal, 10)
             .frame(minWidth: 56, minHeight: 44)
@@ -483,11 +483,11 @@ private struct UFPickerSheet: View {
             HStack {
                 Text(title)
                     .font(.jakarta(17, weight: .bold))
-                    .foregroundStyle(MallaTheme.primary)
+                    .foregroundStyle(MallaTheme.titleNormal.opacity(0.8))
                 Spacer()
                 Button("Fechar") { dismiss() }
                     .font(.jakarta(15, weight: .medium))
-                    .foregroundStyle(MallaTheme.primary)
+                    .foregroundStyle(MallaTheme.titleNormal.opacity(0.8))
             }
             .padding(.horizontal, MallaTheme.margin)
             .padding(.top, 16)
@@ -505,19 +505,19 @@ private struct UFPickerSheet: View {
                             HStack(spacing: 12) {
                                 Text(uf.abbreviation)
                                     .font(.jakarta(14, weight: .bold))
-                                    .foregroundStyle(MallaTheme.primary)
+                                    .foregroundStyle(MallaTheme.titleNormal)
                                     .frame(width: 32, alignment: .leading)
                                 
                                 Text(uf.rawValue)
                                     .font(.jakarta(15))
-                                    .foregroundStyle(MallaTheme.primary)
+                                    .foregroundStyle(MallaTheme.titleNormal.opacity(0.6))
                                 
                                 Spacer()
                                 
                                 if selectedUF == uf {
                                     Image(systemName: "checkmark")
                                         .font(.system(size: 13, weight: .semibold))
-                                        .foregroundStyle(MallaTheme.primary)
+                                        .foregroundStyle(MallaTheme.titleNormal.opacity(0.8))
                                 }
                             }
                             .padding(.horizontal, MallaTheme.margin)

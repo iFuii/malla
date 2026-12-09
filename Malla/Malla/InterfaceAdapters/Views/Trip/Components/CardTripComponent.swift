@@ -54,11 +54,11 @@ struct CardTripComponent: View {
     }
 
     private var typeBadge: some View {
-        badge(typeTrip.rawValue, foreground: .white, background: MallaTheme.secondary)
+        badge(typeTrip.rawValue, foreground: Color(.white), background: Color(.greenAny))
     }
 
     private var wayBadge: some View {
-        badge(way.rawValue, foreground: MallaTheme.primary, background: MallaTheme.background)
+        badge(way.rawValue, foreground: MallaTheme.primary, background: .white)
     }
 
     private func badge(_ text: String, foreground: Color, background: Color) -> some View {

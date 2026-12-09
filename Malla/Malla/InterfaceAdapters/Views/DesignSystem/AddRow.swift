@@ -18,7 +18,7 @@ struct AddRow: View {
                     .font(.system(size: 22))
                 Text(title)
                     .font(.jakarta(14))
-                    .foregroundStyle(MallaTheme.primary)
+                    .foregroundStyle(MallaTheme.titleNormal)
                 Spacer()
             }
             .padding(.horizontal, MallaTheme.margin)

@@ -18,7 +18,7 @@ struct BagChips: View {
                     Button(action: onAdd) {
                         Image(systemName: "plus")
                             .font(.system(size: 18))
-                            .foregroundStyle(MallaTheme.secondary)
+                            .foregroundStyle(MallaTheme.secondaryText)
                             .frame(width: MallaTheme.fieldHeight, height: MallaTheme.fieldHeight)
                             .background(Circle().fill(MallaTheme.tertiary))
                     }

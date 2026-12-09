@@ -21,7 +21,7 @@ struct ChecklistVisualRow: View {
             ZStack {
                 ZStack {
                     if item.isChecked {
-                        Circle().fill(dark ? MallaTheme.primary : MallaTheme.secondary)
+                        Circle().fill(dark ? MallaTheme.DarkGreen : MallaTheme.secondary)
                         Image(systemName: "checkmark")
                             .font(.system(size: 12, weight: .heavy))
                             .foregroundStyle(.white)

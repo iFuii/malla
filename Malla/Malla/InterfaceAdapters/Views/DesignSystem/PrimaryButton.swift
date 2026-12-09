@@ -23,6 +23,8 @@ struct PrimaryButton: View {
     var style: Style = .primary
     var isWide = false
     var isEnabled = true
+    var disabledColor: Color = .black
+
     let action: () -> Void
 
     /// Creates a primary or secondary design-system button.
@@ -38,12 +40,14 @@ struct PrimaryButton: View {
         style: Style = .primary,
         isWide: Bool = false,
         isEnabled: Bool = true,
+        disabledColor: Color = .black,
         action: @escaping () -> Void
     ) {
         self.title = title
         self.style = style
         self.isWide = isWide
         self.isEnabled = isEnabled
+        self.disabledColor = disabledColor
         self.action = action
     }
 
@@ -51,18 +55,23 @@ struct PrimaryButton: View {
         Button(action: action) {
             Text(title)
                 .font(.jakarta(16, weight: .semibold))
-                .foregroundStyle(style == .primary ? Color.white : MallaTheme.secondary)
+                .foregroundStyle(
+                    isEnabled
+                        ? (style == .primary ? Color.white : Color.primary)
+                        : Color.white
+                )
                 .padding(.horizontal, 40)
                 .frame(maxWidth: isWide ? .infinity : nil)
                 .frame(height: MallaTheme.buttonHeight)
                 .contentShape(Capsule())
                 .glassSurface(
                     in: Capsule(),
-                    tint: style == .primary ? MallaTheme.secondary : nil
+                    tint: isEnabled
+                        ? (style == .primary ? MallaTheme.secondary : nil)
+                        : disabledColor
                 )
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)
-        .opacity(isEnabled ? 1 : 0.45)
     }
 }
