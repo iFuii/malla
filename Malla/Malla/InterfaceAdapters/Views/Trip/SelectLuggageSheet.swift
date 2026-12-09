@@ -61,7 +61,7 @@ struct SelectLuggageSheet: View {
                         } label: {
                             HStack(spacing: 12) {
                                 Image(bag.liters.imageName).resizable().scaledToFit().frame(width: 32, height: 32)
-                                Text(bag.name).font(.jakarta(15)).foregroundStyle(MallaTheme.primary).lineLimit(1)
+                                Text(bag.name).font(.jakarta(15)).foregroundStyle(MallaTheme.textSecondary).lineLimit(1)
                                 Spacer()
                                 Text(bag.liters.rawValue).font(.jakarta(11)).foregroundStyle(MallaTheme.textSecondary)
                             }
