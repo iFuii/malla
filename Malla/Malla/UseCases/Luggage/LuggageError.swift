@@ -19,4 +19,17 @@ enum LuggageError: Error, Sendable, Equatable {
     
     /// The occupation value is zero or negative.
     case InvalidOccupation
+    
+    var errorDescription: String? {
+        switch self {
+        case .emptyName:
+            return "The luggage name is empty or contains only whitespace."
+        case .notFound:
+            return "No matching luggage was found in the repository."
+        case .emptyLitters:
+            return "The luggage capacity in liters was not provided or is invalid."
+        case .InvalidOccupation:
+            return "The occupation value is zero or negative."
+        }
+    }
 }
