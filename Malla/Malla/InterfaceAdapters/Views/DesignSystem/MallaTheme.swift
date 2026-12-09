@@ -58,16 +58,11 @@ enum MallaTheme {
     /// Use it for text drawn on a surface filled with ``titleNormal``.
     static let titleInvert = Color("TitleInvert")
 
-    /// Dark green used for emphasis.
-    ///
-    /// - Important: The `DarkGreen` color set was not found in the project's asset catalog.
-    ///   Without it, this color fails silently at runtime instead of at build time.
+    /// Dark petrol green (`#002B34`) used for high-contrast text on light green surfaces
+    /// across both light and dark modes.
     static let DarkGreen = Color("DarkGreen")
 
-    /// Green used for screen header actions, such as the "new luggage" button in "My Luggage".
-    ///
-    /// - Important: The `TitleGreen` color set was not found in the project's asset catalog.
-    ///   Without it, this color fails silently at runtime instead of at build time.
+    /// Brand green used for screen headers and actions (`#002B34` in light mode, `#B6CBB1` in dark mode).
     static let TitleGreen = Color("TitleGreen")
 
     /// Light green for fields, pills and the trip period.
@@ -92,8 +87,6 @@ enum MallaTheme {
     /// Light mode `#F9F8F4` (off-white), dark mode `#002B34` (petrol).
     static let background = Color("BackgroundColor")
 
-    // [NOVO] Tokens used by the checklist and form screens.
-
     /// Highlight color from the color catalog, used by the "My Luggage" banner.
     ///
     /// The same light blue (`#B4DCE6`) in both light and dark mode.
@@ -113,7 +106,19 @@ enum MallaTheme {
     ///
     /// Comes from the `cardColor` asset: white (`#FEFFFF`) in light mode and `#2F605C` in dark
     /// mode.
-    static let card = Color(.card)
+    static let card = Color("cardColor")
+
+    /// Inverted card foreground color for glass icon buttons.
+    ///
+    /// Comes from the `cardColorInvert` asset: `#2F605C` in light mode and `#FEFFFF` in dark mode.
+    static let cardInvert = Color("cardColorInvert")
+
+    /// Fixed brand green (`#2F605C`) across both light and dark modes, used for pill badges,
+    /// active segmented controls, and the essentials card background.
+    static let greenAny = Color("greenAny")
+
+    /// Track fill for unselected segmented controls (`#E9E8E5` in light mode, `#1D3D47` in dark mode).
+    static let unselected = Color("UnSelectedColor")
 
     /// Dimmed ``secondary`` (80% opacity) for captions and helper text.
     static let textSecondary = secondary.opacity(0.8)

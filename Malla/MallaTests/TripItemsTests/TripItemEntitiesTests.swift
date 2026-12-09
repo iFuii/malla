@@ -27,9 +27,11 @@ struct TripItemEntitiesTests {
         #expect(defaultItem.isReturn == false)
         #expect(defaultItem.isCustom == false)
         #expect(defaultItem.luggageID == nil)
+        #expect(defaultItem.tripID == nil)
 
         let id = UUID()
         let luggageID = UUID()
+        let tripID = UUID()
         let fullItem = Items(
             id: id,
             name: "Casaco",
@@ -39,7 +41,8 @@ struct TripItemEntitiesTests {
             isChecked: true,
             isReturn: true,
             isCustom: true,
-            luggageID: luggageID
+            luggageID: luggageID,
+            tripID: tripID
         )
         #expect(fullItem.id == id)
         #expect(fullItem.name == "Casaco")
@@ -50,6 +53,7 @@ struct TripItemEntitiesTests {
         #expect(fullItem.isReturn == true)
         #expect(fullItem.isCustom == true)
         #expect(fullItem.luggageID == luggageID)
+        #expect(fullItem.tripID == tripID)
     }
 
     @Test("Items conforms to Equatable comparing all fields")
@@ -96,6 +100,7 @@ struct TripItemEntitiesTests {
         #expect(model.size == nil)
         #expect(model.isEssencial == false)
         #expect(model.trip == nil)
+        #expect(model.tripID == nil)
         #expect(model.luggage == nil)
     }
 

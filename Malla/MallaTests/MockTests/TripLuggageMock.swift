@@ -15,7 +15,11 @@ final class TripLuggageMock {
 
     func makeSUT() throws -> (repository: SwiftDataTripLuggageRepository, container: ModelContainer) {
         let schema = Schema([TripLuggageModel.self, TripItemModel.self, TripModel.self])
-        let configuration = ModelConfiguration(isStoredInMemoryOnly: true)
+        let configuration = ModelConfiguration(
+            "TripLuggageMock-\(UUID().uuidString)",
+            schema: schema,
+            isStoredInMemoryOnly: true
+        )
         let container = try ModelContainer(for: schema, configurations: [configuration])
         let repository = SwiftDataTripLuggageRepository(modelContainer: container)
         return (repository, container)

@@ -43,7 +43,8 @@ struct CreateItemUseCase: CreateItemInputBoundary {
             isChecked: false,
             isReturn: request.isReturn,
             isCustom: request.isCustom,
-            luggageID: request.luggageID
+            luggageID: request.luggageID,
+            tripID: request.tripID
         )
 
         try await repository.create(item, luggage: request.luggageID)

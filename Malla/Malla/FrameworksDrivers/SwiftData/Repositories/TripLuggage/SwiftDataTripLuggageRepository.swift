@@ -55,6 +55,11 @@ actor SwiftDataTripLuggageRepository: TripLuggageRepository {
         let tripModel = try fetchTrip(id: luggage.tripID)
         let itemModels = try fetchItems(ids: luggage.items.map(\.id))
 
+        for item in itemModels {
+            item.trip = tripModel
+            item.tripID = tripModel.id
+        }
+
         let model = TripLuggageMapper.toModel(
             luggage,
             trip: tripModel,
@@ -99,7 +104,11 @@ actor SwiftDataTripLuggageRepository: TripLuggageRepository {
             modelContext.delete(previous)
         }
 
-        for item in updatedItems { item.luggage = model }
+        for item in updatedItems {
+            item.luggage = model
+            item.trip = tripModel
+            item.tripID = tripModel.id
+        }
         TripLuggageMapper.apply(luggage, to: model, trip: tripModel, items: updatedItems)
         try modelContext.save()
     }

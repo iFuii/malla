@@ -302,7 +302,8 @@ final class TripLuggageViewModel {
                 quantity: 1,
                 isEssencial: false,
                 isCustom: true,
-                luggageID: tripLuggage?.id ?? luggageID
+                luggageID: tripLuggage?.id ?? luggageID,
+                tripID: tripID
             )
         )
         newItemName = ""

@@ -9,8 +9,22 @@ import Foundation
 
 /// Read boundary of the checklist items.
 ///
-/// [CHANGED] It now takes every luggage of the trip plus the leg, because the checklist shows the
-/// whole trip at once and filters by `isReturn` instead of by luggage.
+/// Queries every luggage of a trip for a single leg, scoped to `tripID` when provided so trips
+/// reusing the same registered luggage never share items.
 protocol GetTripItemInputBoundary: Sendable {
-    func get(luggages: [UUID], isReturn: Bool) async throws -> [Items]
+    /// Returns the items of `luggages` for the specified leg, scoped to `tripID` when present.
+    ///
+    /// - Parameters:
+    ///   - luggages: Identifiers of the luggages to read.
+    ///   - tripID: Optional owning trip identifier to isolate per-trip items.
+    ///   - isReturn: `false` for outbound items, `true` for return items.
+    /// - Returns: The matching domain items.
+    func get(luggages: [UUID], tripID: UUID?, isReturn: Bool) async throws -> [Items]
+}
+
+extension GetTripItemInputBoundary {
+    /// Returns standalone luggage items without an explicit trip scope.
+    func get(luggages: [UUID], isReturn: Bool) async throws -> [Items] {
+        try await get(luggages: luggages, tripID: nil, isReturn: isReturn)
+    }
 }

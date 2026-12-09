@@ -22,7 +22,7 @@ struct StatusSegmentedControl: View {
             segment("Feitas", value: true)
         }
         .frame(height: 44)
-        .background(Capsule().fill(Color(.unSelected)))
+        .background(Capsule().fill(MallaTheme.unselected))
     }
 
     private func segment(_ title: String, value: Bool) -> some View {
@@ -40,7 +40,7 @@ struct StatusSegmentedControl: View {
                 .background {
                     if isOn {
                         Capsule()
-                            .fill(Color(.greenAny))
+                            .fill(MallaTheme.greenAny)
                             .matchedGeometryEffect(id: "segment", in: namespace)
                     }
                 }

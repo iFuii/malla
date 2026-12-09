@@ -71,15 +71,6 @@ struct EvaluateLuggageCapacityTests {
     @Test("ChecklistViewModel activates full and over-capacity warnings based on item quantity and ignores custom items")
     func viewModelTogglesFullLuggageWarning() async throws {
         let bag = Luggage(id: UUID(), name: "Mala P", liters: .s, occupation: 1.0) // 22L
-        let item = Items(
-            name: "Camisetas",
-            quantity: 11,
-            size: 2.0,
-            isEssencial: true,
-            isChecked: false,
-            isReturn: false,
-            luggageID: bag.id
-        )
         let trip = Trip(
             name: "Salvador",
             date: Date.now,
@@ -91,6 +82,16 @@ struct EvaluateLuggageCapacityTests {
             origin: "São Paulo",
             destination: "Salvador",
             luggageIDs: [bag.id]
+        )
+        let item = Items(
+            name: "Camisetas",
+            quantity: 11,
+            size: 2.0,
+            isEssencial: true,
+            isChecked: false,
+            isReturn: false,
+            luggageID: bag.id,
+            tripID: trip.id
         )
         let getItems = SpyGetTripItemsUseCase(items: [item])
 

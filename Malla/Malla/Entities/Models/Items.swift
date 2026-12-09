@@ -28,6 +28,8 @@ nonisolated struct Items: Identifiable, Sendable, Equatable {
     var isCustom: Bool
     /// Identifier of the luggage that owns this item.
     var luggageID: UUID?
+    /// Identifier of the trip that owns this item, or `nil` for standalone luggage items.
+    var tripID: UUID?
 
     init(
         id: UUID = UUID(),
@@ -38,7 +40,8 @@ nonisolated struct Items: Identifiable, Sendable, Equatable {
         isChecked: Bool = false,
         isReturn: Bool = false,
         isCustom: Bool = false,
-        luggageID: UUID? = nil
+        luggageID: UUID? = nil,
+        tripID: UUID? = nil
     ) {
         self.id = id
         self.name = name
@@ -49,5 +52,6 @@ nonisolated struct Items: Identifiable, Sendable, Equatable {
         self.isReturn = isReturn
         self.isCustom = isCustom
         self.luggageID = luggageID
+        self.tripID = tripID
     }
 }

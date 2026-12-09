@@ -7,7 +7,7 @@
 import Foundation
 
 /// Defines domain errors that can occur during ``Luggage`` operations.
-enum LuggageError: Error, Sendable, Equatable {
+enum LuggageError: Error, Sendable, Equatable, LocalizedError {
     /// The luggage name is empty or contains only whitespace.
     case emptyName
     
@@ -20,6 +20,7 @@ enum LuggageError: Error, Sendable, Equatable {
     /// The occupation value is zero or negative.
     case InvalidOccupation
     
+    /// Human-readable description of the luggage domain error.
     var errorDescription: String? {
         switch self {
         case .emptyName:

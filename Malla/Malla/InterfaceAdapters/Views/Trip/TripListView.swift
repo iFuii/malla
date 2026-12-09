@@ -125,17 +125,20 @@ struct TripListView: View {
 
     @ViewBuilder
     private func contextMenuButtons(for trip: Trip) -> some View {
-        Button {
-            coordinator.push(.editTrip(trip.id))
-        } label: {
-            Label("Editar", systemImage: "pencil")
-        }
+        Group {
+            Button {
+                coordinator.push(.editTrip(trip.id))
+            } label: {
+                Label("Editar", systemImage: "pencil")
+            }
 
-        Button(role: .destructive) {
-            tripToDelete = trip
-        } label: {
-            Label("Excluir", systemImage: "trash")
+            Button(role: .destructive) {
+                tripToDelete = trip
+            } label: {
+                Label("Excluir", systemImage: "trash")
+            }
         }
+        .tint(nil)
     }
 
     // MARK: Empty State

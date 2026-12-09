@@ -30,13 +30,16 @@ nonisolated struct GenerateChecklistUseCase: Sendable {
         let lastBag = trip.luggageIDs.last ?? firstBag
 
         let essential: [(String, Int)] = [
-            ("Documento", 1), ("Passagens", 1), ("Celular", 1), ("Carregador", 1),
-            ("Escova de dentes", 1), ("Desodorante", 1), ("Roupas íntimas", days + 1),
-            ("Camisetas", days)
-        ]
-        let extras: [(String, Int)] = trip.type == .work
-            ? [("Notebook", 1), ("Carregador do notebook", 1)]
-            : [("Protetor solar", 1), ("Chinelo", 1)]
+                    ("Documento", 1), ("Passagens", 1),
+                    ("Celular", 1), ("Carregador", 1),
+                    ("Escova de dentes", 1), ("Pasta de dentes", 1), ("Desodorante", 1),
+                    ("Roupas íntimas", days + 1), ("Meias", days),
+                    ("Camisetas", days), ("Calça", 2), ("Short", 2), ("Pijama", 1)
+                ]
+                let extras: [(String, Int)] = trip.type == .work
+                    ? [("Notebook", 1), ("Carregador do notebook", 1)]
+                    : [("Protetor solar", 1), ("Chinelo", 1)]
+ 
 
         return essential.map {
             ChecklistItem(

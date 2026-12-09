@@ -61,9 +61,11 @@ struct PlanTripView: View {
                     }
                     section("Período") {
                         RangeCalendarView(start: Bindable(viewModel).startDate, end: Bindable(viewModel).endDate)
-                        // [NOVO] Define se a viagem é só de ida ou de ida e volta (selo do card).
-                        ToggleRow(title: "Ida e volta", isOn: Bindable(viewModel).isRoundTrip)
-                    }
+                        // Define se a viagem é só de ida ou de ida e volta (selo do card).
+                        if viewModel.showsRoundTripToggle {
+                            ToggleRow(title: "Ida e volta", isOn: Bindable(viewModel).isRoundTrip)
+                        }
+                        }
                     section("Motivo") { reasonPicker }
                     section("Bagagem") {
                         bagSection
