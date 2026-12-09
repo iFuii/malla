@@ -15,7 +15,11 @@ import Testing
 public class TripMock {
     func makeSUT() throws -> (repository: SwiftDataReminderRepository, container: ModelContainer) {
         let schema = Schema([TripModel.self, ReminderModel.self])
-        let configuration = ModelConfiguration(isStoredInMemoryOnly: true)
+        let configuration = ModelConfiguration(
+            "TripMock-\(UUID().uuidString)",
+            schema: schema,
+            isStoredInMemoryOnly: true
+        )
         let container = try ModelContainer(for: schema, configurations: [configuration])
         let repository = SwiftDataReminderRepository(modelContainer: container)
         return (repository, container)

@@ -18,17 +18,18 @@ struct DeleteTripItemUseCase: DeleteTripItemInputBoundary{
         self.repository = repository
     }
     
-    /// Deletes `itemIds` from the specified `luggage`.
+    /// Deletes `itemIds` from the specified `luggage`, scoped to `tripID` when provided.
     ///
     /// - Parameters:
     ///   - itemIds: Identifiers of items to delete.
     ///   - luggage: Identifier of the owning luggage.
+    ///   - tripID: Optional identifier of the owning trip.
     /// - Throws: ``ItemsUseCaseError/emptyIds`` when `itemIds` is empty.
-    func deleteTripItem(itemIds: [UUID], luggage: UUID) async throws {
+    func deleteTripItem(itemIds: [UUID], luggage: UUID, tripID: UUID? = nil) async throws {
         guard !itemIds.isEmpty else {
             throw ItemsUseCaseError.emptyIds
         }
-        try await repository.delete(item: itemIds, luggage: luggage)
+        try await repository.delete(item: itemIds, luggage: luggage, tripID: tripID)
     }
     
 }

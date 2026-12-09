@@ -131,12 +131,20 @@ final class ChecklistViewModel {
         }
     }
 
-    /// Reads both legs. The return query is what tells whether the outbound list was already closed.
+    /// Reads both legs for the current trip. The return query tells whether the outbound list was already closed.
     private func loadItems() async {
         guard let trip else { return }
         do {
-            let outbound = try await getTripItems.get(luggages: trip.luggageIDs, isReturn: false)
-            let returning = try await getTripItems.get(luggages: trip.luggageIDs, isReturn: true)
+            let outbound = try await getTripItems.get(
+                luggages: trip.luggageIDs,
+                tripID: trip.id,
+                isReturn: false
+            )
+            let returning = try await getTripItems.get(
+                luggages: trip.luggageIDs,
+                tripID: trip.id,
+                isReturn: true
+            )
             outboundItems = sorted(outbound)
             returnItems = sorted(returning)
         } catch {
@@ -309,7 +317,8 @@ final class ChecklistViewModel {
                     isEssencial: essential,
                     isReturn: isReturnLeg,
                     isCustom: true,
-                    luggageID: luggageID
+                    luggageID: luggageID,
+                    tripID: tripID
                 )
             )
             await loadItems()
@@ -326,7 +335,7 @@ final class ChecklistViewModel {
               let luggageID = item.luggageID else { return }
 
         do {
-            try await deleteTripItem.deleteTripItem(itemIds: [id], luggage: luggageID)
+            try await deleteTripItem.deleteTripItem(itemIds: [id], luggage: luggageID, tripID: tripID)
             outboundItems.removeAll { $0.id == id }
             returnItems.removeAll { $0.id == id }
             errorMessage = nil
@@ -415,7 +424,7 @@ final class ChecklistViewModel {
     func closeOutbound() async -> Bool {
         guard let trip else { return false }
         do {
-            try await closeOutboundItems.execute(luggages: trip.luggageIDs)
+            try await closeOutboundItems.execute(luggages: trip.luggageIDs, tripID: trip.id)
             await loadItems()
             errorMessage = nil
             return isReturnLeg

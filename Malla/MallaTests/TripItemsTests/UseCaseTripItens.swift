@@ -38,7 +38,8 @@ struct UseCaseTripItensTests {
         isEssencial: Bool = false,
         isReturn: Bool = false,
         isCustom: Bool = false,
-        luggageID: UUID = UUID()
+        luggageID: UUID = UUID(),
+        tripID: UUID? = nil
     ) -> CreateItemRequest {
         CreateItemRequest(
             id: id,
@@ -48,7 +49,8 @@ struct UseCaseTripItensTests {
             isEssencial: isEssencial,
             isReturn: isReturn,
             isCustom: isCustom,
-            luggageID: luggageID
+            luggageID: luggageID,
+            tripID: tripID
         )
     }
 
@@ -57,6 +59,7 @@ struct UseCaseTripItensTests {
         let (sut, repository) = makeSUT()
         let requestID = UUID()
         let luggageID = UUID()
+        let tripID = UUID()
         let request = makeRequest(
             id: requestID,
             name: "  Camiseta  ",
@@ -65,7 +68,8 @@ struct UseCaseTripItensTests {
             isEssencial: true,
             isReturn: true,
             isCustom: true,
-            luggageID: luggageID
+            luggageID: luggageID,
+            tripID: tripID
         )
 
         let response = try await sut.execute(request)
@@ -88,6 +92,7 @@ struct UseCaseTripItensTests {
         #expect(created.isReturn == true)
         #expect(created.isCustom == true)
         #expect(created.luggageID == luggageID)
+        #expect(created.tripID == tripID)
     }
 
     @Test("It should create an item when size is nil")
@@ -479,16 +484,20 @@ struct CloseOutboundItemsUseCaseTests {
     func closesOutboundSuccessfully() async throws {
         let (sut, repository) = makeSUT()
         let luggageID = UUID()
-        let outbound = Items(name: "Camiseta", quantity: 3, isChecked: true, isReturn: false, luggageID: luggageID)
+        let tripID = UUID()
+        let outbound = Items(name: "Camiseta", quantity: 3, isChecked: true, isReturn: false, luggageID: luggageID, tripID: tripID)
         repository.seed([outbound])
 
-        try await sut.execute(luggages: [luggageID])
+        try await sut.execute(luggages: [luggageID], tripID: tripID)
 
-        #expect(repository.closedOutboundCalls == [[luggageID]])
+        #expect(repository.closedOutboundCalls.count == 1)
+        #expect(repository.closedOutboundCalls.first?.luggages == [luggageID])
+        #expect(repository.closedOutboundCalls.first?.tripID == tripID)
         let returnItems = repository.stored.filter(\.isReturn)
         #expect(returnItems.count == 1)
         #expect(returnItems.first?.name == "Camiseta")
         #expect(returnItems.first?.isChecked == false)
+        #expect(returnItems.first?.tripID == tripID)
     }
 
     @Test("It should propagate repository errors")

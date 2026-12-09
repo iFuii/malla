@@ -28,6 +28,9 @@ final class TripItemModel {
     var isReturn: Bool = false
     /// `true` when manually added by the user (excluded from luggage occupation).
     var isCustom: Bool = false
+    /// Identifier of the owning trip for isolated per-trip queries (optional with `nil` default
+    /// so SwiftData performs an automatic lightweight migration on existing stores).
+    var tripID: UUID? = nil
 
     var trip: TripModel?
     var luggage: TripLuggageModel?
@@ -40,7 +43,8 @@ final class TripItemModel {
         isEssencial: Bool = false,
         isChecked: Bool = false,
         isReturn: Bool = false,
-        isCustom: Bool = false
+        isCustom: Bool = false,
+        tripID: UUID? = nil
     ) {
         self.id = id
         self.name = name
@@ -50,5 +54,6 @@ final class TripItemModel {
         self.isChecked = isChecked
         self.isReturn = isReturn
         self.isCustom = isCustom
+        self.tripID = tripID
     }
 }

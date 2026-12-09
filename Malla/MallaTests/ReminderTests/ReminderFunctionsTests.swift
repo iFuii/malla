@@ -97,7 +97,7 @@ struct ReminderFunctionsTests {
 
         let returned = try await repository.update(reminder: edited)
 
-        let context = ModelContext(container)
+        let context = container.mainContext
         let targetID = original.id
         let descriptor = FetchDescriptor<ReminderModel>(predicate: #Predicate { $0.id == targetID })
         let stored = try #require(try context.fetch(descriptor).first)

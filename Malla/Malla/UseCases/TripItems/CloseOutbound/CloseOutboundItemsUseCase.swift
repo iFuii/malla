@@ -23,11 +23,11 @@ struct CloseOutboundItemsUseCase: CloseOutboundItemsInputBoundary {
         self.repository = repository
     }
 
-    func execute(luggages: [UUID]) async throws {
+    func execute(luggages: [UUID], tripID: UUID? = nil) async throws {
         guard !luggages.isEmpty else {
             throw ItemsUseCaseError.emptyLuggage
         }
 
-        try await repository.closeOutbound(luggages: luggages)
+        try await repository.closeOutbound(luggages: luggages, tripID: tripID)
     }
 }

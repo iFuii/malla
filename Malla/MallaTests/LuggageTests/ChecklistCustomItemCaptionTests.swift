@@ -57,8 +57,8 @@ struct ChecklistCustomItemCaptionTests {
     @Test("Manually added items are marked as custom and trigger informational captions")
     func addingCustomItemEnablesCaptions() async throws {
         let bag = Luggage(id: UUID(), name: "Mala M", liters: .m, occupation: 1.0)
-        let standardItem = Items(name: "Camisetas", quantity: 3, size: 1.5, isEssencial: true, isReturn: false, luggageID: bag.id)
         let trip = makeTrip(luggageIDs: [bag.id])
+        let standardItem = Items(name: "Camisetas", quantity: 3, size: 1.5, isEssencial: true, isReturn: false, luggageID: bag.id, tripID: trip.id)
         let getItems = SpyGetTripItemsUseCase(items: [standardItem])
 
         let viewModel = ChecklistViewModel(
@@ -94,9 +94,9 @@ struct ChecklistCustomItemCaptionTests {
     func captionTracksSelectedLuggageAndRemoval() async throws {
         let bagA = Luggage(id: UUID(), name: "Mala A", liters: .s, occupation: 1.0)
         let bagB = Luggage(id: UUID(), name: "Mala B", liters: .m, occupation: 1.0)
-        let standardItemA = Items(name: "Documento", quantity: 1, size: 0.2, isEssencial: true, isReturn: false, luggageID: bagA.id)
-        let standardItemB = Items(name: "Chinelo", quantity: 1, size: 1.5, isEssencial: false, isReturn: false, luggageID: bagB.id)
         let trip = makeTrip(luggageIDs: [bagA.id, bagB.id])
+        let standardItemA = Items(name: "Documento", quantity: 1, size: 0.2, isEssencial: true, isReturn: false, luggageID: bagA.id, tripID: trip.id)
+        let standardItemB = Items(name: "Chinelo", quantity: 1, size: 1.5, isEssencial: false, isReturn: false, luggageID: bagB.id, tripID: trip.id)
         let getItems = SpyGetTripItemsUseCase(items: [standardItemA, standardItemB])
 
         let viewModel = ChecklistViewModel(

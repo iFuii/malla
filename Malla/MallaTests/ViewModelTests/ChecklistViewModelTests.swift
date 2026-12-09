@@ -32,9 +32,9 @@ struct ChecklistViewModelTests {
     private func makeLoadedSUT() async -> SUT {
         let first = Fixture.luggage(name: "First", liters: .m) // 40L
         let second = Fixture.luggage(name: "Second", liters: .s) // 22L
-        let shirts = Items(name: "Camisetas", quantity: 4, size: 1.5, isEssencial: true, isChecked: false, isReturn: false, luggageID: first.id)
-        let sunscreen = Items(name: "Protetor solar", quantity: 1, size: 0.5, isEssencial: false, isChecked: false, isReturn: false, luggageID: second.id)
         let trip = Fixture.trip(luggageIDs: [first.id, second.id])
+        let shirts = Items(name: "Camisetas", quantity: 4, size: 1.5, isEssencial: true, isChecked: false, isReturn: false, luggageID: first.id, tripID: trip.id)
+        let sunscreen = Items(name: "Protetor solar", quantity: 1, size: 0.5, isEssencial: false, isChecked: false, isReturn: false, luggageID: second.id, tripID: trip.id)
 
         let update = SpyUpdateTripUseCase()
         let luggage = SpyGetLuggageUseCase(luggage: [first, second])
@@ -289,7 +289,9 @@ struct ChecklistViewModelTests {
         let saved = await sut.viewModel.closeOutbound()
 
         #expect(saved)
-        #expect(sut.closeOutbound.calls == [[sut.first.id, sut.second.id]])
+        #expect(sut.closeOutbound.calls.count == 1)
+        #expect(sut.closeOutbound.calls.first?.luggages == [sut.first.id, sut.second.id])
+        #expect(sut.closeOutbound.calls.first?.tripID == sut.viewModel.trip?.id)
         #expect(sut.viewModel.isReturnLeg)
         #expect(sut.viewModel.activeItems.count == 2)
         #expect(sut.viewModel.activeItems.allSatisfy { !$0.isChecked })

@@ -20,15 +20,16 @@ struct GetTripItemUseCase: GetTripItemInputBoundary {
         self.tripItemsRepository = tripItemsRepository
     }
 
-    /// Returns the items of the given luggages from a single leg.
+    /// Returns the items of the given luggages from a single leg, scoped to `tripID` when provided.
     ///
     /// - Parameters:
     ///   - ids: The luggages of the trip. An empty list means the trip has no luggage yet, so the
     ///     result is empty instead of an error.
+    ///   - tripID: Optional owning trip identifier to isolate items across trips sharing a luggage.
     ///   - isReturn: `false` for the outbound list, `true` for the return list.
     /// - Returns: The stored items, without ordering guarantees.
-    func get(luggages ids: [UUID], isReturn: Bool) async throws -> [Items] {
+    func get(luggages ids: [UUID], tripID: UUID? = nil, isReturn: Bool) async throws -> [Items] {
         guard !ids.isEmpty else { return [] }
-        return try await tripItemsRepository.getItems(luggages: ids, isReturn: isReturn)
+        return try await tripItemsRepository.getItems(luggages: ids, tripID: tripID, isReturn: isReturn)
     }
 }

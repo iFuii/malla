@@ -135,22 +135,24 @@ final class SpyGetCitiesUseCase: GetCitiesInputBoundary {
     }
 }
 
-/// Test spy for ``GetTripItemInputBoundary`` filtering in-memory items by luggage and leg.
+/// Test spy for ``GetTripItemInputBoundary`` filtering in-memory items by luggage, trip, and leg.
 @MainActor
 final class SpyGetTripItemsUseCase: GetTripItemInputBoundary {
     var items: [Items]
     var error: (any Error)?
-    private(set) var calls: [(luggages: [UUID], isReturn: Bool)] = []
+    private(set) var calls: [(luggages: [UUID], tripID: UUID?, isReturn: Bool)] = []
 
     init(items: [Items] = []) {
         self.items = items
     }
 
-    func get(luggages: [UUID], isReturn: Bool) async throws -> [Items] {
-        calls.append((luggages, isReturn))
+    func get(luggages: [UUID], tripID: UUID?, isReturn: Bool) async throws -> [Items] {
+        calls.append((luggages, tripID, isReturn))
         if let error { throw error }
         return items.filter { item in
-            item.isReturn == isReturn && (item.luggageID.map { luggages.contains($0) } ?? false)
+            item.isReturn == isReturn
+                && (item.luggageID.map { luggages.contains($0) } ?? false)
+                && item.tripID == tripID
         }
     }
 }
@@ -181,7 +183,8 @@ final class SpyCreateTripItemUseCase: CreateItemInputBoundary {
             isChecked: false,
             isReturn: request.isReturn,
             isCustom: request.isCustom,
-            luggageID: request.luggageID
+            luggageID: request.luggageID,
+            tripID: request.tripID
         )
         source?.items.append(item)
         return CreateItemResponse(
@@ -198,17 +201,21 @@ final class SpyCreateTripItemUseCase: CreateItemInputBoundary {
 @MainActor
 final class SpyDeleteTripItemUseCase: DeleteTripItemInputBoundary {
     var error: (any Error)?
-    private(set) var calls: [(itemIDs: [UUID], luggageID: UUID)] = []
+    private(set) var calls: [(itemIDs: [UUID], luggageID: UUID, tripID: UUID?)] = []
     private let source: SpyGetTripItemsUseCase?
 
     init(source: SpyGetTripItemsUseCase? = nil) {
         self.source = source
     }
 
-    func deleteTripItem(itemIds: [UUID], luggage: UUID) async throws {
-        calls.append((itemIds, luggage))
+    func deleteTripItem(itemIds: [UUID], luggage: UUID, tripID: UUID?) async throws {
+        calls.append((itemIds, luggage, tripID))
         if let error { throw error }
-        source?.items.removeAll { itemIds.contains($0.id) }
+        source?.items.removeAll { item in
+            itemIds.contains(item.id)
+                && item.luggageID == luggage
+                && item.tripID == tripID
+        }
     }
 }
 
@@ -257,20 +264,24 @@ final class SpyUpdateTripItemCheckedUseCase: UpdateTripItemCheckedInputBoundary 
 @MainActor
 final class SpyCloseOutboundItemsUseCase: CloseOutboundItemsInputBoundary {
     var error: (any Error)?
-    private(set) var calls: [[UUID]] = []
+    private(set) var calls: [(luggages: [UUID], tripID: UUID?)] = []
     private let source: SpyGetTripItemsUseCase?
 
     init(source: SpyGetTripItemsUseCase? = nil) {
         self.source = source
     }
 
-    func execute(luggages: [UUID]) async throws {
-        calls.append(luggages)
+    func execute(luggages: [UUID], tripID: UUID?) async throws {
+        calls.append((luggages, tripID))
         if let error { throw error }
         guard let source else { return }
-        guard !source.items.contains(where: \.isReturn) else { return }
-        let copies = source.items
-            .filter { !$0.isReturn && ($0.luggageID.map { luggages.contains($0) } ?? false) }
+        let scoped = source.items.filter { item in
+            (item.luggageID.map { luggages.contains($0) } ?? false)
+                && item.tripID == tripID
+        }
+        guard !scoped.contains(where: \.isReturn) else { return }
+        let copies = scoped
+            .filter { !$0.isReturn }
             .map { item in
                 Items(
                     id: UUID(),
@@ -281,7 +292,8 @@ final class SpyCloseOutboundItemsUseCase: CloseOutboundItemsInputBoundary {
                     isChecked: false,
                     isReturn: true,
                     isCustom: item.isCustom,
-                    luggageID: item.luggageID
+                    luggageID: item.luggageID,
+                    tripID: item.tripID
                 )
             }
         source.items.append(contentsOf: copies)
