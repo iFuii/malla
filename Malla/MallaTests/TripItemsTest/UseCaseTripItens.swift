@@ -9,12 +9,14 @@ import Foundation
 import Testing
 @testable import Malla
 
+/// Persistence error stub used to verify error propagation in trip item use case tests.
 private enum TestRepositoryError: Error, Equatable {
     case persistenceFailure
 }
 
 // MARK: - CreateItemUseCase
 
+/// Unit tests for trip item creation, retrieval, deletion, quantity, checked, and outbound close use cases.
 @Suite("CreateItemUseCase")
 @MainActor
 struct UseCaseTripItensTests {
@@ -224,6 +226,7 @@ struct UseCaseTripItensTests {
 
 // MARK: - DeleteTripItemUseCase
 
+/// Unit tests for ``DeleteTripItemUseCase``.
 @Suite("DeleteTripItemUseCase")
 @MainActor
 struct DeleteTripItemUseCaseTests {
@@ -309,6 +312,7 @@ struct DeleteTripItemUseCaseTests {
 
 // MARK: - GetTripItemUseCase
 
+/// Unit tests for ``GetTripItemUseCase``.
 @Suite("GetTripItemUseCase")
 @MainActor
 struct GetTripItenUseCaseTests {
@@ -364,6 +368,7 @@ struct GetTripItenUseCaseTests {
 
 // MARK: - UpdateTripItemQuantityUseCase
 
+/// Unit tests for ``UpdateTripItemQuantityUseCase``.
 @Suite("UpdateTripItemQuantityUseCase")
 @MainActor
 struct UpdateTripItemQuantityUseCaseTests {
@@ -411,6 +416,7 @@ struct UpdateTripItemQuantityUseCaseTests {
 
 // MARK: - UpdateTripItemCheckedUseCase
 
+/// Unit tests for ``UpdateTripItemCheckedUseCase``.
 @Suite("UpdateTripItemCheckedUseCase")
 @MainActor
 struct UpdateTripItemCheckedUseCaseTests {
@@ -448,6 +454,7 @@ struct UpdateTripItemCheckedUseCaseTests {
 
 // MARK: - CloseOutboundItemsUseCase
 
+/// Unit tests for ``CloseOutboundItemsUseCase``.
 @Suite("CloseOutboundItemsUseCase")
 @MainActor
 struct CloseOutboundItemsUseCaseTests {

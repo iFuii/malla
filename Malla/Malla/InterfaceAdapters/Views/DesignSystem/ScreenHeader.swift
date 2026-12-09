@@ -8,9 +8,12 @@
 
 import SwiftUI
 
+/// Top screen header displaying a display-serif title alongside trailing action views.
 struct ScreenHeader<Trailing: View>: View {
 
+    /// Screen title rendered at the leading edge.
     let title: String
+    /// Trailing action controls aligned opposite the title.
     @ViewBuilder var trailing: Trailing
 
     var body: some View {

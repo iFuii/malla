@@ -7,6 +7,7 @@ import Foundation
 import Testing
 @testable import Malla
 
+/// Unit tests for ``PlanTripViewModel`` reminder scheduling, validation, and sanitization.
 @MainActor
 struct PlanTripViewModelTests {
 

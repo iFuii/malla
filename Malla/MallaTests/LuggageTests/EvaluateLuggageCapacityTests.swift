@@ -7,6 +7,7 @@ import Foundation
 import Testing
 @testable import Malla
 
+/// Unit tests verifying full-luggage capacity warnings in ``ChecklistViewModel``.
 @Suite("Full Luggage Capacity Warning (#166)")
 @MainActor
 struct EvaluateLuggageCapacityTests {

@@ -135,6 +135,7 @@ private struct AnimatedGIFView: UIViewRepresentable {
 
     // MARK: Coordinator
 
+    /// Coordinator managing single-play GIF animation playback and completion callbacks.
     final class Coordinator {
 
         var currentName: String?
@@ -146,6 +147,7 @@ private struct AnimatedGIFView: UIViewRepresentable {
             finishWorkItem?.cancel()
         }
 
+        /// Stops any pending playback and clears animation resources from `imageView`.
         func cancel(imageView: UIImageView) {
             finishWorkItem?.cancel()
             finishWorkItem = nil
@@ -155,6 +157,7 @@ private struct AnimatedGIFView: UIViewRepresentable {
             imageView.image = nil
         }
 
+        /// Loads and starts playing the named GIF once, holding its final frame on completion.
         func configure(
             imageView: UIImageView,
             name: String,
@@ -212,8 +215,10 @@ private struct AnimatedGIFView: UIViewRepresentable {
 
 // MARK: - GIF Loader
 
+/// Utility that decodes bundled GIF assets into an animated `UIImage` and its final frame.
 private enum GIFLoader {
 
+    /// Decoded GIF frames and total playback duration.
     struct Result {
         let animatedImage: UIImage
         let lastFrame: UIImage

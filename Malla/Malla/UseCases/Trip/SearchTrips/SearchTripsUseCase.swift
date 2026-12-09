@@ -12,14 +12,22 @@
 
 import Foundation
 
+/// Searches trips by matching query text against name, origin, destination, and state codes.
 struct SearchTripsUseCase: SearchTripsInputBoundary {
 
     private let repository: any TripRepository
 
+    /// Creates the search-trips use case.
+    ///
+    /// - Parameter repository: Trip persistence boundary.
     init(repository: any TripRepository) {
         self.repository = repository
     }
 
+    /// Returns all trips when `query` is blank, or trips matching `query` case- and diacritic-insensitively.
+    ///
+    /// - Parameter query: Search text typed by the user.
+    /// - Returns: Filtered ``Trip`` entities.
     func searchTrips(query: String) async throws -> [Trip] {
         let value = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let trips = try await repository.get()

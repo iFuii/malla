@@ -7,6 +7,7 @@ import Foundation
 import Testing
 @testable import Malla
 
+/// Unit tests for ``TripLuggageViewModel`` and trip luggage use cases.
 @Suite("TripLuggageViewModel & Use Cases (#161)")
 @MainActor
 struct TripLuggageViewModelTests {

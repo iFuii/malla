@@ -8,6 +8,7 @@ import Testing
 @testable import Malla
 import Foundation
 
+/// Unit tests for ``LuggageListViewModel`` covering loading, deletion, confirmation state, and alerts.
 @MainActor
 struct LuggageListViewModelTests {
     private let repository = MockLuggageRepository()
@@ -129,6 +130,169 @@ struct LuggageListViewModelTests {
         #expect(sut.showSuccessAlert == false)
         #expect(sut.luggages?.count == 1)
         #expect(sut.luggages?.first?.id == luggage.id)
+    }
+
+    // MARK: delete confirmation
+
+    /// Verifies that ``LuggageListViewModel/requestDelete(_:)`` stages the selected luggage
+    /// without removing it from the repository until confirmation.
+    ///
+    /// - Precondition: A luggage item is stored in `MockLuggageRepository` and loaded.
+    /// - Expected result: `luggageToDelete` holds the item, `isShowingDeleteConfirmation` is `true`,
+    ///   and the repository still contains the item.
+    @Test("It should stage luggage for deletion without removing it immediately")
+    func requestDeleteStagesLuggageWithoutDeleting() async throws {
+        let luggage = Luggage(id: UUID(), name: "Mala de Bordo", liters: .m, occupation: 0)
+        try await repository.add(luggage)
+        await viewModel.load()
+
+        viewModel.requestDelete(luggage)
+
+        #expect(viewModel.luggageToDelete?.id == luggage.id)
+        #expect(viewModel.isShowingDeleteConfirmation == true)
+        #expect(viewModel.luggages?.count == 1)
+        #expect(try #require(try await repository.getLuggage(id: luggage.id)).id == luggage.id)
+    }
+
+    /// Verifies that ``LuggageListViewModel/cancelDelete()`` and dismissing the alert binding
+    /// clear the pending luggage without deleting anything.
+    ///
+    /// - Precondition: `luggageToDelete` is populated after ``LuggageListViewModel/requestDelete(_:)``.
+    /// - Expected result: `luggageToDelete` becomes `nil`, `isShowingDeleteConfirmation` is `false`,
+    ///   and the luggage remains persisted.
+    @Test("It should clear staged luggage without deleting when cancelled")
+    func cancelDeleteClearsPendingLuggageWithoutDeleting() async throws {
+        let luggage = Luggage(id: UUID(), name: "Mochila", liters: .s, occupation: 0)
+        try await repository.add(luggage)
+        await viewModel.load()
+
+        viewModel.requestDelete(luggage)
+        viewModel.cancelDelete()
+
+        #expect(viewModel.luggageToDelete == nil)
+        #expect(viewModel.isShowingDeleteConfirmation == false)
+        #expect(try #require(try await repository.getLuggage(id: luggage.id)).id == luggage.id)
+
+        viewModel.requestDelete(luggage)
+        viewModel.isShowingDeleteConfirmation = false
+
+        #expect(viewModel.luggageToDelete == nil)
+        #expect(try #require(try await repository.getLuggage(id: luggage.id)).id == luggage.id)
+    }
+
+    /// Verifies that ``LuggageListViewModel/confirmDelete()`` clears the pending state, deletes
+    /// the staged luggage, shows the success alert, and reloads the list.
+    ///
+    /// - Precondition: Two luggage items exist and one is staged via `requestDelete(_:)`.
+    /// - Expected result: Staged item is deleted, `luggageToDelete` is `nil`, `showSuccessAlert`
+    ///   is `true`, and `luggages` contains only the remaining item.
+    @Test("It should delete staged luggage and reload list on confirmDelete")
+    func confirmDeleteRemovesStagedLuggageAndReloads() async throws {
+        let first = Luggage(id: UUID(), name: "Mala 1", liters: .s, occupation: 0)
+        let second = Luggage(id: UUID(), name: "Mala 2", liters: .l, occupation: 0)
+        try await repository.add(first)
+        try await repository.add(second)
+        await viewModel.load()
+
+        viewModel.requestDelete(first)
+        await viewModel.confirmDelete()
+
+        #expect(viewModel.luggageToDelete == nil)
+        #expect(viewModel.isShowingDeleteConfirmation == false)
+        #expect(viewModel.showSuccessAlert == true)
+        #expect(viewModel.luggages?.map(\.id) == [second.id])
+        await #expect(throws: LuggageError.notFound) {
+            try await repository.getLuggage(id: first.id)
+        }
+    }
+
+    /// Verifies that ``LuggageListViewModel/confirmDelete()`` is a safe no-op when no luggage
+    /// is staged for deletion.
+    ///
+    /// - Precondition: `luggageToDelete` is `nil`.
+    /// - Expected result: No deletion occurs and neither success nor error alert is shown.
+    @Test("It should do nothing on confirmDelete when no luggage is staged")
+    func confirmDeleteWithoutStagedLuggageDoesNothing() async throws {
+        let luggage = Luggage(id: UUID(), name: "Mala Única", liters: .m, occupation: 0)
+        try await repository.add(luggage)
+        await viewModel.load()
+
+        await viewModel.confirmDelete()
+
+        #expect(viewModel.showSuccessAlert == false)
+        #expect(viewModel.showErrorAlert == false)
+        #expect(viewModel.luggages?.count == 1)
+    }
+
+    /// Verifies that ``LuggageListViewModel/confirmDelete()`` clears the staged luggage and
+    /// surfaces an error alert when the underlying deletion fails.
+    ///
+    /// - Precondition: A luggage item not present in the repository is staged for deletion.
+    /// - Expected result: `luggageToDelete` is reset to `nil` and `showErrorAlert` becomes `true`.
+    @Test("It should clear staged luggage and show error alert when confirmDelete fails")
+    func confirmDeleteFailureClearsPendingAndShowsErrorAlert() async {
+        let missing = Luggage(id: UUID(), name: "Inexistente", liters: .s, occupation: 0)
+
+        viewModel.requestDelete(missing)
+        await viewModel.confirmDelete()
+
+        #expect(viewModel.luggageToDelete == nil)
+        #expect(viewModel.showSuccessAlert == false)
+        #expect(viewModel.showErrorAlert == true)
+    }
+
+    /// Verifies that ``LuggageListViewModel/confirmDelete(_:)`` still deletes the presented
+    /// luggage after SwiftUI dismisses the alert binding (`isShowingDeleteConfirmation = false`)
+    /// before the asynchronous confirmation task begins executing.
+    ///
+    /// - Precondition: Two luggage items are loaded and one is staged via `requestDelete(_:)`.
+    /// - Expected result: Even after `isShowingDeleteConfirmation` is set to `false` (clearing
+    ///   `luggageToDelete`), `confirmDelete(_:)` deletes the captured item from the repository
+    ///   and updates `luggages`.
+    @Test("It should delete presented luggage even after alert binding clears luggageToDelete")
+    func confirmDeleteWithPresentedLuggageDeletesAfterAlertDismissal() async throws {
+        let first = Luggage(id: UUID(), name: "Mala 1", liters: .s, occupation: 0)
+        let second = Luggage(id: UUID(), name: "Mala 2", liters: .l, occupation: 0)
+        try await repository.add(first)
+        try await repository.add(second)
+        await viewModel.load()
+
+        viewModel.requestDelete(first)
+        let presented = try #require(viewModel.luggageToDelete)
+        viewModel.isShowingDeleteConfirmation = false
+
+        await viewModel.confirmDelete(presented)
+
+        #expect(viewModel.luggageToDelete == nil)
+        #expect(viewModel.showSuccessAlert == true)
+        #expect(viewModel.luggages?.map(\.id) == [second.id])
+        await #expect(throws: LuggageError.notFound) {
+            try await repository.getLuggage(id: first.id)
+        }
+    }
+
+    /// Verifies that ``LuggageListViewModel/delete(_:)`` immediately removes the deleted item
+    /// from `luggages` before reloading, so a failed refresh does not leave the deleted item visible.
+    ///
+    /// - Precondition: Two luggage items are loaded and the reload use case is configured to fail.
+    /// - Expected result: The deleted item is removed from both the repository and `luggages`.
+    @Test("It should remove deleted luggage from list immediately even if refresh fails")
+    func deleteRemovesItemImmediatelyEvenIfReloadFails() async throws {
+        let first = Luggage(id: UUID(), name: "Mala 1", liters: .s, occupation: 0)
+        let second = Luggage(id: UUID(), name: "Mala 2", liters: .l, occupation: 0)
+        try await repository.add(first)
+        try await repository.add(second)
+        let stubGet = StubGetLuggageUseCase(result: .success([first, second]))
+        let sut = LuggageListViewModel(delete: deleteUseCase, get: stubGet)
+        await sut.load()
+
+        stubGet.result = .failure(StubError.failed)
+        await sut.delete(first.id)
+
+        #expect(sut.luggages?.map(\.id) == [second.id])
+        await #expect(throws: LuggageError.notFound) {
+            try await repository.getLuggage(id: first.id)
+        }
     }
 }
 

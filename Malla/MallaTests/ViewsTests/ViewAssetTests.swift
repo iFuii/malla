@@ -9,6 +9,7 @@ import Testing
 import UIKit
 @testable import Malla
 
+/// Asset catalog tests verifying that every luggage size and state image asset exists.
 @MainActor
 struct ViewAssetTests {
 

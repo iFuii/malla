@@ -22,6 +22,7 @@ struct AppDependencies {
     let cityService: any CityServiceProtocol
     let notificationScheduler: any NotificationSchedulerProtocol
     
+    /// Creates a dependency container from explicit platform and repository implementations.
     init(
         tripRepository: any TripRepository,
         luggageRepository: any LuggageRepository,
@@ -40,6 +41,10 @@ struct AppDependencies {
         self.notificationScheduler = notificationScheduler
     }
 
+    /// Builds the live production dependency graph backed by the shared `ModelContainer`.
+    ///
+    /// - Parameter modelContainer: SwiftData container shared across all repositories.
+    /// - Returns: A fully wired ``AppDependencies`` container.
     static func live(modelContainer: ModelContainer) -> AppDependencies {
         AppDependencies(
             tripRepository: SwiftDataTripRepository(modelContainer: modelContainer),

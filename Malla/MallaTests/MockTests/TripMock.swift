@@ -11,6 +11,7 @@ import Testing
 
 @testable import Malla
 
+/// Test helper configuring an in-memory ``SwiftDataReminderRepository`` with trip and reminder schemas.
 public class TripMock {
     func makeSUT() throws -> (repository: SwiftDataReminderRepository, container: ModelContainer) {
         let schema = Schema([TripModel.self, ReminderModel.self])

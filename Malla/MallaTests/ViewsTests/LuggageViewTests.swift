@@ -7,6 +7,7 @@ import Foundation
 import Testing
 @testable import Malla
 
+/// Integration tests for ``LuggageListView`` and ``LuggageFormView`` hosted in a SwiftUI hierarchy.
 @MainActor
 @Suite(.serialized)
 struct LuggageViewTests {

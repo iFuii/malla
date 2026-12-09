@@ -7,6 +7,7 @@ import Foundation
 import Testing
 @testable import Malla
 
+/// Unit tests for ``CreateReminderUseCase`` covering validation, persistence, and error handling.
 struct CreateReminderUseCaseTests {
     
     private func makeSUT() -> (

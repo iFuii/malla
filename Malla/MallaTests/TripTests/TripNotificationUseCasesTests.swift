@@ -9,6 +9,7 @@ import Foundation
 import Testing
 @testable import Malla
 
+/// Unit tests verifying notification scheduling and cancellation across trip and reminder use cases.
 @MainActor
 struct TripNotificationUseCasesTests {
 

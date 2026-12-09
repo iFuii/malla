@@ -8,6 +8,7 @@
 import Foundation
 @testable import Malla
 
+/// Shared domain entity builders used across ViewModel and View tests.
 @MainActor
 enum Fixture {
     static func luggage(name: String = "Carry On", liters: LitersModel = .m) -> Luggage {

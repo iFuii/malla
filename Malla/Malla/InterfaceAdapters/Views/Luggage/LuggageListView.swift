@@ -73,17 +73,20 @@ struct LuggageListView: View {
                                 }
                                 .buttonStyle(.plain)
                                 .contextMenu {
-                                    Button { coordinator.push(.bagDetails(bag.id)) } label: {
-                                        Label("Editar", systemImage: "pencil")
+                                    Group {
+                                        Button { coordinator.push(.bagDetails(bag.id)) } label: {
+                                            Label("Editar", systemImage: "pencil")
+                                        }
+                                        Button { coordinator.push(.tripItems(bag.id)) } label: {
+                                            Label("Itens da bagagem", systemImage: "checklist")
+                                        }
+                                        Button(role: .destructive) {
+                                            viewModel.requestDelete(bag)
+                                        } label: {
+                                            Label("Excluir", systemImage: "trash")
+                                        }
                                     }
-                                    Button { coordinator.push(.tripItems(bag.id)) } label: {
-                                        Label("Itens da bagagem", systemImage: "checklist")
-                                    }
-                                    Button(role: .destructive) {
-                                        Task { await viewModel.delete(bag.id) }
-                                    } label: {
-                                        Label("Excluir", systemImage: "trash")
-                                    }
+                                    .tint(nil)
                                 }
                             }
                         }
@@ -106,6 +109,20 @@ struct LuggageListView: View {
             Button("OK", role: .cancel) { }
         } message: {
             Text(viewModel.errorMessage)
+        }
+        .alert(
+            "Excluir bagagem?",
+            isPresented: $state.isShowingDeleteConfirmation,
+            presenting: viewModel.luggageToDelete
+        ) { bag in
+            Button("Excluir", role: .destructive) {
+                Task { await viewModel.confirmDelete(bag) }
+            }
+            Button("Cancelar", role: .cancel) {
+                viewModel.cancelDelete()
+            }
+        } message: { bag in
+            Text("A bagagem \"\(bag.name)\" será removida permanentemente. Esta ação não pode ser desfeita.")
         }
         .onChange(of: coordinator.luggagePath.count) { _, count in
             if count == 0 { Task { await viewModel.load() } }

@@ -31,6 +31,7 @@ final class CitySearchViewModel {
     /// User-facing error message when cities fail to load, or `nil`.
     private(set) var errorMessage: String?
 
+    /// Cached municipality paired with its accent-folded lowercase name for fast matching.
     private struct IndexedCity: Sendable {
         let municipality: Municipality
         let normalizedName: String

@@ -8,10 +8,12 @@
 import Foundation
 @testable import Malla
 
+/// Generic error stub thrown by test spies when configured to simulate failures.
 enum SpyError: Error {
     case failed
 }
 
+/// Test spy for ``GetTripInputBoundary`` returning configured trips and counting invocations.
 @MainActor
 final class SpyGetTripUseCase: GetTripInputBoundary {
     var trips: [Trip]
@@ -29,6 +31,7 @@ final class SpyGetTripUseCase: GetTripInputBoundary {
     }
 }
 
+/// Test spy for ``CreateTripInputBoundary`` recording created trips.
 @MainActor
 final class SpyCreateTripUseCase: CreateTripInputBoundary {
     var error: (any Error)?
@@ -40,6 +43,7 @@ final class SpyCreateTripUseCase: CreateTripInputBoundary {
     }
 }
 
+/// Test spy for ``UpdateTripInputBoundary`` recording updated trips.
 @MainActor
 final class SpyUpdateTripUseCase: UpdateTripInputBoundary {
     var error: (any Error)?
@@ -70,6 +74,7 @@ final class SpyDeleteTripUseCase: DeleteTripInputBoundary {
     }
 }
 
+/// Test spy for ``SearchTripsInputBoundary`` recording search queries and returning stubbed trips.
 @MainActor
 final class SpySearchTripsUseCase: SearchTripsInputBoundary {
     var trips: [Trip]
@@ -87,6 +92,7 @@ final class SpySearchTripsUseCase: SearchTripsInputBoundary {
     }
 }
 
+/// Test spy for ``GetLuggageInputBoundary`` recording lookup calls and returning stubbed luggages.
 @MainActor
 final class SpyGetLuggageUseCase: GetLuggageInputBoundary {
     var luggage: [Luggage]
@@ -111,6 +117,7 @@ final class SpyGetLuggageUseCase: GetLuggageInputBoundary {
     }
 }
 
+/// Test spy for ``GetCitiesInputBoundary`` recording requested states and returning stubbed cities.
 @MainActor
 final class SpyGetCitiesUseCase: GetCitiesInputBoundary {
     var cities: [Municipality]
@@ -128,6 +135,7 @@ final class SpyGetCitiesUseCase: GetCitiesInputBoundary {
     }
 }
 
+/// Test spy for ``GetTripItemInputBoundary`` filtering in-memory items by luggage and leg.
 @MainActor
 final class SpyGetTripItemsUseCase: GetTripItemInputBoundary {
     var items: [Items]
@@ -147,6 +155,7 @@ final class SpyGetTripItemsUseCase: GetTripItemInputBoundary {
     }
 }
 
+/// Test spy for ``CreateItemInputBoundary`` validating and appending items to a paired ``SpyGetTripItemsUseCase``.
 @MainActor
 final class SpyCreateTripItemUseCase: CreateItemInputBoundary {
     var error: (any Error)?
@@ -185,6 +194,7 @@ final class SpyCreateTripItemUseCase: CreateItemInputBoundary {
     }
 }
 
+/// Test spy for ``DeleteTripItemInputBoundary`` removing deleted items from a paired ``SpyGetTripItemsUseCase``.
 @MainActor
 final class SpyDeleteTripItemUseCase: DeleteTripItemInputBoundary {
     var error: (any Error)?
@@ -202,6 +212,7 @@ final class SpyDeleteTripItemUseCase: DeleteTripItemInputBoundary {
     }
 }
 
+/// Test spy for ``UpdateTripItemQuantityInputBoundary`` updating quantities on a paired ``SpyGetTripItemsUseCase``.
 @MainActor
 final class SpyUpdateTripItemQuantityUseCase: UpdateTripItemQuantityInputBoundary {
     var error: (any Error)?
@@ -222,6 +233,7 @@ final class SpyUpdateTripItemQuantityUseCase: UpdateTripItemQuantityInputBoundar
     }
 }
 
+/// Test spy for ``UpdateTripItemCheckedInputBoundary`` updating checked states on a paired ``SpyGetTripItemsUseCase``.
 @MainActor
 final class SpyUpdateTripItemCheckedUseCase: UpdateTripItemCheckedInputBoundary {
     var error: (any Error)?
@@ -241,6 +253,7 @@ final class SpyUpdateTripItemCheckedUseCase: UpdateTripItemCheckedInputBoundary 
     }
 }
 
+/// Test spy for ``CloseOutboundItemsInputBoundary`` cloning outbound items as unchecked return items.
 @MainActor
 final class SpyCloseOutboundItemsUseCase: CloseOutboundItemsInputBoundary {
     var error: (any Error)?

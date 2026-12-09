@@ -10,6 +10,7 @@ import Testing
 import SwiftData
 @testable import Malla
 
+/// Integration tests for ``SwiftDataTripItemsRepository`` covering CRUD, bridging, and outbound close.
 @Suite("SwiftDataTripItemsRepository")
 @MainActor
 struct SwiftDataItemsRepositoryTests {

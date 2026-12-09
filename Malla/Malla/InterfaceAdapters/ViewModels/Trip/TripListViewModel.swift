@@ -26,6 +26,11 @@ final class TripListViewModel {
     private let getTrips: any GetTripInputBoundary
     private let deleteTrip: any DeleteTripInputBoundary
 
+    /// Creates the trip list view model.
+    ///
+    /// - Parameters:
+    ///   - getTrips: Boundary used to fetch persisted trips.
+    ///   - deleteTrip: Boundary used to delete a trip.
     init(getTrips: any GetTripInputBoundary, deleteTrip: any DeleteTripInputBoundary) {
         self.getTrips = getTrips
         self.deleteTrip = deleteTrip
@@ -38,6 +43,7 @@ final class TripListViewModel {
         }
     }
 
+    /// Loads all persisted trips and updates ``trips`` and ``errorMessage``.
     func loadTrips() async {
         isLoading = true
         errorMessage = nil
@@ -54,6 +60,9 @@ final class TripListViewModel {
         }
     }
 
+    /// Deletes `trip` via ``DeleteTripInputBoundary`` and refreshes ``trips``.
+    ///
+    /// - Parameter trip: The trip selected for deletion.
     func delete(_ trip: Trip) async {
         do {
             try await deleteTrip.deleteTrip(tripID: trip.id)

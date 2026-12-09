@@ -7,6 +7,7 @@ import Foundation
 import Testing
 @testable import Malla
 
+/// Integration tests for ``TripListView``, ``PlanTripView``, and ``ChecklistView`` hosted in SwiftUI.
 @MainActor
 @Suite(.serialized)
 struct TripViewTests {

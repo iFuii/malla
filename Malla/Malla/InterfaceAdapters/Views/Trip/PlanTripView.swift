@@ -9,6 +9,10 @@
 
 import SwiftUI
 
+/// Trip creation and editing form backed by ``PlanTripViewModel``.
+///
+/// Renders route selection, date range, trip purpose, luggage assignment, reminders, and
+/// recurrence while delegating all validation and persistence logic to the view model.
 struct PlanTripView: View {
     private static let addReminderAnchorID = "addReminderAnchor"
 
@@ -19,6 +23,9 @@ struct PlanTripView: View {
     @State private var pendingFocusReminderID: UUID?
     @FocusState private var focusedReminderID: UUID?
     
+    /// Creates the trip planning screen.
+    ///
+    /// - Parameter viewModel: View model managing form state and persistence.
     init(viewModel: PlanTripViewModel) { _viewModel = State(initialValue: viewModel) }
     
     var body: some View {
@@ -285,10 +292,12 @@ struct PlanTripView: View {
 
 // MARK: - RouteCardView
 
+/// Card displaying origin and destination state/city selectors with sheet triggers.
 private struct RouteCardView: View {
     @Bindable var viewModel: PlanTripViewModel
     @State private var activeSheet: RouteSheet?
     
+    /// Identifies which state or city picker sheet is currently presented.
     private enum RouteSheet: Identifiable {
         case originUF
         case destinationUF
@@ -461,6 +470,7 @@ private struct RouteCardView: View {
 
 // MARK: - UFPickerSheet
 
+/// Sheet allowing the user to pick a Brazilian federative unit (UF).
 private struct UFPickerSheet: View {
     let title: String
     let selectedUF: UFModel?

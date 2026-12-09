@@ -7,6 +7,7 @@ import Foundation
 import Testing
 @testable import Malla
 
+/// Unit tests for ``SearchViewModel`` covering trip filtering, clearing, and luggage lookup.
 @MainActor
 struct SearchViewModelTests {
 

@@ -8,8 +8,14 @@
 import Foundation
 import SwiftData
 
+/// SwiftData-backed ``ReminderRepository`` actor performing CRUD operations on ``ReminderModel``.
 @ModelActor
 actor SwiftDataReminderRepository: ReminderRepository {
+    /// Persists a new reminder attached to its owning ``TripModel``.
+    ///
+    /// - Parameter reminder: Domain reminder entity to insert.
+    /// - Returns: The persisted ``Reminder`` entity.
+    /// - Throws: ``ReminderError/tripNotFound`` when no matching trip exists.
     func create(reminder: Reminder) async throws -> Reminder {
         let tripID = reminder.tripID
         let descriptor = FetchDescriptor<TripModel>(
@@ -27,6 +33,10 @@ actor SwiftDataReminderRepository: ReminderRepository {
         return ReminderMapper.toEntity(model)
     }
 
+    /// Deletes the persisted reminder matching `id` and unlinks it from its owning trip.
+    ///
+    /// - Parameter id: Identifier of the reminder to delete.
+    /// - Throws: ``ReminderError/reminderNotFound`` when no reminder exists for `id`.
     func delete(id: UUID) async throws {
         let targetID = id
         let descriptor = FetchDescriptor<ReminderModel>(
@@ -43,6 +53,11 @@ actor SwiftDataReminderRepository: ReminderRepository {
         try modelContext.save()
     }
 
+    /// Updates an existing persisted reminder with values from `reminder`.
+    ///
+    /// - Parameter reminder: Updated domain reminder entity.
+    /// - Returns: The updated ``Reminder`` entity.
+    /// - Throws: ``ReminderError/reminderNotFound`` when no reminder exists for `reminder.id`.
     func update(reminder: Reminder) async throws -> Reminder {
         let targetID = reminder.id
         let descriptor = FetchDescriptor<ReminderModel>(
