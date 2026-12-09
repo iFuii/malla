@@ -407,12 +407,12 @@ private struct RouteCardView: View {
             HStack(spacing: 4) {
                 Text(selectedUF?.abbreviation ?? "UF")
                     .font(.jakarta(14, weight: .semibold))
-                    .foregroundStyle(selectedUF == nil ? MallaTheme.TitleGreen.opacity(0.8) : MallaTheme.TitleGreen)
+                    .foregroundStyle(selectedUF == nil ? MallaTheme.tertiary.opacity(0.9) : MallaTheme.tertiary)
                     .lineLimit(1)
                 
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(MallaTheme.TitleGreen)
+                    .foregroundStyle(MallaTheme.tertiary)
             }
             .padding(.horizontal, 10)
             .frame(minWidth: 56, minHeight: 44)
