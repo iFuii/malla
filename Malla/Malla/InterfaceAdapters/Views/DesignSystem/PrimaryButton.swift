@@ -33,7 +33,8 @@ struct PrimaryButton: View {
     ///   - title: Button label text.
     ///   - style: Visual style (`.primary` or `.secondary`).
     ///   - isWide: When `true`, expands horizontally to fill available width.
-    ///   - isEnabled: Controls interactivity and disabled opacity.
+    ///   - isEnabled: Controls interactivity and disabled appearance.
+    ///   - disabledColor: Glass tint color applied when ``isEnabled`` is `false`.
     ///   - action: Closure invoked when the button is tapped.
     init(
         _ title: String,

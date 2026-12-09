@@ -106,7 +106,19 @@ enum MallaTheme {
     ///
     /// Comes from the `cardColor` asset: white (`#FEFFFF`) in light mode and `#2F605C` in dark
     /// mode.
-    static let card = Color(.card)
+    static let card = Color("cardColor")
+
+    /// Inverted card foreground color for glass icon buttons.
+    ///
+    /// Comes from the `cardColorInvert` asset: `#2F605C` in light mode and `#FEFFFF` in dark mode.
+    static let cardInvert = Color("cardColorInvert")
+
+    /// Fixed brand green (`#2F605C`) across both light and dark modes, used for pill badges,
+    /// active segmented controls, and the essentials card background.
+    static let greenAny = Color("greenAny")
+
+    /// Track fill for unselected segmented controls (`#E9E8E5` in light mode, `#1D3D47` in dark mode).
+    static let unselected = Color("UnSelectedColor")
 
     /// Dimmed ``secondary`` (80% opacity) for captions and helper text.
     static let textSecondary = secondary.opacity(0.8)
