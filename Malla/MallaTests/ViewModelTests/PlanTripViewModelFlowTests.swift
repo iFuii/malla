@@ -317,7 +317,13 @@ struct PlanTripViewModelFlowTests {
         ])
         let container = try ModelContainer(
             for: schema,
-            configurations: [ModelConfiguration(isStoredInMemoryOnly: true)]
+            configurations: [
+                ModelConfiguration(
+                    "PlanTripViewModelFlowTests-\(UUID().uuidString)",
+                    schema: schema,
+                    isStoredInMemoryOnly: true
+                )
+            ]
         )
 
         let luggageRepo = SwiftDataLuggageRepository(modelContainer: container)

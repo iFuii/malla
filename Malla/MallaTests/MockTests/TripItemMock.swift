@@ -21,7 +21,11 @@ final class TripItemMock {
             TripModel.self,
             ReminderModel.self
         ])
-        let configuration = ModelConfiguration(isStoredInMemoryOnly: true)
+        let configuration = ModelConfiguration(
+            "TripItemMock-\(UUID().uuidString)",
+            schema: schema,
+            isStoredInMemoryOnly: true
+        )
         let container = try ModelContainer(for: schema, configurations: [configuration])
         let repository = SwiftDataTripItemsRepository(modelContainer: container)
         return (repository, container)

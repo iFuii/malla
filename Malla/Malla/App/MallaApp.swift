@@ -42,10 +42,19 @@ struct MallaApp: App {
             ReminderModel.self
         ])
 
+        let isRunningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+
         do {
+            let configuration = isRunningTests
+                ? ModelConfiguration(
+                    "MallaTestsHost-\(UUID().uuidString)",
+                    schema: schema,
+                    isStoredInMemoryOnly: true
+                )
+                : ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
             let container = try ModelContainer(
                 for: schema,
-                configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)]
+                configurations: [configuration]
             )
             sharedModelContainer = container
             viewFactory = AppViewFactory(dependencies: .live(modelContainer: container))
@@ -72,6 +81,5 @@ struct MallaApp: App {
             )
             .environment(coordinator)
         }
-        .modelContainer(sharedModelContainer)
     }
 }

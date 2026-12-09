@@ -15,8 +15,13 @@ import Testing
 struct SwiftDataTripRepositoryTests {
     
     private func makeSUT() throws -> (repository: SwiftDataTripRepository, container: ModelContainer) {
-        let config = ModelConfiguration(isStoredInMemoryOnly: true)
-        let container = try ModelContainer(for: TripModel.self, configurations: config)
+        let schema = Schema([TripModel.self, ReminderModel.self])
+        let config = ModelConfiguration(
+            "SwiftDataTripRepositoryTests-\(UUID().uuidString)",
+            schema: schema,
+            isStoredInMemoryOnly: true
+        )
+        let container = try ModelContainer(for: schema, configurations: [config])
         let repository = SwiftDataTripRepository(modelContainer: container)
         return (repository, container)
     }
@@ -55,7 +60,7 @@ struct SwiftDataTripRepositoryTests {
         
         try await repository.create(trip)
         
-        let verificationContext = ModelContext(container)
+        let verificationContext = container.mainContext
         let targetID = trip.id
         let descriptor = FetchDescriptor<TripModel>(
             predicate: #Predicate { $0.id == targetID }
@@ -131,7 +136,7 @@ struct SwiftDataTripRepositoryTests {
         
         let updatedTrip = try await repository.update(editedTrip)
         
-        let verificationContext = ModelContext(container)
+        let verificationContext = container.mainContext
         let targetID = originalTrip.id
         let descriptor = FetchDescriptor<TripModel>(
             predicate: #Predicate { $0.id == targetID }
@@ -171,7 +176,7 @@ struct SwiftDataTripRepositoryTests {
         
         try await repository.delete(tripID: trip.id)
         
-        let verificationContext = ModelContext(container)
+        let verificationContext = container.mainContext
         let targetID = trip.id
         let descriptor = FetchDescriptor<TripModel>(
             predicate: #Predicate { $0.id == targetID }
