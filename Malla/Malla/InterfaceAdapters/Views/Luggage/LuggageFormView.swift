@@ -35,16 +35,22 @@ struct LuggageFormView: View {
             }
         }
         .background(MallaTheme.background.ignoresSafeArea())
-        .appNavigationTitle(viewModel.screenTitle)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if !viewModel.isEditing {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { coordinator.dismissSheet() } label: { CircleIconButton(systemName: "xmark") }
-                        .accessibilityLabel("Fechar criação de bagagem")
+                    Button {
+                        coordinator.dismissSheet()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .foregroundStyle(MallaTheme.primary)
+                    }
+                    .accessibilityLabel("Fechar criação de bagagem")
                 }
             }
         }
-        .toolbar(.hidden, for: .tabBar)
+        .toolbarColorScheme(.light, for: .navigationBar)
+        .toolbar(.hidden, for: .tabBar) 
         .task { await viewModel.load() }
         // A tela só fecha depois que o usuário confirma o alerta de sucesso.
         .alert("Tudo certo", isPresented: $state.showSucess) {
@@ -64,7 +70,7 @@ struct LuggageFormView: View {
             VStack(alignment: .leading, spacing: MallaTheme.sectionSpacing) {
                 section("Nome da bagagem") {
                     TextField("", text: Bindable(viewModel).name,
-                              prompt: Text("Digite o nome da bagagem").foregroundColor(MallaTheme.textSecondary.opacity(0.7)))
+                              prompt: Text("Digite o nome da bagagem").foregroundColor(MallaTheme.secondaryText.opacity(0.7)))
                         .font(.jakarta(14)).foregroundStyle(MallaTheme.primary).modifier(FieldSurface())
                 }
                 section("Tipo") {
@@ -96,8 +102,7 @@ struct LuggageFormView: View {
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
             BottomBar {
-                PrimaryButton(viewModel.isEditing ? "Salvar Alterações" : "Salvar Bagagem",
-                              isEnabled: viewModel.isValid && !viewModel.isSaving) {
+                PrimaryButton(viewModel.submitButtonTitle, isEnabled: viewModel.canSubmit) {
                     Task { await viewModel.save() }
                 }
             }

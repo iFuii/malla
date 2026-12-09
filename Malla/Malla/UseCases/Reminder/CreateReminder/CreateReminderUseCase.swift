@@ -11,6 +11,7 @@ final class CreateReminderUseCase: CreateReminderInputBoundary, Sendable {
     
     private let reminderRepository: any ReminderRepository
     private let tripRepository: any TripRepository
+    private let notificationScheduler: (any NotificationSchedulerProtocol)?
     
     private func combine(date: Date, time: Date) -> Date {
         let calendar = Calendar.current
@@ -27,9 +28,14 @@ final class CreateReminderUseCase: CreateReminderInputBoundary, Sendable {
         return calendar.date(from: combined) ?? date
     }
     
-    init(reminderRepository: any ReminderRepository, tripRepository: any TripRepository) {
+    init(
+        reminderRepository: any ReminderRepository,
+        tripRepository: any TripRepository,
+        notificationScheduler: (any NotificationSchedulerProtocol)? = nil
+    ) {
         self.reminderRepository = reminderRepository
         self.tripRepository = tripRepository
+        self.notificationScheduler = notificationScheduler
     }
     
     func createReminder(reminder: CreateReminderRequest) async throws -> ReminderResponse {
@@ -45,7 +51,7 @@ final class CreateReminderUseCase: CreateReminderInputBoundary, Sendable {
         }
 
         let trips = try await tripRepository.get()
-        guard trips.contains(where: { $0.id == reminder.tripID }) else {
+        guard let trip = trips.first(where: { $0.id == reminder.tripID }) else {
             throw ReminderError.tripNotFound
         }
         
@@ -60,6 +66,15 @@ final class CreateReminderUseCase: CreateReminderInputBoundary, Sendable {
         
         let savedReminder = try await reminderRepository.create(reminder: reminderEntity)
 
+        if savedReminder.offset != TripReminderOffset.none, let notificationScheduler {
+            let granted = await notificationScheduler.requestAuthorizationIfNeeded()
+            if granted {
+                await notificationScheduler.scheduleNotification(
+                    for: savedReminder,
+                    tripDestination: trip.destination
+                )
+            }
+        }
         
         return ReminderResponse(
             id: savedReminder.id,

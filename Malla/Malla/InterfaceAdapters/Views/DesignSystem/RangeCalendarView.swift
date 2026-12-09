@@ -64,13 +64,13 @@ struct RangeCalendarView: View {
                 }
                 .accessibilityLabel("Próximo mês")
             }
-            .foregroundStyle(MallaTheme.primary)
+            .foregroundStyle(.titleNormal)
 
             HStack(spacing: 0) {
                 ForEach(weekdays, id: \.self) {
                     Text($0)
                         .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(Color.gray.opacity(0.6))
+                        .foregroundStyle(Color.titleNormal.opacity(0.9))
                         .frame(maxWidth: .infinity)
                 }
             }
@@ -101,14 +101,14 @@ struct RangeCalendarView: View {
                 rangeBackground(date)
 
                 if isEdge {
-                    Circle().fill(MallaTheme.primary)
+                    Circle().fill(MallaTheme.secondaryText)
                 } else if isToday {
                     Circle().fill(MallaTheme.tertiary.opacity(0.6))
                 }
 
                 Text("\(cal.component(.day, from: date))")
                     .font(.system(size: 16, weight: isEdge ? .semibold : .regular))
-                    .foregroundStyle(isEdge ? Color.white : MallaTheme.primary)
+                    .foregroundStyle(isEdge ? Color.white : MallaTheme.tertiaryText)
             }
             .frame(height: 38)
         }

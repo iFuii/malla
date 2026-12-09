@@ -33,7 +33,7 @@ struct BaggageCardComponent: View {
         VStack(spacing: 10) {
             ZStack {
                 RoundedRectangle(cornerRadius: 30, style: .continuous)
-                    .fill(Color.white)
+                    .fill(Color.surfaceCard)
                     .shadow(color: Color.black.opacity(0.05), radius: 8, x: 0, y: 4)
 
                 Image(imageName)
@@ -46,7 +46,7 @@ struct BaggageCardComponent: View {
             VStack(spacing: 2) {
                 Text(name)
                     .font(.system(.headline, design: .serif, weight: .bold))
-                    .foregroundStyle(Color(red: 0.06, green: 0.14, blue: 0.13))
+                    .foregroundStyle(MallaTheme.titleNormal)
                     .lineLimit(1)
 
                 // Use `liters.formattedLabel` para "M - 40L"
@@ -58,57 +58,5 @@ struct BaggageCardComponent: View {
             }
         }
         .frame(width: 170)
-    }
-}
-
-#Preview("Card Individual") {
-    ZStack {
-        Color(red: 0.96, green: 0.95, blue: 0.93)
-            .ignoresSafeArea()
-
-        BaggageCardComponent(
-            imageName: "LargeBaggage",
-            name: "Mala 1",
-            liters: .l
-        )
-    }
-}
-
-#Preview("Variações de Tamanho") {
-    let columns = [
-        GridItem(.flexible(), spacing: 16),
-        GridItem(.flexible(), spacing: 16)
-    ]
-
-    ZStack {
-        Color(red: 0.96, green: 0.95, blue: 0.93)
-            .ignoresSafeArea()
-
-        LazyVGrid(columns: columns, spacing: 20) {
-            BaggageCardComponent(
-                imageName: "SmallBaggage",
-                name: "Mala de Bordo",
-                liters: .s
-            )
-
-            BaggageCardComponent(
-                imageName: "MediumBaggage",
-                name: "Mala Média",
-                liters: .m
-            )
-
-            BaggageCardComponent(
-                imageName: "LargeBaggage",
-                name: "Mala Grande",
-                liters: .l
-            )
-
-            BaggageCardComponent(
-                imageName: "ExtraLargeBaggage",
-                name: "Mala Extra Grande",
-                liters: .xl
-            )
-        }
-        .padding(16)
     }
 }

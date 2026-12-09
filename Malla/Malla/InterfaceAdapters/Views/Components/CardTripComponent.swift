@@ -65,11 +65,11 @@ struct CardTripComponent: View {
     }
 
     private var typeBadge: some View {
-        badge(typeTrip.rawValue, foreground: .white, background: MallaTheme.secondary)
+        badge(typeTrip.rawValue, foreground: .white, background: .greenAny)
     }
 
     private var wayBadge: some View {
-        badge(way.rawValue, foreground: MallaTheme.primary, background: MallaTheme.background)
+        badge(way.rawValue, foreground: MallaTheme.primary, background: .white)
     }
 
     private func badge(_ text: String, foreground: Color, background: Color) -> some View {
@@ -81,22 +81,4 @@ struct CardTripComponent: View {
             .padding(.vertical, 5)
             .background(Capsule().fill(background))
     }
-}
-
-#Preview {
-    ScrollView {
-        VStack(spacing: 16) {
-            CardTripComponent(ufModel: .ma, typeTrip: .freeTime, way: .goWay, title: .ma,
-                              interval: "12–18 dez.", heading: "São Luís")
-            CardTripComponent(ufModel: .ac, typeTrip: .work, way: .roundTrip, title: .ac,
-                              interval: "12–18 dez.")
-            CardTripComponent(ufModel: .sp, typeTrip: .freeTime, way: .goWay, title: .sp,
-                              interval: "12–18 dez.")
-            // Sem foto no catálogo → degradê.
-            CardTripComponent(ufModel: .rr, typeTrip: .work, way: .roundTrip, title: .rr,
-                              interval: "12–18 dez.")
-        }
-        .padding()
-    }
-    .background(MallaTheme.background)
 }

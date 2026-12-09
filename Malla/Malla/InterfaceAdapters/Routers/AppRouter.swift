@@ -47,6 +47,16 @@ enum AppRouter: Hashable, Identifiable {
     
     /// The luggage creation flow, presented as a sheet.
     case createBag
+
+    /// The detail/edit screen for a luggage associated with a specific trip.
+    ///
+    /// - Parameter id: The unique identifier of the trip luggage to display.
+    case tripLuggageDetails(UUID)
+
+    /// The creation flow for a luggage associated with a specific trip, presented as a sheet.
+    ///
+    /// - Parameter tripID: The unique identifier of the trip that owns the luggage.
+    case createTripLuggage(UUID)
     
     /// A stable string representation of the route used to satisfy `Identifiable`.
     var id: String {

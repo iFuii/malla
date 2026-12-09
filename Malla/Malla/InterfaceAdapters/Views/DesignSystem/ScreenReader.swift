@@ -17,7 +17,7 @@ struct ScreenHeader<Trailing: View>: View {
         HStack(spacing: 8) {
             Text(title)
                 .font(.serif(35))
-                .foregroundStyle(MallaTheme.primary)
+                .foregroundStyle(MallaTheme.TitleGreen)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
 

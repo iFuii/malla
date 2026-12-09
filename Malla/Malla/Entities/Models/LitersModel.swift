@@ -38,5 +38,15 @@ nonisolated enum LitersModel: String, Codable, Hashable, CaseIterable, Sendable 
     var formattedLabel: String {
         "\(sizeCode) - \(rawValue)"
     }
+
+    /// Maximum volume capacity of this luggage size, in liters.
+    var capacityLiters: Double {
+        switch self {
+        case .s: return 22
+        case .m: return 40
+        case .l: return 70
+        case .xl: return 90
+        }
+    }
 }
  
