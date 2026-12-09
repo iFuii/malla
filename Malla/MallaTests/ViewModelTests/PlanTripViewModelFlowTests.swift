@@ -269,18 +269,20 @@ struct PlanTripViewModelFlowTests {
         #expect(sut.viewModel.errorMessage == "Não foi possível gerar os itens da lista. Tente novamente.")
     }
 
-    @Test("It should regenerate default items on edit while preserving user-added custom items")
+    @Test("It should regenerate default items on edit while preserving user-added custom items and other trips' items")
     func editTripRegeneratesDefaultItemsAndKeepsCustomItems() async throws {
         let bag = Fixture.luggage()
         let existing = Fixture.trip(duration: 2, luggageIDs: [bag.id])
-        let oldShirt = Items(name: "Camisetas", quantity: 2, size: 1.5, isEssencial: true, isCustom: false, luggageID: bag.id)
-        let customItem = Items(name: "Remédio", quantity: 1, size: nil, isEssencial: true, isCustom: true, luggageID: bag.id)
+        let otherTripID = UUID()
+        let oldShirt = Items(name: "Camisetas", quantity: 2, size: 1.5, isEssencial: true, isCustom: false, luggageID: bag.id, tripID: existing.id)
+        let customItem = Items(name: "Remédio", quantity: 1, size: nil, isEssencial: true, isCustom: true, luggageID: bag.id, tripID: existing.id)
+        let otherTripShirt = Items(name: "Camisetas", quantity: 7, size: 1.5, isEssencial: true, isCustom: false, luggageID: bag.id, tripID: otherTripID)
 
         let create = SpyCreateTripUseCase()
         let update = SpyUpdateTripUseCase()
-        let createTripItem = SpyCreateTripItemUseCase()
-        let getTripItems = SpyGetTripItemsUseCase(items: [oldShirt, customItem])
-        let deleteTripItem = SpyDeleteTripItemUseCase()
+        let getTripItems = SpyGetTripItemsUseCase(items: [oldShirt, customItem, otherTripShirt])
+        let createTripItem = SpyCreateTripItemUseCase(source: getTripItems)
+        let deleteTripItem = SpyDeleteTripItemUseCase(source: getTripItems)
 
         let viewModel = PlanTripViewModel(
             tripID: existing.id,
@@ -302,8 +304,12 @@ struct PlanTripViewModelFlowTests {
         #expect(updated.duration == 5)
         #expect(deleteTripItem.calls.count == 1)
         #expect(deleteTripItem.calls.first?.itemIDs == [oldShirt.id])
+        #expect(deleteTripItem.calls.first?.tripID == existing.id)
+        #expect(createTripItem.requests.allSatisfy { $0.tripID == existing.id })
         #expect(createTripItem.requests.first(where: { $0.name == "Camisetas" })?.quantity == 5)
         #expect(createTripItem.requests.first(where: { $0.name == "Roupas íntimas" })?.quantity == 6)
+        #expect(getTripItems.items.contains(where: { $0.id == otherTripShirt.id }))
+        #expect(getTripItems.items.contains(where: { $0.id == customItem.id }))
     }
 
     @Test("End-to-end SwiftData flow generates default items, allows adding essential and non-essential items, and updates progress")
@@ -418,5 +424,165 @@ struct PlanTripViewModelFlowTests {
 
         let expectedProgress = (6.0 + 2.5) / LitersModel.m.capacityLiters
         #expect(abs(checklistVM.progress - expectedProgress) < 0.0001)
+    }
+
+    @Test("Two trips sharing the same registered luggage keep preset, custom, edited, toggled, deleted, and return items 100% isolated")
+    func twoTripsSharingSameLuggageAreCompletelyIsolated() async throws {
+        let schema = Schema([
+            TripModel.self,
+            TripItemModel.self,
+            TripLuggageModel.self,
+            LuggageModel.self,
+            ReminderModel.self
+        ])
+        let container = try ModelContainer(
+            for: schema,
+            configurations: [
+                ModelConfiguration(
+                    "PlanTripIsolationTests-\(UUID().uuidString)",
+                    schema: schema,
+                    isStoredInMemoryOnly: true
+                )
+            ]
+        )
+
+        let luggageRepo = SwiftDataLuggageRepository(modelContainer: container)
+        let tripRepo = SwiftDataTripRepository(modelContainer: container)
+        let reminderRepo = SwiftDataReminderRepository(modelContainer: container)
+        let tripItemsRepo = SwiftDataTripItemsRepository(modelContainer: container)
+
+        let sharedBag = Luggage(id: UUID(), name: "Mala Compartilhada", liters: .l, occupation: 0, type: .rodinhas)
+        try await luggageRepo.add(sharedBag)
+
+        let createItemUseCase = CreateItemUseCase(repository: tripItemsRepo)
+        let getTripItemsUseCase = GetTripItemUseCase(tripItemsRepository: tripItemsRepo)
+        let deleteTripItemUseCase = DeleteTripItemUseCase(repository: tripItemsRepo)
+        let updateQuantityUseCase = UpdateTripItemQuantityUseCase(repository: tripItemsRepo)
+        let updateCheckedUseCase = UpdateTripItemCheckedUseCase(repository: tripItemsRepo)
+        let closeOutboundUseCase = CloseOutboundItemsUseCase(repository: tripItemsRepo)
+        let getTripsUseCase = GetTripsUseCase(repository: tripRepo)
+        let createTripUseCase = CreateTripUseCase(
+            reminderRepository: reminderRepo,
+            tripRepository: tripRepo,
+            notificationScheduler: MockNotificationScheduler()
+        )
+        let updateTripUseCase = UpdateTripUseCase(
+            repository: tripRepo,
+            notificationScheduler: MockNotificationScheduler()
+        )
+        let getLuggageUseCase = GetLuggageUseCase(luggageRepository: luggageRepo)
+
+        func makePlanVM(tripID: UUID? = nil) -> PlanTripViewModel {
+            PlanTripViewModel(
+                tripID: tripID,
+                getTrips: getTripsUseCase,
+                createTrip: createTripUseCase,
+                updateTrip: updateTripUseCase,
+                getLuggage: getLuggageUseCase,
+                getCities: SpyGetCitiesUseCase(),
+                createTripItem: createItemUseCase,
+                getTripItems: getTripItemsUseCase,
+                deleteTripItem: deleteTripItemUseCase
+            )
+        }
+
+        func makeChecklistVM(tripID: UUID) -> ChecklistViewModel {
+            ChecklistViewModel(
+                tripID: tripID,
+                getTrips: getTripsUseCase,
+                updateTrip: updateTripUseCase,
+                getLuggage: getLuggageUseCase,
+                getTripItems: getTripItemsUseCase,
+                createTripItem: createItemUseCase,
+                deleteTripItem: deleteTripItemUseCase,
+                updateQuantity: updateQuantityUseCase,
+                updateChecked: updateCheckedUseCase,
+                closeOutboundItems: closeOutboundUseCase
+            )
+        }
+
+        // 1. Create Trip A (3 days, work) and Trip B (6 days, leisure) with the SAME registered luggage
+        let startA = Calendar.current.startOfDay(for: .now).addingTimeInterval(3 * 86_400)
+        let planA = makePlanVM()
+        await planA.load()
+        planA.originUF = .sp
+        planA.origin = "São Paulo"
+        planA.destinationUF = .df
+        planA.destination = "Brasília"
+        planA.startDate = startA
+        planA.endDate = Calendar.current.date(byAdding: .day, value: 2, to: startA) // 3 days
+        planA.type = .work
+        planA.setSelectedLuggageIDs([sharedBag.id])
+        let tripA = try #require(await planA.generateList())
+
+        let startB = Calendar.current.startOfDay(for: .now).addingTimeInterval(15 * 86_400)
+        let planB = makePlanVM()
+        await planB.load()
+        planB.originUF = .sp
+        planB.origin = "São Paulo"
+        planB.destinationUF = .ba
+        planB.destination = "Salvador"
+        planB.startDate = startB
+        planB.endDate = Calendar.current.date(byAdding: .day, value: 5, to: startB) // 6 days
+        planB.type = .freeTime
+        planB.setSelectedLuggageIDs([sharedBag.id])
+        let tripB = try #require(await planB.generateList())
+
+        // 2. Verify both trips start ONLY with their own default items respecting duration and type
+        let checklistA = makeChecklistVM(tripID: tripA.id)
+        let checklistB = makeChecklistVM(tripID: tripB.id)
+        await checklistA.load()
+        await checklistB.load()
+
+        #expect(checklistA.items(essential: true).count == 8)
+        #expect(checklistA.items(essential: false).count == 2)
+        #expect(checklistA.items.first(where: { $0.name == "Camisetas" })?.quantity == 3)
+        #expect(checklistA.items.first(where: { $0.name == "Roupas íntimas" })?.quantity == 4)
+        #expect(checklistA.items.contains(where: { $0.name == "Notebook" }))
+        #expect(!checklistA.items.contains(where: { $0.name == "Protetor solar" }))
+
+        #expect(checklistB.items(essential: true).count == 8)
+        #expect(checklistB.items(essential: false).count == 2)
+        #expect(checklistB.items.first(where: { $0.name == "Camisetas" })?.quantity == 6)
+        #expect(checklistB.items.first(where: { $0.name == "Roupas íntimas" })?.quantity == 7)
+        #expect(checklistB.items.contains(where: { $0.name == "Protetor solar" }))
+        #expect(!checklistB.items.contains(where: { $0.name == "Notebook" }))
+
+        // 3. Add an essential custom item AND a non-essential custom item to Trip A
+        let addedEssentialA = await checklistA.addItem(name: "Remédio contínuo", essential: true, quantity: 2)
+        let addedNonEssentialA = await checklistA.addItem(name: "Guarda-chuva dobrável", essential: false, quantity: 1)
+        #expect(addedEssentialA)
+        #expect(addedNonEssentialA)
+
+        // 4. Reload Trip B and verify Trip A has both new items while Trip B receives NEITHER
+        let reloadedChecklistB = makeChecklistVM(tripID: tripB.id)
+        await reloadedChecklistB.load()
+
+        #expect(checklistA.items(essential: true).contains(where: { $0.name == "Remédio contínuo" && $0.quantity == 2 && $0.isCustom }))
+        #expect(checklistA.items(essential: false).contains(where: { $0.name == "Guarda-chuva dobrável" && $0.isCustom }))
+        #expect(!reloadedChecklistB.items.contains(where: { $0.name == "Remédio contínuo" }))
+        #expect(!reloadedChecklistB.items.contains(where: { $0.name == "Guarda-chuva dobrável" }))
+        #expect(reloadedChecklistB.items.count == 10)
+
+        // 5. Verify edits, toggles, deletes, and closeOutbound in Trip A do not leak to Trip B
+        let shirtsA = try #require(checklistA.items.first(where: { $0.name == "Camisetas" }))
+        let notebookA = try #require(checklistA.items.first(where: { $0.name == "Notebook" }))
+        await checklistA.setQuantity(shirtsA.id, 9)
+        await checklistA.toggle(shirtsA)
+        await checklistA.remove(notebookA.id)
+        let closedA = await checklistA.closeOutbound()
+        #expect(closedA)
+        #expect(checklistA.isReturnLeg)
+
+        let finalChecklistB = makeChecklistVM(tripID: tripB.id)
+        await finalChecklistB.load()
+
+        #expect(finalChecklistB.isReturnLeg == false)
+        #expect(finalChecklistB.items.count == 10)
+        let shirtsB = try #require(finalChecklistB.items.first(where: { $0.name == "Camisetas" }))
+        #expect(shirtsB.quantity == 6)
+        #expect(shirtsB.isChecked == false)
+        #expect(!finalChecklistB.items.contains(where: { $0.name == "Remédio contínuo" }))
+        #expect(!finalChecklistB.items.contains(where: { $0.name == "Guarda-chuva dobrável" }))
     }
 }

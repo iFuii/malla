@@ -149,6 +149,7 @@ struct CalculateLuggageOccupationTests {
     func viewModelProgressUpdatesOnQuantityChangeAndBagSwitch() async {
         let smallBag = Luggage(id: UUID(), name: "Mala P", liters: .s, occupation: 1.0)
         let largeBag = Luggage(id: UUID(), name: "Mala G", liters: .l, occupation: 1.0)
+        let trip = makeTrip(luggageIDs: [smallBag.id, largeBag.id])
 
         let shirt = Items(
             name: "Camisetas",
@@ -157,7 +158,8 @@ struct CalculateLuggageOccupationTests {
             isEssencial: true,
             isChecked: true,
             isReturn: false,
-            luggageID: smallBag.id
+            luggageID: smallBag.id,
+            tripID: trip.id
         )
         let notebook = Items(
             name: "Notebook",
@@ -166,9 +168,9 @@ struct CalculateLuggageOccupationTests {
             isEssencial: false,
             isChecked: true,
             isReturn: false,
-            luggageID: largeBag.id
+            luggageID: largeBag.id,
+            tripID: trip.id
         )
-        let trip = makeTrip(luggageIDs: [smallBag.id, largeBag.id])
         let getItems = SpyGetTripItemsUseCase(items: [shirt, notebook])
 
         let viewModel = ChecklistViewModel(

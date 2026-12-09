@@ -9,9 +9,8 @@ import Foundation
 
 /// Input of ``CreateItemUseCase``.
 ///
-/// [CHANGED] `trip` and `luggage` (SwiftData models) were replaced by `luggageID`, and `isReturn`
-/// was added. The presentation layer can now build a request without importing SwiftData, and the
-/// trip is derived by the repository from the luggage.
+/// Carries the target `luggageID` and optional `tripID` so checklist items added for a trip remain
+/// strictly isolated even when multiple trips reuse the same registered luggage.
 struct CreateItemRequest: Sendable {
 
     var id: UUID
@@ -25,6 +24,8 @@ struct CreateItemRequest: Sendable {
     var isCustom: Bool
     /// The luggage that owns the new item.
     var luggageID: UUID
+    /// Identifier of the trip that owns this item, or `nil` for standalone luggage items.
+    var tripID: UUID?
 
     init(
         id: UUID = UUID(),
@@ -34,7 +35,8 @@ struct CreateItemRequest: Sendable {
         isEssencial: Bool = false,
         isReturn: Bool = false,
         isCustom: Bool = false,
-        luggageID: UUID
+        luggageID: UUID,
+        tripID: UUID? = nil
     ) {
         self.id = id
         self.name = name
@@ -44,5 +46,6 @@ struct CreateItemRequest: Sendable {
         self.isReturn = isReturn
         self.isCustom = isCustom
         self.luggageID = luggageID
+        self.tripID = tripID
     }
 }

@@ -38,6 +38,7 @@ final class TripItemListViewModel {
     private let updateCheckedUseCase: (any UpdateTripItemCheckedInputBoundary)?
     private let getLuggageUseCase: (any GetLuggageInputBoundary)?
     private let targetLuggageID: UUID
+    private let tripID: UUID?
 
     /// The luggage that owns the items, or `nil` while loading lazily by identifier.
     private(set) var luggage: Luggage?
@@ -81,6 +82,7 @@ final class TripItemListViewModel {
     ///
     /// - Parameters:
     ///   - luggage: The luggage whose items are managed.
+    ///   - tripID: Optional trip identifier scoping item reads, creation, and deletion.
     ///   - get: The use case that reads the stored items.
     ///   - create: Optional use case that creates new items in the luggage.
     ///   - delete: The use case that deletes items (one or many).
@@ -88,6 +90,7 @@ final class TripItemListViewModel {
     ///   - updateChecked: Optional use case that checks or unchecks an item.
     init(
         luggage: Luggage,
+        tripID: UUID? = nil,
         get: any GetTripItemInputBoundary,
         create: (any CreateItemInputBoundary)? = nil,
         delete: any DeleteTripItemInputBoundary,
@@ -96,6 +99,7 @@ final class TripItemListViewModel {
     ) {
         self.luggage = luggage
         self.targetLuggageID = luggage.id
+        self.tripID = tripID
         self.getUseCase = get
         self.createUseCase = create
         self.deleteUseCase = delete
@@ -110,6 +114,7 @@ final class TripItemListViewModel {
     ///
     /// - Parameters:
     ///   - luggageID: Identifier of the luggage whose items are managed.
+    ///   - tripID: Optional trip identifier scoping item reads, creation, and deletion.
     ///   - getLuggage: Use case that loads the luggage metadata by identifier.
     ///   - get: The use case that reads the stored items.
     ///   - create: Optional use case that creates new items in the luggage.
@@ -118,6 +123,7 @@ final class TripItemListViewModel {
     ///   - updateChecked: Optional use case that checks or unchecks an item.
     init(
         luggageID: UUID,
+        tripID: UUID? = nil,
         getLuggage: any GetLuggageInputBoundary,
         get: any GetTripItemInputBoundary,
         create: (any CreateItemInputBoundary)? = nil,
@@ -127,6 +133,7 @@ final class TripItemListViewModel {
     ) {
         self.luggage = nil
         self.targetLuggageID = luggageID
+        self.tripID = tripID
         self.getLuggageUseCase = getLuggage
         self.getUseCase = get
         self.createUseCase = create
@@ -215,7 +222,11 @@ final class TripItemListViewModel {
             if luggage == nil, let getLuggageUseCase {
                 luggage = try await getLuggageUseCase.getLuggage(id: targetLuggageID)
             }
-            let fetched = try await getUseCase.get(luggages: [targetLuggageID], isReturn: false)
+            let fetched = try await getUseCase.get(
+                luggages: [targetLuggageID],
+                tripID: tripID,
+                isReturn: false
+            )
             items = sorted(fetched)
             // Drops selections of items that no longer exist.
             selection.formIntersection(Set(fetched.map(\.id)))
@@ -254,7 +265,8 @@ final class TripItemListViewModel {
             isEssencial: newItemIsEssential,
             isReturn: false,
             isCustom: true,
-            luggageID: targetLuggageID
+            luggageID: targetLuggageID,
+            tripID: tripID
         )
 
         do {
@@ -268,7 +280,8 @@ final class TripItemListViewModel {
                 isChecked: false,
                 isReturn: false,
                 isCustom: true,
-                luggageID: targetLuggageID
+                luggageID: targetLuggageID,
+                tripID: tripID
             )
             items = sorted((items ?? []) + [created])
             newItemName = ""
@@ -395,7 +408,11 @@ final class TripItemListViewModel {
 
         resetAlerts()
         do {
-            try await deleteUseCase.deleteTripItem(itemIds: ids, luggage: targetLuggageID)
+            try await deleteUseCase.deleteTripItem(
+                itemIds: ids,
+                luggage: targetLuggageID,
+                tripID: tripID
+            )
             items = (items ?? []).filter { !ids.contains($0.id) }
             selection.subtract(ids)
             successMessage = ids.count > 1

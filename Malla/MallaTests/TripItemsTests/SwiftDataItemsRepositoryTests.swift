@@ -473,4 +473,133 @@ struct SwiftDataItemsRepositoryTests {
             try await repository.delete(item: [UUID()], luggage: registeredID)
         }
     }
+
+    // MARK: - Multi-trip isolation on shared registered LuggageModel
+
+    @Test("items created for Trip A and Trip B on the same registered luggage stay strictly isolated")
+    func multiTripItemsIsolatedOnSharedRegisteredLuggage() async throws {
+        let (repository, container) = try mock.makeSUT()
+        let tripA = try mock.seedTrip(in: container, name: "Viagem A")
+        let tripB = try mock.seedTrip(in: container, name: "Viagem B")
+        let sharedLuggageID = try mock.seedRegisteredLuggage(in: container, name: "Mala Compartilhada")
+
+        let itemA = mock.makeItem(
+            name: "Passaporte Trip A",
+            quantity: 1,
+            isEssencial: true,
+            isCustom: true,
+            luggageID: sharedLuggageID,
+            tripID: tripA.id
+        )
+        let extraA = mock.makeItem(
+            name: "Guarda-chuva Trip A",
+            quantity: 2,
+            isEssencial: false,
+            isCustom: true,
+            luggageID: sharedLuggageID,
+            tripID: tripA.id
+        )
+        let itemB = mock.makeItem(
+            name: "Protetor Trip B",
+            quantity: 1,
+            isEssencial: false,
+            isCustom: false,
+            luggageID: sharedLuggageID,
+            tripID: tripB.id
+        )
+        let standaloneItem = mock.makeItem(
+            name: "Item Avulso da Mala",
+            quantity: 1,
+            isEssencial: false,
+            isCustom: true,
+            luggageID: sharedLuggageID,
+            tripID: nil
+        )
+
+        try await repository.create(itemA, luggage: sharedLuggageID)
+        try await repository.create(extraA, luggage: sharedLuggageID)
+        try await repository.create(itemB, luggage: sharedLuggageID)
+        try await repository.create(standaloneItem, luggage: sharedLuggageID)
+
+        let tripAItems = try await repository.getItems(luggages: [sharedLuggageID], tripID: tripA.id, isReturn: false)
+        let tripBItems = try await repository.getItems(luggages: [sharedLuggageID], tripID: tripB.id, isReturn: false)
+        let standaloneItems = try await repository.getItems(luggages: [sharedLuggageID], tripID: nil, isReturn: false)
+
+        #expect(Set(tripAItems.map(\.id)) == Set([itemA.id, extraA.id]))
+        #expect(tripAItems.allSatisfy { $0.tripID == tripA.id && $0.luggageID == sharedLuggageID })
+        #expect(tripBItems.map(\.id) == [itemB.id])
+        #expect(tripBItems.first?.tripID == tripB.id)
+        #expect(standaloneItems.map(\.id) == [standaloneItem.id])
+        #expect(standaloneItems.first?.tripID == nil)
+
+        // Persisted models link both tripID and TripModel relationship
+        let persistedA = try #require(try mock.fetchItemModel(id: itemA.id, in: container))
+        let persistedB = try #require(try mock.fetchItemModel(id: itemB.id, in: container))
+        #expect(persistedA.tripID == tripA.id)
+        #expect(persistedA.trip?.id == tripA.id)
+        #expect(persistedB.tripID == tripB.id)
+        #expect(persistedB.trip?.id == tripB.id)
+    }
+
+    @Test("delete and closeOutbound on Trip A never mutate or leak into Trip B sharing the same luggage")
+    func deleteAndCloseOutboundIsolatedAcrossTrips() async throws {
+        let (repository, container) = try mock.makeSUT()
+        let tripA = try mock.seedTrip(in: container, name: "Viagem A")
+        let tripB = try mock.seedTrip(in: container, name: "Viagem B")
+        let sharedLuggageID = try mock.seedRegisteredLuggage(in: container, name: "Mala Compartilhada")
+
+        let itemA = mock.makeItem(
+            name: "Camisetas",
+            quantity: 3,
+            isEssencial: true,
+            luggageID: sharedLuggageID,
+            tripID: tripA.id
+        )
+        let itemB = mock.makeItem(
+            name: "Camisetas",
+            quantity: 6,
+            isEssencial: true,
+            luggageID: sharedLuggageID,
+            tripID: tripB.id
+        )
+
+        try await repository.create(itemA, luggage: sharedLuggageID)
+        try await repository.create(itemB, luggage: sharedLuggageID)
+
+        // Attempt to delete both IDs under Trip A scope: only Trip A's item is removed if deleted,
+        // so first test closeOutbound on Trip A while both items exist.
+        try await repository.updateChecked(id: itemA.id, isChecked: true)
+        try await repository.updateQuantity(id: itemA.id, quantity: 4)
+        try await repository.closeOutbound(luggages: [sharedLuggageID], tripID: tripA.id)
+
+        let returnA = try await repository.getItems(luggages: [sharedLuggageID], tripID: tripA.id, isReturn: true)
+        let returnB = try await repository.getItems(luggages: [sharedLuggageID], tripID: tripB.id, isReturn: true)
+        let outboundB = try await repository.getItems(luggages: [sharedLuggageID], tripID: tripB.id, isReturn: false)
+
+        #expect(returnA.count == 1)
+        #expect(returnA.first?.quantity == 4)
+        #expect(returnA.first?.isChecked == false)
+        #expect(returnA.first?.tripID == tripA.id)
+
+        // Trip B must NOT have any return items and its outbound item must be unchanged
+        #expect(returnB.isEmpty)
+        #expect(outboundB.count == 1)
+        #expect(outboundB.first?.id == itemB.id)
+        #expect(outboundB.first?.quantity == 6)
+        #expect(outboundB.first?.isChecked == false)
+
+        // Closing outbound for Trip B still works independently after Trip A already closed
+        try await repository.closeOutbound(luggages: [sharedLuggageID], tripID: tripB.id)
+        let returnBAfterClose = try await repository.getItems(luggages: [sharedLuggageID], tripID: tripB.id, isReturn: true)
+        #expect(returnBAfterClose.count == 1)
+        #expect(returnBAfterClose.first?.quantity == 6)
+        #expect(returnBAfterClose.first?.tripID == tripB.id)
+
+        // Deleting with Trip A scope cannot delete Trip B's item even if itemB.id is passed
+        try await repository.delete(item: [itemA.id, itemB.id], luggage: sharedLuggageID, tripID: tripA.id)
+        let remainingOutboundA = try await repository.getItems(luggages: [sharedLuggageID], tripID: tripA.id, isReturn: false)
+        let remainingOutboundB = try await repository.getItems(luggages: [sharedLuggageID], tripID: tripB.id, isReturn: false)
+        #expect(remainingOutboundA.isEmpty)
+        #expect(remainingOutboundB.map(\.id) == [itemB.id])
+    }
 }
