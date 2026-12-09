@@ -95,14 +95,19 @@ struct ChecklistView: View {
             .coordinateSpace(.named("checklist"))
         }
         .scrollDismissesKeyboard(.interactively)
-        .onChange(of: draftFocused) { _, focused in if !focused { commitDraft() } }
+        .onChange(of: draftFocused) { wasFocused, focused in
+            if wasFocused && !focused { commitDraft() }
+        }
         .onPreferenceChange(ChecklistFramePreferenceKey.self) { checkmarkFrames = $0 }
         .toolbar {
             if !isEditing {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         organizeTip.invalidate(reason: .actionPerformed)
-                        withAnimation(.snappy) { isEditing = true }
+                        withAnimation(.snappy) {
+                            essentialsExpanded = true
+                            isEditing = true
+                        }
                     } label: { Image(systemName: "square.and.pencil").foregroundStyle(.black) }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Editar checklist")
@@ -319,15 +324,21 @@ struct ChecklistView: View {
         }
     }
 
-    private func commitDraft() {
-        Task { await commitDraftAsync() }
-    }
-
-    private func commitDraftAsync() async {
-        guard let essential = draftEssential else { return }
+    private func consumeDraft() -> (name: String, essential: Bool)? {
+        guard let essential = draftEssential else { return nil }
         let value = newName
         newName = ""
         draftEssential = nil
-        await viewModel.addItem(name: value, essential: essential)
+        return (value, essential)
+    }
+
+    private func commitDraft() {
+        guard let draft = consumeDraft() else { return }
+        Task { await viewModel.addItem(name: draft.name, essential: draft.essential) }
+    }
+
+    private func commitDraftAsync() async {
+        guard let draft = consumeDraft() else { return }
+        await viewModel.addItem(name: draft.name, essential: draft.essential)
     }
 }
