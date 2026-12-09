@@ -69,9 +69,17 @@ struct AppViewFactory {
     }
 
     func makePlanTripViewModel(tripID: UUID?) -> PlanTripViewModel {
-        PlanTripViewModel(tripID: tripID, getTrips: getTrips, createTrip: createTrip,
-                          updateTrip: updateTrip, getLuggage: getLuggage, getCities: getCities,
-                          createTripItem: createTripItem)
+        PlanTripViewModel(
+            tripID: tripID,
+            getTrips: getTrips,
+            createTrip: createTrip,
+            updateTrip: updateTrip,
+            getLuggage: getLuggage,
+            getCities: getCities,
+            createTripItem: createTripItem,
+            getTripItems: getTripItems,
+            deleteTripItem: deleteTripItem
+        )
     }
 
     func makeChecklistViewModel(tripID: UUID) -> ChecklistViewModel {
