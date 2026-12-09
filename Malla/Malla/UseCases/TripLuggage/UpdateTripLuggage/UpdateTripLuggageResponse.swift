@@ -13,8 +13,8 @@ struct UpdateTripLuggageResponse: Sendable {
     var name: String
     /// Persisted capacity in liters.
     var litersTotal: LitersModel
-    /// Trip associated with this luggage.
-    var trip: TripModel
-    /// Persisted items stored inside this luggage.
-    var items: [TripItemModel]
+    /// Identifier of the trip associated with this luggage.
+    var tripID: UUID
+    /// Persisted domain items stored inside this luggage.
+    var items: [Items]
 }

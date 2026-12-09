@@ -7,42 +7,54 @@
 
 import Foundation
 
-struct CreateTripLuggageUseCase: CreateTripLuggageInputBoundary{
-    
-    let repository: TripLuggageRepository
-    
-    
+/// Validates and creates a new ``TripLuggage`` through ``TripLuggageRepository``.
+struct CreateTripLuggageUseCase: CreateTripLuggageInputBoundary {
+
+    private let repository: any TripLuggageRepository
+
+    /// Creates the use case.
+    ///
+    /// - Parameter repository: Repository responsible for persisting trip luggages.
+    init(repository: any TripLuggageRepository) {
+        self.repository = repository
+    }
+
+    /// Validates the request fields and persists the new trip luggage.
+    ///
+    /// - Parameter request: Input fields describing the new trip luggage.
+    /// - Returns: A ``CreateTripLuggageResponse`` reflecting the persisted state.
+    /// - Throws: ``TripLuggageUseCaseError/emptyName`` when the trimmed name is empty,
+    ///   ``TripLuggageUseCaseError/emptyItems`` when no items are provided, or
+    ///   ``TripLuggageUseCaseError/emptyTrip`` when the trip does not exist.
     func create(_ request: CreateTripLuggageRequest) async throws -> CreateTripLuggageResponse {
         let trimmedName = request.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        
-            guard !trimmedName.isEmpty else {
-                throw TripLuggageUseCaseError.emptyName
-            }
-            guard !request.items.isEmpty else {
-                throw TripLuggageUseCaseError.emptyItems
-            }
-            guard try await repository.tripExists(id: request.trip.id) else {
-                   throw TripLuggageUseCaseError.emptyTrip
-            }
-        
+
+        guard !trimmedName.isEmpty else {
+            throw TripLuggageUseCaseError.emptyName
+        }
+        guard !request.items.isEmpty else {
+            throw TripLuggageUseCaseError.emptyItems
+        }
+        guard try await repository.tripExists(id: request.tripID) else {
+            throw TripLuggageUseCaseError.emptyTrip
+        }
+
         let luggage = TripLuggage(
+            id: request.id,
             name: trimmedName,
             litersTotal: request.litersTotal,
-            trip: request.trip,
+            tripID: request.tripID,
             items: request.items
         )
-        
+
         try await repository.add(luggage)
-        
+
         return CreateTripLuggageResponse(
+            id: luggage.id,
             name: luggage.name,
             litersTotal: luggage.litersTotal,
-            trip: luggage.trip,
+            tripID: luggage.tripID,
             items: luggage.items
         )
-
     }
-    
-    
-    
 }

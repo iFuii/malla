@@ -30,7 +30,7 @@ struct UpdateTripLuggageUseCase: UpdateTripLuggageInputBoundary {
         guard !trimmedName.isEmpty else {
             throw TripLuggageUseCaseError.emptyName
         }
-        guard try await repository.tripExists(id: request.trip.id) else {
+        guard try await repository.tripExists(id: request.tripID) else {
             throw TripLuggageUseCaseError.emptyTrip
         }
         guard try await repository.get(luggageIDs: request.id) != nil else {
@@ -41,7 +41,7 @@ struct UpdateTripLuggageUseCase: UpdateTripLuggageInputBoundary {
             id: request.id,
             name: trimmedName,
             litersTotal: request.litersTotal,
-            trip: request.trip,
+            tripID: request.tripID,
             items: request.items
         )
 
@@ -51,7 +51,7 @@ struct UpdateTripLuggageUseCase: UpdateTripLuggageInputBoundary {
             id: updatedLuggage.id,
             name: updatedLuggage.name,
             litersTotal: updatedLuggage.litersTotal,
-            trip: updatedLuggage.trip,
+            tripID: updatedLuggage.tripID,
             items: updatedLuggage.items
         )
     }

@@ -22,7 +22,7 @@ actor SwiftDataTripRepository: TripRepository {
     // MARK: TripRepository
 
     func create(_ trip: Trip) async throws {
-        let model = makeModel(from: trip)
+        let model = TripMapper.toModel(trip)
         modelContext.insert(model)
         try modelContext.save()
     }
@@ -51,7 +51,7 @@ actor SwiftDataTripRepository: TripRepository {
             throw TripError.notFound
         }
 
-        apply(trip, to: tripModel)
+        TripMapper.apply(trip, to: tripModel)
         synchronizeReminders(trip.reminders, for: tripModel)
         try modelContext.save()
 
@@ -63,82 +63,12 @@ actor SwiftDataTripRepository: TripRepository {
             sortBy: [SortDescriptor(\.date, order: .forward)]
         )
 
-        return try modelContext.fetch(descriptor).map(makeEntity(from:))
-    }
-
-    // MARK: Model ⇄ entity mapping
-
-    private func makeModel(from trip: Trip) -> TripModel {
-        let model = TripModel(
-            id: trip.id,
-            name: trip.name,
-            date: trip.date,
-            UFPicture: trip.ufPicture,
-            type: trip.type,
-            luggage: trip.luggageIDs,
-            duration: trip.duration,
-            recurrence: trip.recurrence,
-            ufOrigin: trip.ufOrigin,
-            ufDestination: trip.ufDestination,
-            origin: trip.origin,
-            destination: trip.destination,
-            isReturnCompleted: trip.isReturnCompleted,
-            isRoundTrip: trip.isRoundTrip
-        )
-        model.reminders = trip.reminders.map { makeReminderModel(from: $0, trip: model) }
-        return model
-    }
-
-    private func apply(_ trip: Trip, to model: TripModel) {
-        model.name = trip.name
-        model.date = trip.date
-        model.UFPicture = trip.ufPicture
-        model.type = trip.type
-        model.duration = trip.duration
-        model.recurrence = trip.recurrence
-        model.ufOrigin = trip.ufOrigin
-        model.ufDestination = trip.ufDestination
-        model.origin = trip.origin
-        model.destination = trip.destination
-        model.luggage = trip.luggageIDs
-        model.isReturnCompleted = trip.isReturnCompleted
-        model.isRoundTrip = trip.isRoundTrip
-    }
-
-    private func makeEntity(from model: TripModel) -> Trip {
-        Trip(
-            id: model.id,
-            name: model.name,
-            date: model.date,
-            ufPicture: model.UFPicture,
-            type: model.type,
-            duration: model.duration,
-            recurrence: model.recurrence,
-            ufOrigin: model.ufOrigin,
-            ufDestination: model.ufDestination,
-            origin: model.origin,
-            destination: model.destination,
-            luggageIDs: model.luggage ?? [],
-            reminders: (model.reminders ?? []).map { reminder in
-                Reminder(
-                    id: reminder.id,
-                    date: reminder.date,
-                    time: reminder.time,
-                    title: reminder.title,
-                    reminderDescription: reminder.reminderDescription ?? "",
-                    tripID: model.id,
-                    offset: reminder.offsetRawValue.flatMap(TripReminderOffset.init(rawValue:))
-                )
-            },
-            isReturnCompleted: model.isReturnCompleted ?? false,
-            isRoundTrip: model.isRoundTrip ?? true
-        )
+        return try modelContext.fetch(descriptor).map(TripMapper.toEntity)
     }
 
     // MARK: Reminders
 
-    /// Makes the stored reminders match the entity ones: removes the ones that are gone, updates
-    /// the ones that remain and creates the new ones.
+    /// Synchronizes stored reminders with the updated entity list.
     private func synchronizeReminders(_ reminders: [Reminder], for trip: TripModel) {
         let requestedIDs = Set(reminders.map(\.id))
         let current = trip.reminders ?? []
@@ -150,26 +80,10 @@ actor SwiftDataTripRepository: TripRepository {
         var byID = Dictionary(uniqueKeysWithValues: current.map { ($0.id, $0) })
         trip.reminders = reminders.map { reminder in
             if let model = byID.removeValue(forKey: reminder.id) {
-                model.date = reminder.date
-                model.time = reminder.time
-                model.title = reminder.title
-                model.reminderDescription = reminder.reminderDescription
-                model.offsetRawValue = reminder.offset?.rawValue
+                ReminderMapper.apply(reminder, to: model)
                 return model
             }
-            return makeReminderModel(from: reminder, trip: trip)
+            return ReminderMapper.toModel(reminder, trip: trip)
         }
-    }
-
-    private func makeReminderModel(from reminder: Reminder, trip: TripModel) -> ReminderModel {
-        ReminderModel(
-            id: reminder.id,
-            date: reminder.date,
-            time: reminder.time,
-            title: reminder.title,
-            reminderDescription: reminder.reminderDescription,
-            trip: trip,
-            offsetRawValue: reminder.offset?.rawValue
-        )
     }
 }

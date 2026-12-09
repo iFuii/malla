@@ -25,9 +25,10 @@ struct TripLuggageViewModelTests {
             receivedRequests.append(request)
             if let errorToThrow { throw errorToThrow }
             return CreateTripLuggageResponse(
+                id: request.id,
                 name: request.name,
                 litersTotal: request.litersTotal,
-                trip: request.trip,
+                tripID: request.tripID,
                 items: request.items
             )
         }
@@ -44,7 +45,7 @@ struct TripLuggageViewModelTests {
                 id: request.id,
                 name: request.name,
                 litersTotal: request.litersTotal,
-                trip: request.trip,
+                tripID: request.tripID,
                 items: request.items
             )
         }
@@ -103,29 +104,14 @@ struct TripLuggageViewModelTests {
 
     // MARK: - Fixtures
 
-    private func makeTripModel(id: UUID = UUID()) -> TripModel {
-        TripModel(
-            id: id,
-            name: "Florianópolis",
-            date: Date.now,
-            UFPicture: .sc,
-            type: .freeTime,
-            duration: 5,
-            ufOrigin: .sp,
-            ufDestination: .sc,
-            origin: "São Paulo",
-            destination: "Florianópolis"
-        )
-    }
-
-    private func makeItemModel(id: UUID = UUID(), name: String = "Camiseta") -> TripItemModel {
-        TripItemModel(id: id, name: name, quantity: 2, size: 1.5, isEssencial: true)
+    private func makeItem(id: UUID = UUID(), name: String = "Camiseta") -> Items {
+        Items(id: id, name: name, quantity: 2, size: 1.5, isEssencial: true)
     }
 
     private func makeSUT(
         existingLuggage: TripLuggage? = nil,
         luggageID: UUID? = nil,
-        trip: TripModel? = nil
+        tripID: UUID? = nil
     ) -> (
         viewModel: TripLuggageViewModel,
         create: SpyCreateTripLuggage,
@@ -145,7 +131,7 @@ struct TripLuggageViewModelTests {
             get: get,
             existingLuggage: existingLuggage,
             luggageID: luggageID,
-            trip: trip
+            tripID: tripID
         )
 
         return (viewModel, create, update, delete, get)
@@ -155,9 +141,9 @@ struct TripLuggageViewModelTests {
 
     @Test("It should expose create-mode titles, formatting, and validation state")
     func createModeDerivedProperties() {
-        let trip = makeTripModel()
-        let item = makeItemModel()
-        let (viewModel, _, _, _, _) = makeSUT(trip: trip)
+        let tripID = UUID()
+        let item = makeItem()
+        let (viewModel, _, _, _, _) = makeSUT(tripID: tripID)
 
         #expect(viewModel.isEditing == false)
         #expect(viewModel.isLoading == false)
@@ -181,18 +167,18 @@ struct TripLuggageViewModelTests {
         #expect(viewModel.isValid)
         #expect(viewModel.canSubmit)
 
-        viewModel.addItem(makeItemModel(name: "Chinelo"))
+        viewModel.addItem(makeItem(name: "Chinelo"))
         #expect(viewModel.itemsCountText == "2 itens")
     }
 
     @Test("It should expose edit-mode titles and allow deleting when initialized with existing luggage")
     func editModeDerivedProperties() {
-        let trip = makeTripModel()
-        let item = makeItemModel()
+        let tripID = UUID()
+        let item = makeItem()
         let existing = TripLuggage(
             name: "Mochila",
             litersTotal: .m,
-            trip: trip,
+            tripID: tripID,
             items: [item]
         )
         let (viewModel, _, _, _, _) = makeSUT(existingLuggage: existing)
@@ -212,13 +198,13 @@ struct TripLuggageViewModelTests {
 
     @Test("It should load an existing trip luggage by id and populate editable fields")
     func loadExistingTripLuggage() async {
-        let trip = makeTripModel()
-        let item = makeItemModel(name: "Notebook")
+        let tripID = UUID()
+        let item = makeItem(name: "Notebook")
         let target = TripLuggage(
             id: UUID(),
             name: "Mala Executiva",
             litersTotal: .s,
-            trip: trip,
+            tripID: tripID,
             items: [item]
         )
         let (viewModel, _, _, _, get) = makeSUT(luggageID: target.id)
@@ -279,9 +265,9 @@ struct TripLuggageViewModelTests {
 
     @Test("It should create a trip luggage with trimmed name and show success alert")
     func saveCreatesTripLuggage() async throws {
-        let trip = makeTripModel()
-        let item = makeItemModel()
-        let (viewModel, create, update, _, _) = makeSUT(trip: trip)
+        let tripID = UUID()
+        let item = makeItem()
+        let (viewModel, create, update, _, _) = makeSUT(tripID: tripID)
         viewModel.name = "  Mala Principal  "
         viewModel.litersTotal = .xl
         viewModel.addItem(item)
@@ -298,7 +284,7 @@ struct TripLuggageViewModelTests {
         let request = try #require(create.receivedRequests.first)
         #expect(request.name == "Mala Principal")
         #expect(request.litersTotal == .xl)
-        #expect(request.trip.id == trip.id)
+        #expect(request.tripID == tripID)
         #expect(request.items.map(\.id) == [item.id])
         #expect(viewModel.tripLuggage?.name == "Mala Principal")
         #expect(viewModel.isEditing)
@@ -306,13 +292,13 @@ struct TripLuggageViewModelTests {
 
     @Test("It should update an existing trip luggage when saving in edit mode")
     func saveUpdatesTripLuggage() async throws {
-        let trip = makeTripModel()
-        let item = makeItemModel()
+        let tripID = UUID()
+        let item = makeItem()
         let existing = TripLuggage(
             id: UUID(),
             name: "Mala Antiga",
             litersTotal: .s,
-            trip: trip,
+            tripID: tripID,
             items: [item]
         )
         let (viewModel, create, update, _, _) = makeSUT(existingLuggage: existing)
@@ -336,9 +322,9 @@ struct TripLuggageViewModelTests {
 
     @Test("It should fail with emptyTrip alert when saving without an associated trip")
     func saveWithoutTripShowsErrorAlert() async {
-        let (viewModel, create, update, _, _) = makeSUT(trip: nil)
+        let (viewModel, create, update, _, _) = makeSUT(tripID: nil)
         viewModel.name = "Mala 1"
-        viewModel.addItem(makeItemModel())
+        viewModel.addItem(makeItem())
 
         let saved = await viewModel.save()
 
@@ -352,10 +338,10 @@ struct TripLuggageViewModelTests {
 
     @Test("It should translate every TripLuggageUseCaseError and reset previous alerts before saving")
     func saveTranslatesDomainErrorsAndResetsAlerts() async {
-        let trip = makeTripModel()
-        let (viewModel, create, _, _, _) = makeSUT(trip: trip)
+        let tripID = UUID()
+        let (viewModel, create, _, _, _) = makeSUT(tripID: tripID)
         viewModel.name = "Mala"
-        viewModel.addItem(makeItemModel())
+        viewModel.addItem(makeItem())
         viewModel.showSuccessAlert = true
         viewModel.successMessage = "Mensagem anterior"
 
@@ -384,13 +370,13 @@ struct TripLuggageViewModelTests {
 
     @Test("It should delete an existing trip luggage, clear local state, and show success alert")
     func deleteExistingTripLuggage() async throws {
-        let trip = makeTripModel()
+        let tripID = UUID()
         let existing = TripLuggage(
             id: UUID(),
             name: "Mala Extra",
             litersTotal: .m,
-            trip: trip,
-            items: [makeItemModel()]
+            tripID: tripID,
+            items: [makeItem()]
         )
         let (viewModel, _, _, delete, _) = makeSUT(existingLuggage: existing)
 
@@ -426,8 +412,8 @@ struct TripLuggageViewModelTests {
             id: UUID(),
             name: "Mala Extra",
             litersTotal: .m,
-            trip: makeTripModel(),
-            items: [makeItemModel()]
+            tripID: UUID(),
+            items: [makeItem()]
         )
         let (viewModel, _, _, delete, _) = makeSUT(existingLuggage: existing)
         delete.errorToThrow = UnexpectedTestError.failed
@@ -446,8 +432,8 @@ struct TripLuggageViewModelTests {
     @Test("It should avoid duplicate items on addItem and remove matching items on removeItem")
     func addAndRemoveItems() {
         let (viewModel, _, _, _, _) = makeSUT()
-        let first = makeItemModel(name: "Escova")
-        let second = makeItemModel(name: "Protetor solar")
+        let first = makeItem(name: "Escova")
+        let second = makeItem(name: "Protetor solar")
 
         viewModel.addItem(first)
         viewModel.addItem(first)
@@ -494,8 +480,7 @@ struct TripLuggageViewModelTests {
         await viewModel.load()
 
         #expect(viewModel.state == .ready)
-        #expect(viewModel.trip?.id == trip.id)
-        #expect(viewModel.trip?.destination == "Curitiba")
+        #expect(viewModel.tripID == trip.id)
     }
 
     // MARK: - TripLuggage Use Cases (Delete, Get, Update)
@@ -504,7 +489,7 @@ struct TripLuggageViewModelTests {
     func deleteTripLuggageUseCaseBehavior() async throws {
         let repository = InMemoryTripLuggageRepository()
         let useCase = DeleteTripLuggageUseCase(repository: repository)
-        let luggage = TripLuggage(name: "Mala", litersTotal: .s, trip: makeTripModel(), items: [])
+        let luggage = TripLuggage(name: "Mala", litersTotal: .s, tripID: UUID(), items: [])
         try await repository.add(luggage)
 
         await #expect(throws: TripLuggageUseCaseError.emptyIds) {
@@ -520,7 +505,7 @@ struct TripLuggageViewModelTests {
     func getTripLuggageUseCaseBehavior() async throws {
         let repository = InMemoryTripLuggageRepository()
         let useCase = GetTripLuggageUseCase(repository: repository)
-        let luggage = TripLuggage(name: "Mala M", litersTotal: .m, trip: makeTripModel(), items: [])
+        let luggage = TripLuggage(name: "Mala M", litersTotal: .m, tripID: UUID(), items: [])
         try await repository.add(luggage)
 
         let found = try await useCase.get(id: luggage.id)
@@ -534,33 +519,33 @@ struct TripLuggageViewModelTests {
     func updateTripLuggageUseCaseBehavior() async throws {
         let repository = InMemoryTripLuggageRepository()
         let useCase = UpdateTripLuggageUseCase(repository: repository)
-        let trip = makeTripModel()
-        let item = makeItemModel()
-        let luggage = TripLuggage(name: "Antiga", litersTotal: .s, trip: trip, items: [item])
+        let tripID = UUID()
+        let item = makeItem()
+        let luggage = TripLuggage(name: "Antiga", litersTotal: .s, tripID: tripID, items: [item])
         try await repository.add(luggage)
-        repository.existingTripIDs.insert(trip.id)
+        repository.existingTripIDs.insert(tripID)
 
         await #expect(throws: TripLuggageUseCaseError.emptyName) {
             try await useCase.update(
-                UpdateTripLuggageRequest(id: luggage.id, name: "   ", litersTotal: .m, trip: trip, items: [item])
+                UpdateTripLuggageRequest(id: luggage.id, name: "   ", litersTotal: .m, tripID: tripID, items: [item])
             )
         }
 
-        let unknownTrip = makeTripModel()
+        let unknownTripID = UUID()
         await #expect(throws: TripLuggageUseCaseError.emptyTrip) {
             try await useCase.update(
-                UpdateTripLuggageRequest(id: luggage.id, name: "Nova", litersTotal: .m, trip: unknownTrip, items: [item])
+                UpdateTripLuggageRequest(id: luggage.id, name: "Nova", litersTotal: .m, tripID: unknownTripID, items: [item])
             )
         }
 
         await #expect(throws: TripLuggageUseCaseError.notFound) {
             try await useCase.update(
-                UpdateTripLuggageRequest(id: UUID(), name: "Nova", litersTotal: .m, trip: trip, items: [item])
+                UpdateTripLuggageRequest(id: UUID(), name: "Nova", litersTotal: .m, tripID: tripID, items: [item])
             )
         }
 
         let response = try await useCase.update(
-            UpdateTripLuggageRequest(id: luggage.id, name: "  Atualizada  ", litersTotal: .xl, trip: trip, items: [item])
+            UpdateTripLuggageRequest(id: luggage.id, name: "  Atualizada  ", litersTotal: .xl, tripID: tripID, items: [item])
         )
 
         #expect(response.id == luggage.id)

@@ -13,8 +13,8 @@ struct UpdateTripLuggageRequest: Sendable {
     var name: String
     /// Updated capacity in liters.
     var litersTotal: LitersModel
-    /// Trip associated with this luggage.
-    var trip: TripModel
-    /// Updated list of items stored inside this luggage.
-    var items: [TripItemModel]
+    /// Identifier of the trip associated with this luggage.
+    var tripID: UUID
+    /// Updated list of domain items stored inside this luggage.
+    var items: [Items]
 }
