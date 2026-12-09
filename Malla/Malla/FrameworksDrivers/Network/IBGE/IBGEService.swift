@@ -17,15 +17,24 @@ private actor IBGECityCache {
 
 nonisolated final class IBGEService: CityServiceProtocol, Sendable {
     private let session: URLSession
+    private let ownsSession: Bool
     private let cache = IBGECityCache()
     
     init(session: URLSession? = nil) {
         if let session {
             self.session = session
+            self.ownsSession = false
         } else {
             let config = URLSessionConfiguration.default
             config.timeoutIntervalForRequest = 15
             self.session = URLSession(configuration: config)
+            self.ownsSession = true
+        }
+    }
+
+    deinit {
+        if ownsSession {
+            session.finishTasksAndInvalidate()
         }
     }
     

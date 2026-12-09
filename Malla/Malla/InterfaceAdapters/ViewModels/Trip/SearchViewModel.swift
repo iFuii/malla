@@ -57,11 +57,17 @@ final class SearchViewModel {
     /// - Parameter query: Raw query string typed by the user.
     func search(_ query: String) async {
         do {
-            trips = try await searchTrips.searchTrips(query: query)
+            let matchingTrips = try await searchTrips.searchTrips(query: query)
+            guard !Task.isCancelled else { return }
             let allLuggage = (try await getLuggage.getAllLuggages()) ?? []
+            guard !Task.isCancelled else { return }
             let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            trips = matchingTrips
             luggage = term.isEmpty ? allLuggage : allLuggage.filter { $0.name.localizedStandardContains(term) }
+        } catch is CancellationError {
+            return
         } catch {
+            guard !Task.isCancelled else { return }
             trips = []
             luggage = []
         }

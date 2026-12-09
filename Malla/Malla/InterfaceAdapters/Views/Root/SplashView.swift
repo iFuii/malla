@@ -129,6 +129,10 @@ private struct AnimatedGIFView: UIViewRepresentable {
         )
     }
 
+    static func dismantleUIView(_ uiView: UIImageView, coordinator: Coordinator) {
+        coordinator.cancel(imageView: uiView)
+    }
+
     // MARK: Coordinator
 
     final class Coordinator {
@@ -137,6 +141,19 @@ private struct AnimatedGIFView: UIViewRepresentable {
         var onFinished: () -> Void = {}
 
         private var finishWorkItem: DispatchWorkItem?
+
+        isolated deinit {
+            finishWorkItem?.cancel()
+        }
+
+        func cancel(imageView: UIImageView) {
+            finishWorkItem?.cancel()
+            finishWorkItem = nil
+            onFinished = {}
+            imageView.stopAnimating()
+            imageView.animationImages = nil
+            imageView.image = nil
+        }
 
         func configure(
             imageView: UIImageView,
@@ -163,6 +180,7 @@ private struct AnimatedGIFView: UIViewRepresentable {
                 return
             }
 
+            let lastFrame = gif.lastFrame
             imageView.image = gif.animatedImage
             imageView.animationRepeatCount = 1
             imageView.startAnimating()
@@ -174,9 +192,10 @@ private struct AnimatedGIFView: UIViewRepresentable {
                     return
                 }
 
+                self.finishWorkItem = nil
                 imageView.stopAnimating()
                 imageView.animationImages = nil
-                imageView.image = gif.lastFrame
+                imageView.image = lastFrame
 
                 self.onFinished()
             }

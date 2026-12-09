@@ -40,10 +40,14 @@ struct RangeCalendarView: View {
             + range.compactMap { cal.date(byAdding: .day, value: $0 - 1, to: month) }
     }
 
-    private var monthTitle: String {
+    private static let monthTitleFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateFormat = "LLLL yyyy"
-        return formatter.string(from: month).capitalized
+        return formatter
+    }()
+
+    private var monthTitle: String {
+        Self.monthTitleFormatter.string(from: month).capitalized
     }
 
     var body: some View {

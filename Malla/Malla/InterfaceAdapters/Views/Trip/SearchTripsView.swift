@@ -76,9 +76,8 @@ struct SearchTripsView: View {
             isPresented: $state.isSearchPresented,
             prompt: "Viagens e bagagens"
         )
-        .task { await viewModel.search() }
-        .onChange(of: viewModel.searchText) { _, value in
-            Task { await viewModel.search(value) }
+        .task(id: viewModel.searchText) {
+            await viewModel.search(viewModel.searchText)
         }
         .task {
             try? await Task.sleep(for: .milliseconds(350))

@@ -41,6 +41,11 @@ final class CitySearchViewModel {
     private var fetchTask: Task<Void, Never>?
     private var filterTask: Task<Void, Never>?
 
+    isolated deinit {
+        fetchTask?.cancel()
+        filterTask?.cancel()
+    }
+
     /// Creates the city search view model.
     ///
     /// - Parameters:
@@ -94,24 +99,25 @@ final class CitySearchViewModel {
         isLoading = true
         errorMessage = nil
 
-        let task = Task {
+        let task = Task { [weak self] in
+            guard let self else { return }
             do {
-                let cities = try await getCities.execute(uf: uf)
+                let cities = try await self.getCities.execute(uf: uf)
                 guard !Task.isCancelled else { return }
 
-                indexedCities = cities.map {
+                self.indexedCities = cities.map {
                     IndexedCity(municipality: $0, normalizedName: Self.normalize($0.name))
                 }
-                performSearch(for: query)
+                self.performSearch(for: self.query)
             } catch is CancellationError {
                 return
             } catch {
                 guard !Task.isCancelled else { return }
-                indexedCities = []
-                results = []
-                errorMessage = "Não foi possível carregar as cidades."
+                self.indexedCities = []
+                self.results = []
+                self.errorMessage = "Não foi possível carregar as cidades."
             }
-            isLoading = false
+            self.isLoading = false
         }
 
         fetchTask = task
@@ -140,10 +146,10 @@ final class CitySearchViewModel {
             return
         }
 
-        filterTask = Task {
+        filterTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(200))
-            guard !Task.isCancelled else { return }
-            performSearch(for: currentQuery)
+            guard !Task.isCancelled, let self else { return }
+            self.performSearch(for: currentQuery)
         }
     }
 
@@ -166,7 +172,9 @@ final class CitySearchViewModel {
         results = matches
     }
 
+    private static let ptBRLocale = Locale(identifier: "pt_BR")
+
     private static func normalize(_ text: String) -> String {
-        text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "pt_BR"))
+        text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: ptBRLocale)
     }
 }

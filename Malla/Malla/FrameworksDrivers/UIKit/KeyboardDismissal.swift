@@ -11,6 +11,7 @@ nonisolated enum KeyboardDismissal {
 
     @MainActor private static let handler = Handler()
     @MainActor private static weak var installedWindow: UIWindow?
+    @MainActor private static weak var installedGesture: UITapGestureRecognizer?
 
     /// Attaches the keyboard-dismissal tap gesture to the active key window if not yet installed.
     @MainActor
@@ -21,11 +22,22 @@ nonisolated enum KeyboardDismissal {
             .first(where: \.isKeyWindow),
               installedWindow !== window else { return }
 
+        if let existingGesture = installedGesture, let previousWindow = installedWindow {
+            previousWindow.removeGestureRecognizer(existingGesture)
+        }
+
+        if let existingOnWindow = window.gestureRecognizers?.first(where: { $0.delegate === handler }) as? UITapGestureRecognizer {
+            installedWindow = window
+            installedGesture = existingOnWindow
+            return
+        }
+
         let tap = UITapGestureRecognizer(target: handler, action: #selector(Handler.dismiss))
         tap.cancelsTouchesInView = false
         tap.delegate = handler
         window.addGestureRecognizer(tap)
         installedWindow = window
+        installedGesture = tap
     }
 
     @MainActor

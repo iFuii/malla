@@ -79,6 +79,13 @@ final class PlanTripViewModel {
     private var destinationFilterTask: Task<Void, Never>?
     private var originFetchTask: Task<Void, Never>?
     private var destinationFetchTask: Task<Void, Never>?
+
+    isolated deinit {
+        originFilterTask?.cancel()
+        destinationFilterTask?.cancel()
+        originFetchTask?.cancel()
+        destinationFetchTask?.cancel()
+    }
     
     /// Creates the trip planning view model.
     ///
@@ -217,28 +224,30 @@ final class PlanTripViewModel {
         isLoadingOriginCities = true
         originCitiesError = nil
         
-        let task = Task {
+        let task = Task { [weak self] in
+            guard let self else { return }
             do {
-                let cities = try await getCities.execute(uf: originUF)
+                let cities = try await self.getCities.execute(uf: originUF)
                 guard !Task.isCancelled else { return }
                 
                 let indexed = await Task.detached(priority: .userInitiated) {
                     Self.buildIndex(from: cities)
                 }.value
+                guard !Task.isCancelled else { return }
                 
-                originCities = cities
-                indexedOriginCities = indexed
-                filteredOriginCities = Self.filterIndexed(indexed, with: origin)
+                self.originCities = cities
+                self.indexedOriginCities = indexed
+                self.filteredOriginCities = Self.filterIndexed(indexed, with: self.origin)
             } catch is CancellationError {
                 return
             } catch {
                 guard !Task.isCancelled else { return }
-                originCities = []
-                indexedOriginCities = []
-                filteredOriginCities = []
-                originCitiesError = "Não foi possível carregar as cidades. Digite manualmente abaixo."
+                self.originCities = []
+                self.indexedOriginCities = []
+                self.filteredOriginCities = []
+                self.originCitiesError = "Não foi possível carregar as cidades. Digite manualmente abaixo."
             }
-            isLoadingOriginCities = false
+            self.isLoadingOriginCities = false
         }
         
         originFetchTask = task
@@ -258,27 +267,30 @@ final class PlanTripViewModel {
         isLoadingDestinationCities = true
         destinationCitiesError = nil
         
-        let task = Task {
+        let task = Task { [weak self] in
+            guard let self else { return }
             do {
-                let cities = try await getCities.execute(uf: destinationUF)
+                let cities = try await self.getCities.execute(uf: destinationUF)
                 guard !Task.isCancelled else { return }
                 
                 let indexed = await Task.detached(priority: .userInitiated) {
                     Self.buildIndex(from: cities)
                 }.value
-                destinationCities = cities
-                indexedDestinationCities = indexed
-                filteredDestinationCities = Self.filterIndexed(indexed, with: destination)
+                guard !Task.isCancelled else { return }
+                
+                self.destinationCities = cities
+                self.indexedDestinationCities = indexed
+                self.filteredDestinationCities = Self.filterIndexed(indexed, with: self.destination)
             } catch is CancellationError {
                 return
             } catch {
                 guard !Task.isCancelled else { return }
-                destinationCities = []
-                indexedDestinationCities = []
-                filteredDestinationCities = []
-                destinationCitiesError = "Não foi possível carregar as cidades. Digite manualmente abaixo."
+                self.destinationCities = []
+                self.indexedDestinationCities = []
+                self.filteredDestinationCities = []
+                self.destinationCitiesError = "Não foi possível carregar as cidades. Digite manualmente abaixo."
             }
-            isLoadingDestinationCities = false
+            self.isLoadingDestinationCities = false
         }
         
         destinationFetchTask = task
@@ -290,10 +302,10 @@ final class PlanTripViewModel {
         let currentQuery = origin
         let snapshot = indexedOriginCities
         
-        originFilterTask = Task {
+        originFilterTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(180))
-            guard !Task.isCancelled else { return }
-            filteredOriginCities = Self.filterIndexed(snapshot, with: currentQuery)
+            guard !Task.isCancelled, let self else { return }
+            self.filteredOriginCities = Self.filterIndexed(snapshot, with: currentQuery)
         }
     }
     
@@ -302,10 +314,10 @@ final class PlanTripViewModel {
         let currentQuery = destination
         let snapshot = indexedDestinationCities
         
-        destinationFilterTask = Task {
+        destinationFilterTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(180))
-            guard !Task.isCancelled else { return }
-            filteredDestinationCities = Self.filterIndexed(snapshot, with: currentQuery)
+            guard !Task.isCancelled, let self else { return }
+            self.filteredDestinationCities = Self.filterIndexed(snapshot, with: currentQuery)
         }
     }
     
