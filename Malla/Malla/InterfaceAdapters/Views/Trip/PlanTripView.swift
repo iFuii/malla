@@ -194,7 +194,7 @@ struct PlanTripView: View {
             Picker("Repetir viagem (Opcional)", selection: Bindable(viewModel).repeatChoice) {
                 ForEach(TripRepeatChoice.allCases) { Text($0.rawValue).tag($0) }
             }
-            .tint(.gray)
+            .tint(MallaTheme.TitleGreen)
         }
         .padding(.horizontal, MallaTheme.margin).frame(minHeight: MallaTheme.rowHeight)
         .frame(maxWidth: .infinity, alignment: .leading)

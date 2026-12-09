@@ -106,7 +106,7 @@ struct ChecklistView: View {
                             essentialsExpanded = true
                             isEditing = true
                         }
-                    } label: { Image(systemName: "square.and.pencil").foregroundStyle(.black) }
+                    } label: { Image(systemName: "square.and.pencil").foregroundStyle(MallaTheme.titleNormal) }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Editar checklist")
                     .popoverTip(organizeTip, arrowEdge: .top)
@@ -118,7 +118,7 @@ struct ChecklistView: View {
                         coordinator.presentSheet(.createTripLuggage(trip.id))
                     } label: {
                         Image(systemName: "suitcase.rolling.fill")
-                            .foregroundStyle(MallaTheme.primary)
+                            .foregroundStyle(MallaTheme.titleNormal)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Nova bagagem da viagem")
@@ -193,13 +193,13 @@ struct ChecklistView: View {
         AdaptiveStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Resumo das informações • Lista de \(viewModel.leg.rawValue.lowercased())")
-                    .font(.jakarta(11)).foregroundStyle(MallaTheme.secondary)
-                Text(trip.destination).font(.serif(22)).foregroundStyle(MallaTheme.primary)
+                    .font(.jakarta(11)).foregroundStyle(MallaTheme.DarkGreen)
+                Text(trip.destination).font(.serif(22)).foregroundStyle(MallaTheme.DarkGreen)
                 Text("\(trip.periodText) • \(trip.nights) noites • \(trip.type.rawValue)")
-                    .font(.jakarta(12)).foregroundStyle(MallaTheme.secondary)
+                    .font(.jakarta(12)).foregroundStyle(MallaTheme.DarkGreen)
                 Text(viewModel.occupationSummaryText)
                     .font(.jakarta(11, weight: .semibold))
-                    .foregroundStyle(viewModel.isLuggageFull ? MallaTheme.danger : MallaTheme.secondary)
+                    .foregroundStyle(viewModel.isLuggageFull ? MallaTheme.danger : MallaTheme.TitleGreen)
                     .padding(.top, 8)
                 ProgressView(value: viewModel.progress)
                     .tint(viewModel.isLuggageFull ? MallaTheme.danger : MallaTheme.secondary)
@@ -209,7 +209,7 @@ struct ChecklistView: View {
                 if let caption = viewModel.customItemCaption {
                     Label(caption, systemImage: "info.circle")
                         .font(.jakarta(11))
-                        .foregroundStyle(MallaTheme.secondary)
+                        .foregroundStyle(MallaTheme.TitleGreen)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 4)
                 }
@@ -240,7 +240,7 @@ struct ChecklistView: View {
                     .accessibilityLabel("Confirmar novo item")
                     TextField("", text: $newName, prompt: Text("Nome do item")
                         .foregroundColor(essential ? .white.opacity(0.6) : MallaTheme.textSecondary.opacity(0.7)))
-                        .font(.jakarta(14)).foregroundStyle(essential ? Color.white : MallaTheme.primary)
+                        .font(.jakarta(14)).foregroundStyle(essential ? Color.white : MallaTheme.textSecondary)
                         .focused($draftFocused).submitLabel(.done).onSubmit { commitDraft() }
                         .onAppear { draftFocused = true }
                     Menu {
