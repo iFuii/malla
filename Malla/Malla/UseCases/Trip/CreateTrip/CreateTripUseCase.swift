@@ -7,18 +7,7 @@
 
 import Foundation
 
-/// [ALTERADO] Base do Júlio (mesmo init, mesmo protocolo `CreateTripInputBoundary`).
-/// Correções feitas:
-/// 1. A validação de data comparava `combine(date:)` (que zera a hora → meia-noite de hoje) com
-///    `Date.now`; assim, uma viagem que começa HOJE sempre caía em `dateNotAllowed`.
-///    Agora compara com o início do dia de hoje.
-/// 2. O use case recriava a viagem com `Trip(...)` campo a campo, o que (a) gerava um id novo —
-///    a tela navegava para um id que não existia no banco — e (b) descartava os campos novos
-///    (bagagens, lembretes, checklist). Agora a entidade recebida é gravada com o nome já "trimado".
-/// 3. Removido o `let savedTrip = ...` que nunca era usado (warning).
-/// `reminderRepository` foi mantido no init (contrato do Júlio): lembretes avulsos continuam
-/// possíveis via `ReminderRepository`; os lembretes do formulário viajam dentro de `Trip` e são
-/// gravados no mesmo `save()` da viagem (uma única transação).
+/// Validates and persists a new ``Trip``, then schedules local notifications for its active reminders.
 final class CreateTripUseCase: CreateTripInputBoundary, Sendable {
     
     private let reminderRepository: any ReminderRepository

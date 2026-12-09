@@ -6,7 +6,7 @@
 //
 import Foundation
 
-/// [ALTERADO] `nonisolated` + `Sendable`: `Trip` (Sendable) guarda uma `RecurrenceModel`.
+/// Recurrence rule defining how frequently a trip repeats.
 nonisolated enum RecurrenceModel: Codable, Hashable, Sendable {
     case daily
     case weekly(weekday: Int)

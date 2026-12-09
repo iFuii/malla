@@ -7,8 +7,7 @@
 
 import Foundation
 
-/// [ALTERADO] `CaseIterable` + `Identifiable` + `Sendable` para os filtros/seletores de motivo
-/// (`ForEach(TripType.allCases)`) sem listar os casos à mão em cada tela.
+/// Purpose category of a trip used for checklist generation and list filtering.
 nonisolated enum TripType: String, Codable, Hashable, CaseIterable, Identifiable, Sendable {
     case freeTime = "Lazer"
     case work = "Trabalho"

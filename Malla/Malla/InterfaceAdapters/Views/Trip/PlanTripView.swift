@@ -130,86 +130,6 @@ struct PlanTripView: View {
         }
     }
     
-    // MARK: Origem e destino (estados empilhados)
-
-    /// Dois blocos, UM EM CIMA DO OUTRO:
-    ///
-    ///     [SP]  cidade de origem
-    ///     [MG]  cidade de destino
-    ///
-    /// [ALTERADO] O seletor experimental (`ufMenu`) ficava lado a lado. Agora cada linha tem o
-    /// seletor de estado (Menu + Picker, como no experimento) seguido do campo de texto. Os
-    /// textos "Ida"/"Volta" saíram daqui: o tipo da viagem agora é o toggle "Ida e volta" em
-    /// "Período". O destino escolhido define a foto do card.
-    private var routeCard: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            routeRow(title: "Origem", placeholder: "Ex. São Paulo",
-                     city: Bindable(viewModel).origin,
-                     uf: Bindable(viewModel).originUF)
-            routeRow(title: "Destino", placeholder: "Ex. Belo Horizonte",
-                     city: Bindable(viewModel).destination,
-                     uf: Bindable(viewModel).destinationUF)
-        }
-        .padding(MallaTheme.margin)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: MallaTheme.cardRadius).fill(MallaTheme.primary))
-    }
-
-    /// [ViewThatFits] Em largura normal: `[UF] campo` numa linha.
-    /// Em tela estreita / fonte grande: `[UF]` em cima e o campo embaixo.
-    private func routeRow(title: String, placeholder: String, city: Binding<String>,
-                          uf: Binding<UFModel?>) -> some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .bottom, spacing: 12) {
-                ufMenu(uf, title: title)
-                cityField(title, placeholder, text: city)
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                ufMenu(uf, title: title)
-                cityField(title, placeholder, text: city)
-            }
-        }
-    }
-
-    /// Seletor de estado: toque abre o menu com o Picker (lista dos 27 estados).
-    private func ufMenu(_ selection: Binding<UFModel?>, title: String) -> some View {
-        Menu {
-            Picker("Estado", selection: selection) {
-                Text("Nenhum").tag(UFModel?.none)
-
-                ForEach(PlanTripViewModel.ufOptions) { uf in
-                    Text("\(uf.abbreviation) · \(uf.rawValue)").tag(UFModel?.some(uf))
-                }
-            }
-        } label: {
-            HStack(spacing: 4) {
-                Text(selection.wrappedValue?.abbreviation ?? "UF")
-                    .font(.jakarta(14, weight: .semibold))
-                    .foregroundStyle(selection.wrappedValue == nil ? Color.white.opacity(0.5) : Color.white)
-                    .lineLimit(1)
-
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(MallaTheme.tertiary)
-            }
-            .padding(.horizontal, 10)
-            .frame(minWidth: 56, minHeight: 44)
-            .background(RoundedRectangle(cornerRadius: MallaTheme.fieldRadius).fill(Color.white.opacity(0.12)))
-            .contentShape(Rectangle())
-        }
-        .accessibilityLabel("Estado de \(title.lowercased())")
-        .accessibilityValue(selection.wrappedValue?.rawValue ?? "não escolhido")
-    }
-
-    private func cityField(_ title: String, _ placeholder: String, text: Binding<String>) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.serif(14)).foregroundStyle(MallaTheme.sage)
-            TextField("", text: text, prompt: Text(placeholder).foregroundColor(.white.opacity(0.5)))
-                .font(.jakarta(15)).foregroundStyle(.white)
-            Rectangle().fill(MallaTheme.sage.opacity(0.5)).frame(height: 1)
-        }
-        .frame(minWidth: 120, maxWidth: .infinity, alignment: .leading)
-    }
     // MARK: Motivo
     
     private var reasonPicker: some View {
@@ -428,9 +348,7 @@ private struct RouteCardView: View {
                         title: "Cidade de Origem",
                         uf: viewModel.originUF,
                         selectedCity: $viewModel.origin,
-                        isLoading: viewModel.isLoadingOriginCities,
-                        errorMessage: viewModel.originCitiesError,
-                        filter: viewModel.filteredOriginCities(query:)
+                        viewModel: viewModel.makeOriginCitySearchViewModel()
                     )
                     
                 case .destinationCity:
@@ -438,9 +356,7 @@ private struct RouteCardView: View {
                         title: "Cidade de Destino",
                         uf: viewModel.destinationUF,
                         selectedCity: $viewModel.destination,
-                        isLoading: viewModel.isLoadingDestinationCities,
-                        errorMessage: viewModel.destinationCitiesError,
-                        filter: viewModel.filteredDestinationCities(query:)
+                        viewModel: viewModel.makeDestinationCitySearchViewModel()
                     )
             }
         }

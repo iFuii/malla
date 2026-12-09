@@ -7,7 +7,7 @@
 
 import Foundation
 
-struct DeleteTripUseCase: DeleteTripInputBoudary {
+struct DeleteTripUseCase: DeleteTripInputBoundary {
     private let repository: any TripRepository
     private let notificationScheduler: (any NotificationSchedulerProtocol)?
     

@@ -19,10 +19,10 @@ enum ItemsUseCaseError: LocalizedError {
         switch self {
         case .emptyName: "O nome do item não pode ficar vazio."
         case .invalidQuantity: "A quantidade deve ser maior que zero."
-        case .emptyLuggage: "bagagem não encontrada"
-        case .emptyTrip: "viagem não encontra"
-        case .notFound: ""
-        case .emptyIds: "espero reseber um id"
+        case .emptyLuggage: "Bagagem não encontrada."
+        case .emptyTrip: "Viagem não encontrada."
+        case .notFound: "Item ou bagagem não encontrado."
+        case .emptyIds: "Selecione ao menos um item."
         }
     }
 }

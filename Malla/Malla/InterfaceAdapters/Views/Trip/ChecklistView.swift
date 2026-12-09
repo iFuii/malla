@@ -163,6 +163,23 @@ struct ChecklistView: View {
         } message: {
             Text("A mala e os itens dela serão removidos desta viagem. Ela continuará cadastrada em Minhas Bagagens.")
         }
+        .alert(
+            "Terminou de arrumar suas malas?",
+            isPresented: Bindable(viewModel).isShowingFinishPackingAlert
+        ) {
+            Button("Voltar à lista", role: .cancel) {
+                viewModel.cancelFinishPacking()
+            }
+            Button("Finalizar") {
+                Task {
+                    if await viewModel.closeOutbound() {
+                        coordinator.push(.packingDone)
+                    }
+                }
+            }
+        } message: {
+            Text("Ao confirmar, sua lista de ida será fechada e não poderá mais ser editada. Você ainda poderá adicionar itens à lista de volta.")
+        }
         .onAppear { Task { await viewModel.loadLuggage() } }
         .onChange(of: coordinator.sheet) { oldValue, newValue in
             if case .createTripLuggage = oldValue, newValue == nil {
@@ -171,7 +188,7 @@ struct ChecklistView: View {
         }
     }
 
-    /// [ViewThatFits] Texto + ilustração da mala lado a lado; empilhados se não couberem.
+    /// Summary header displaying trip info, occupation progress bar, and luggage illustration.
     private func summaryCard(_ trip: Trip) -> some View {
         AdaptiveStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
@@ -307,7 +324,7 @@ struct ChecklistView: View {
 
     // MARK: Ações da View (só visual / navegação)
 
-    /// Arrastar o dedo sobre os círculos marca vários itens de uma vez.
+    /// Marks checklist items swept over by a vertical drag gesture across the checkmark column.
     private func updateDrag(at point: CGPoint) {
         guard let id = checkmarkFrames.first(where: { $0.value.contains(point) })?.key,
               !dragVisited.contains(id) else { return }
@@ -317,20 +334,13 @@ struct ChecklistView: View {
         }
     }
 
-    /// "Concluir Lista": na volta, finaliza a viagem; na ida, confirma o fechamento da mala e abre
-    /// a tela "Boa Viagem!". A navegação fica aqui (View + Coordinator); a regra, no ViewModel.
+    /// Completes the return leg directly or requests confirmation before closing the outbound list.
     private func concludeList() {
         if viewModel.isReturnLeg {
             Task { if await viewModel.finishReturn() { coordinator.popToRoot() } }
             return
         }
-        coordinator.confirmFinishPacking(onBackToList: {}) {
-            Task {
-                if await viewModel.closeOutbound() {
-                    coordinator.push(.packingDone)
-                }
-            }
-        }
+        viewModel.requestFinishPacking()
     }
 
     private func consumeDraft() -> (name: String, essential: Bool, quantity: Int)? {

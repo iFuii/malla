@@ -14,7 +14,7 @@ import Observation
 /// View model for the trip checklist screen.
 ///
 /// [CHANGED] The checklist no longer comes from `Trip`. The items are read from
-/// ``GetTripItenBoundary`` and written through the item boundaries, so checking a box updates one
+/// ``GetTripItemInputBoundary`` and written through the item boundaries, so checking a box updates one
 /// row instead of rewriting the whole trip.
 ///
 /// [CHANGED] `isReturnLeg` is derived from the data: the trip is on the return leg once it has
@@ -32,6 +32,8 @@ final class ChecklistViewModel {
     private(set) var state: ScreenLoadState = .loading
     /// A user-facing message for the last failure, or `nil` when there is none.
     private(set) var errorMessage: String?
+    /// Whether the outbound finish-packing confirmation alert is visible.
+    var isShowingFinishPackingAlert = false
     /// All registered luggage.
     private(set) var luggage: [Luggage] = []
     /// The luggage (tab) selected in the chip selector.
@@ -43,12 +45,12 @@ final class ChecklistViewModel {
     private(set) var returnItems: [Items] = []
 
     private let tripID: UUID
-    private let getTrips: any GetTripInputBoudary
+    private let getTrips: any GetTripInputBoundary
     private let updateTrip: any UpdateTripInputBoundary
     private let getLuggage: any GetLuggageInputBoundary
-    private let getTripItems: any GetTripItenBoundary
+    private let getTripItems: any GetTripItemInputBoundary
     private let createTripItem: any CreateItemInputBoundary
-    private let deleteTripItem: any DeleteTripItemBoundary
+    private let deleteTripItem: any DeleteTripItemInputBoundary
     private let updateQuantity: any UpdateTripItemQuantityInputBoundary
     private let updateChecked: any UpdateTripItemCheckedInputBoundary
     private let closeOutboundItems: any CloseOutboundItemsInputBoundary
@@ -57,12 +59,12 @@ final class ChecklistViewModel {
 
     init(
         tripID: UUID,
-        getTrips: any GetTripInputBoudary,
+        getTrips: any GetTripInputBoundary,
         updateTrip: any UpdateTripInputBoundary,
         getLuggage: any GetLuggageInputBoundary,
-        getTripItems: any GetTripItenBoundary,
+        getTripItems: any GetTripItemInputBoundary,
         createTripItem: any CreateItemInputBoundary,
-        deleteTripItem: any DeleteTripItemBoundary,
+        deleteTripItem: any DeleteTripItemInputBoundary,
         updateQuantity: any UpdateTripItemQuantityInputBoundary,
         updateChecked: any UpdateTripItemCheckedInputBoundary,
         closeOutboundItems: any CloseOutboundItemsInputBoundary,
@@ -90,13 +92,20 @@ final class ChecklistViewModel {
     /// Sets ``state`` to `.notFound` if the trip does not exist.
     func load() async {
         if trip == nil {
-            let trips = (try? await getTrips.getTrip()) ?? []
-            guard let found = trips.first(where: { $0.id == tripID }) else {
+            do {
+                let trips = try await getTrips.getTrip()
+                guard let found = trips.first(where: { $0.id == tripID }) else {
+                    state = .notFound
+                    return
+                }
+                trip = found
+                selectedLuggageID = found.luggageIDs.first
+                errorMessage = nil
+            } catch {
+                errorMessage = "Não foi possível carregar a viagem."
                 state = .notFound
                 return
             }
-            trip = found
-            selectedLuggageID = found.luggageIDs.first
         }
         await loadLuggage()
         await loadItems()
@@ -317,7 +326,7 @@ final class ChecklistViewModel {
               let luggageID = item.luggageID else { return }
 
         do {
-            try await deleteTripItem.deleteTripItem(itemIds: [id], luggege: luggageID)
+            try await deleteTripItem.deleteTripItem(itemIds: [id], luggage: luggageID)
             outboundItems.removeAll { $0.id == id }
             returnItems.removeAll { $0.id == id }
             errorMessage = nil
@@ -384,6 +393,16 @@ final class ChecklistViewModel {
     }
 
     // MARK: Outbound → return cycle
+
+    /// Opens the confirmation alert before closing the outbound checklist.
+    func requestFinishPacking() {
+        isShowingFinishPackingAlert = true
+    }
+
+    /// Dismisses the confirmation alert and keeps the user on the outbound checklist.
+    func cancelFinishPacking() {
+        isShowingFinishPackingAlert = false
+    }
 
     /// Closes the outbound list by copying its items into the return list, all unchecked.
     ///

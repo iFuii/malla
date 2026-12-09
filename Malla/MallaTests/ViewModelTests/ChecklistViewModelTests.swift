@@ -314,4 +314,15 @@ struct ChecklistViewModelTests {
         #expect(sut.viewModel.isReturnLeg == false)
         #expect(sut.viewModel.errorMessage == "Não foi possível fechar a lista de ida.")
     }
+
+    @Test("It should toggle finish-packing confirmation alert state declaratively")
+    func finishPackingAlertState() async {
+        let sut = await makeLoadedSUT()
+
+        #expect(sut.viewModel.isShowingFinishPackingAlert == false)
+        sut.viewModel.requestFinishPacking()
+        #expect(sut.viewModel.isShowingFinishPackingAlert == true)
+        sut.viewModel.cancelFinishPacking()
+        #expect(sut.viewModel.isShowingFinishPackingAlert == false)
+    }
 }

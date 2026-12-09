@@ -7,9 +7,7 @@
 
 import Foundation
 
-/// [ALTERADO] Base do Júlio (3 casos mantidos). Mudanças:
-/// - `LocalizedError`: a mensagem em português sobe pronta para o ViewModel exibir.
-/// - `invalidData`: dado salvo ilegível (ex.: checklist corrompido).
+/// Domain errors thrown by trip use cases and repositories.
 enum TripError: Error, Sendable, Equatable, LocalizedError {
     case emptyName
     case notFound

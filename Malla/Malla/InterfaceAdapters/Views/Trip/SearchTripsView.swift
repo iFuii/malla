@@ -2,42 +2,51 @@
 //  SearchTripsView.swift
 //  Malla
 //
-//  [NOVO] Aba Buscar: resultados de viagens e bagagens para o texto digitado na barra de busca
-//  (guardada no `Coordinator`). A busca em si é do `SearchViewModel` → `SearchTripsUseCase`.
-//
 
 import SwiftUI
 
+/// Search tab displaying matching trips and luggages for the query managed by ``SearchViewModel``.
 struct SearchTripsView: View {
     @State private var viewModel: SearchViewModel
     @Environment(Coordinator.self) private var coordinator
 
-    init(viewModel: SearchViewModel) { _viewModel = State(initialValue: viewModel) }
+    /// Creates the search view.
+    ///
+    /// - Parameter viewModel: View model managing search state and results.
+    init(viewModel: SearchViewModel) {
+        _viewModel = State(initialValue: viewModel)
+    }
 
     var body: some View {
-        let query = coordinator.searchText
+        @Bindable var state = viewModel
         let trips = viewModel.trips
         let luggage = viewModel.luggage
+
         ScrollView {
             VStack(alignment: .leading, spacing: MallaTheme.itemSpacing) {
-                // [ALTERADO] Antes o estado vazio só aparecia com texto digitado. Sem viagens,
-                // sem bagagens e sem texto, o ScrollView ficava sem NENHUM conteúdo (altura 0)
-                // e, com a barra de busca focada, o layout entrava em loop e a tela quebrava.
-                // Agora toda situação vazia mostra um estado vazio.
-                if trips.isEmpty && luggage.isEmpty {
-                    if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        EmptyStateView(systemName: "magnifyingglass", title: "Busque suas viagens e bagagens",
-                                       message: "Digite o destino, a origem ou o nome da bagagem.")
+                if viewModel.hasNoResults {
+                    if viewModel.isQueryEmpty {
+                        EmptyStateView(
+                            systemName: "magnifyingglass",
+                            title: "Busque suas viagens e bagagens",
+                            message: "Digite o destino, a origem ou o nome da bagagem."
+                        )
                     } else {
-                        EmptyStateView(systemName: "magnifyingglass", title: "Nada encontrado",
-                                       message: "Busque pelo destino, pela origem ou pelo nome da bagagem.")
+                        EmptyStateView(
+                            systemName: "magnifyingglass",
+                            title: "Nada encontrado",
+                            message: "Busque pelo destino, pela origem ou pelo nome da bagagem."
+                        )
                     }
                 }
                 if !trips.isEmpty {
                     SectionLabel("Viagens")
                     ForEach(trips) { trip in
-                        searchRow(title: trip.destination, detail: "\(trip.periodText) • \(trip.way.rawValue)", icon: "airplane") {
-//                            coordinator.currentTab = .trip
+                        searchRow(
+                            title: trip.destination,
+                            detail: "\(trip.periodText) • \(trip.way.rawValue)",
+                            icon: "airplane"
+                        ) {
                             coordinator.push(.tripDetails(trip.id))
                         }
                     }
@@ -45,7 +54,11 @@ struct SearchTripsView: View {
                 if !luggage.isEmpty {
                     SectionLabel("Bagagens").padding(.top, MallaTheme.itemSpacing)
                     ForEach(luggage) { bag in
-                        searchRow(title: bag.name, detail: bag.liters.formattedLabel, icon: "suitcase.rolling") {
+                        searchRow(
+                            title: bag.name,
+                            detail: bag.liters.formattedLabel,
+                            icon: "suitcase.rolling"
+                        ) {
                             coordinator.push(.bagDetails(bag.id))
                         }
                     }
@@ -58,20 +71,23 @@ struct SearchTripsView: View {
         .scrollDismissesKeyboard(.interactively)
         .toolbarBackground(MallaTheme.background, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
-        .task { await viewModel.search(coordinator.searchText) }
-        .onChange(of: coordinator.searchText) { _, value in Task { await viewModel.search(value) } }
-        // [NOVO] Ao abrir a aba Buscar, foca a barra de pesquisa e abre o teclado.
-        // O pequeno atraso espera a troca de aba terminar (apresentar a busca no meio da
-        // transição causava loop de layout). `.task` é cancelado se o usuário sair antes.
+        .searchable(
+            text: $state.searchText,
+            isPresented: $state.isSearchPresented,
+            prompt: "Viagens e bagagens"
+        )
+        .task(id: viewModel.searchText) {
+            await viewModel.search(viewModel.searchText)
+        }
         .task {
             try? await Task.sleep(for: .milliseconds(350))
-            coordinator.isSearchPresented = true
+            viewModel.isSearchPresented = true
         }
-        // Ao sair da aba, desliga a busca: assim ela foca de novo na próxima vez que abrir.
-        .onDisappear { coordinator.isSearchPresented = false }
+        .onDisappear {
+            viewModel.isSearchPresented = false
+        }
     }
 
-    /// [ViewThatFits] título e detalhe na mesma linha; se o detalhe não couber, vai para baixo.
     private func searchRow(title: String, detail: String, icon: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 12) {

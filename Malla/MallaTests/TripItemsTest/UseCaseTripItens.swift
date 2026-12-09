@@ -242,7 +242,7 @@ struct DeleteTripItemUseCaseTests {
         let itemB = Items(name: "Toalha", quantity: 1, isEssencial: false, luggageID: luggageID)
         repository.seed([itemA, itemB])
 
-        try await sut.deleteTripItem(itemIds: [itemA.id], luggege: luggageID)
+        try await sut.deleteTripItem(itemIds: [itemA.id], luggage: luggageID)
 
         #expect(repository.deletedCalls.count == 1)
         #expect(repository.deletedCalls.first?.ids == [itemA.id])
@@ -258,7 +258,7 @@ struct DeleteTripItemUseCaseTests {
         let itemB = Items(name: "Calça", quantity: 1, isEssencial: false, luggageID: luggageID)
         repository.seed([itemA, itemB])
 
-        try await sut.deleteTripItem(itemIds: [itemA.id, itemB.id], luggege: luggageID)
+        try await sut.deleteTripItem(itemIds: [itemA.id, itemB.id], luggage: luggageID)
 
         #expect(repository.deletedCalls.count == 1)
         #expect(repository.deletedCalls.first?.ids == [itemA.id, itemB.id])
@@ -271,7 +271,7 @@ struct DeleteTripItemUseCaseTests {
         let (sut, repository) = makeSUT()
 
         await #expect(throws: ItemsUseCaseError.emptyIds) {
-            try await sut.deleteTripItem(itemIds: [], luggege: UUID())
+            try await sut.deleteTripItem(itemIds: [], luggage: UUID())
         }
         #expect(repository.deletedCalls.isEmpty)
     }
@@ -282,7 +282,7 @@ struct DeleteTripItemUseCaseTests {
         repository.errorToThrow = ItemsUseCaseError.notFound
 
         await #expect(throws: ItemsUseCaseError.notFound) {
-            try await sut.deleteTripItem(itemIds: [UUID()], luggege: UUID())
+            try await sut.deleteTripItem(itemIds: [UUID()], luggage: UUID())
         }
     }
 
@@ -292,7 +292,7 @@ struct DeleteTripItemUseCaseTests {
         repository.errorToThrow = ItemsUseCaseError.emptyLuggage
 
         await #expect(throws: ItemsUseCaseError.emptyLuggage) {
-            try await sut.deleteTripItem(itemIds: [UUID()], luggege: UUID())
+            try await sut.deleteTripItem(itemIds: [UUID()], luggage: UUID())
         }
     }
 
@@ -302,23 +302,23 @@ struct DeleteTripItemUseCaseTests {
         repository.errorToThrow = TestRepositoryError.persistenceFailure
 
         await #expect(throws: TestRepositoryError.persistenceFailure) {
-            try await sut.deleteTripItem(itemIds: [UUID()], luggege: UUID())
+            try await sut.deleteTripItem(itemIds: [UUID()], luggage: UUID())
         }
     }
 }
 
-// MARK: - GetTripItenUseCase
+// MARK: - GetTripItemUseCase
 
-@Suite("GetTripItenUseCase")
+@Suite("GetTripItemUseCase")
 @MainActor
 struct GetTripItenUseCaseTests {
 
     private func makeSUT() -> (
-        sut: GetTripItenUseCase,
+        sut: GetTripItemUseCase,
         tripItemsRepository: MockTripItemsRepository
     ) {
         let tripItemsRepository = MockTripItemsRepository()
-        let sut = GetTripItenUseCase(tripItemsRepository: tripItemsRepository)
+        let sut = GetTripItemUseCase(tripItemsRepository: tripItemsRepository)
         return (sut, tripItemsRepository)
     }
 

@@ -11,12 +11,14 @@
 
 import SwiftUI
 
+/// Layout container that arranges children horizontally when space permits and falls back to a
+/// vertical stack otherwise via `ViewThatFits`.
 struct AdaptiveStack<Content: View>: View {
 
     var spacing: CGFloat = 8
-    /// Alinhamento vertical quando está em linha.
+    /// Vertical alignment used when rendered as an `HStack`.
     var rowAlignment: VerticalAlignment = .center
-    /// Alinhamento horizontal quando cai para coluna.
+    /// Horizontal alignment used when rendered as a `VStack`.
     var columnAlignment: HorizontalAlignment = .leading
     @ViewBuilder var content: Content
 

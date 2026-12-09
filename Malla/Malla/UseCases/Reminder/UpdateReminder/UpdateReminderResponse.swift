@@ -7,7 +7,7 @@
 
 import Foundation
 
-struct UpdateReminderResponse: Codable, Equatable, Sendable {
+nonisolated struct UpdateReminderResponse: Codable, Equatable, Sendable {
     var id: UUID
     var date: Date
     var time: Date

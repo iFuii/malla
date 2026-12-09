@@ -11,12 +11,13 @@ import Testing
 @Suite(.serialized)
 struct TripLuggageViewTests {
 
-    private final class StubCreateTripLuggage: CreateTripLuggageBoundary, @unchecked Sendable {
-        func create(_ request: CreateTripLugageRequeste) async throws -> CreateTripLuggageResponse {
+    private final class StubCreateTripLuggage: CreateTripLuggageInputBoundary, @unchecked Sendable {
+        func create(_ request: CreateTripLuggageRequest) async throws -> CreateTripLuggageResponse {
             CreateTripLuggageResponse(
+                id: request.id,
                 name: request.name,
                 litersTotal: request.litersTotal,
-                trip: request.trip,
+                tripID: request.tripID,
                 items: request.items
             )
         }
@@ -28,14 +29,14 @@ struct TripLuggageViewTests {
                 id: request.id,
                 name: request.name,
                 litersTotal: request.litersTotal,
-                trip: request.trip,
+                tripID: request.tripID,
                 items: request.items
             )
         }
     }
 
-    private final class StubDeleteTripLuggage: DeleteTripLuggageBoundary, @unchecked Sendable {
-        func delete(_ request: DeleteTripLugageRequeste) async throws {}
+    private final class StubDeleteTripLuggage: DeleteTripLuggageInputBoundary, @unchecked Sendable {
+        func delete(_ request: DeleteTripLuggageRequest) async throws {}
     }
 
     private final class SpyGetTripLuggage: GetTripLuggageInputBoundary, @unchecked Sendable {
@@ -52,29 +53,14 @@ struct TripLuggageViewTests {
         }
     }
 
-    private func makeTripModel() -> TripModel {
-        TripModel(
-            id: UUID(),
-            name: "Recife",
-            date: Date.now,
-            UFPicture: .pe,
-            type: .freeTime,
-            duration: 3,
-            ufOrigin: .sp,
-            ufDestination: .pe,
-            origin: "São Paulo",
-            destination: "Recife"
-        )
-    }
-
     @Test("TripLuggageFormView should load the trip luggage being edited on appear")
     func formLoadsExistingTripLuggage() async throws {
         let luggage = TripLuggage(
             id: UUID(),
             name: "Mala de Bordo",
             litersTotal: .s,
-            trip: makeTripModel(),
-            items: [TripItemModel(id: UUID(), name: "Camiseta")]
+            tripID: UUID(),
+            items: [Items(id: UUID(), name: "Camiseta")]
         )
         let get = SpyGetTripLuggage(luggage: luggage)
         let viewModel = TripLuggageViewModel(
@@ -112,7 +98,7 @@ struct TripLuggageViewTests {
 
         let loaded = try await waitUntil { viewModel.state == .ready }
         #expect(loaded)
-        #expect(viewModel.trip?.id == trip.id)
+        #expect(viewModel.tripID == trip.id)
         #expect(viewModel.isEditing == false)
     }
 
@@ -122,7 +108,7 @@ struct TripLuggageViewTests {
             id: UUID(),
             name: "Mochila",
             litersTotal: .m,
-            trip: makeTripModel(),
+            tripID: UUID(),
             items: []
         )
         let get = SpyGetTripLuggage()

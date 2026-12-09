@@ -7,7 +7,7 @@
 
 import Foundation
 
-struct GetTripsUseCase: GetTripInputBoudary, Sendable {
+struct GetTripsUseCase: GetTripInputBoundary, Sendable {
     private let repository: any TripRepository
     
     init(repository: any TripRepository) {

@@ -13,7 +13,7 @@ import Foundation
 /// `getItems(luggages:isReturn:)` filters by `luggageID` and `isReturn`, so tests can assert that
 /// the repository received the right leg. `closeOutbound` mirrors the SwiftData behaviour: it does
 /// nothing when a return list already exists.
-final class MockTripItemsRepository: ItemsRepository, TripItemsRepository, @unchecked Sendable {
+final class MockTripItemsRepository: TripItemsRepository, @unchecked Sendable {
 
     private(set) var stored: [Items] = []
     private(set) var deletedCalls: [(ids: [UUID], luggageID: UUID)] = []

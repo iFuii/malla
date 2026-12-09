@@ -8,13 +8,13 @@
 
 import Foundation
 
-struct LuggageAssessment {
+nonisolated struct LuggageAssessment: Sendable {
     let neededLiters: Int
     let capacityLiters: Int
     var isInsufficient: Bool { capacityLiters < neededLiters }
 }
 
-struct EstimateLuggageUseCase {
+nonisolated struct EstimateLuggageUseCase: Sendable {
     func execute(days: Int, type: TripType, luggage: [Luggage]) -> LuggageAssessment {
         let extra = type == .work ? 5 : 0
         return LuggageAssessment(

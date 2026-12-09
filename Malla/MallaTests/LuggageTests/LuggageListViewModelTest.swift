@@ -33,7 +33,7 @@ struct LuggageListViewModelTests {
         await #expect(throws: LuggageError.notFound) {
             try await repository.getLuggage(id: luggage.id)
         }
-        #expect(viewModel.showSucessAlert)
+        #expect(viewModel.showSuccessAlert)
         #expect(viewModel.luggages?.isEmpty == true)
     }
 
@@ -42,7 +42,7 @@ struct LuggageListViewModelTests {
         await viewModel.delete(UUID())
 
         #expect(viewModel.showErrorAlert)
-        #expect(viewModel.showSucessAlert == false)
+        #expect(viewModel.showSuccessAlert == false)
     }
 
     @Test("It should delete a luggage and reload the list automatically")
@@ -55,7 +55,7 @@ struct LuggageListViewModelTests {
 
         await viewModel.delete(luggage.id)
 
-        #expect(viewModel.showSucessAlert)
+        #expect(viewModel.showSuccessAlert)
         #expect(viewModel.luggages?.count == 1)
         #expect(viewModel.luggages?.first?.id == luggage2.id)
     }
@@ -108,7 +108,7 @@ struct LuggageListViewModelTests {
         #expect(sut.isEmpty)
         #expect(sut.luggages?.isEmpty == true)
         #expect(sut.showErrorAlert)
-        #expect(sut.showSucessAlert == false)
+        #expect(sut.showSuccessAlert == false)
         #expect(sut.emptyStateMessage == sut.errorMessage)
         #expect(!sut.errorMessage.isEmpty)
     }
@@ -126,7 +126,7 @@ struct LuggageListViewModelTests {
         await sut.load()
 
         #expect(sut.showErrorAlert)
-        #expect(sut.showSucessAlert == false)
+        #expect(sut.showSuccessAlert == false)
         #expect(sut.luggages?.count == 1)
         #expect(sut.luggages?.first?.id == luggage.id)
     }

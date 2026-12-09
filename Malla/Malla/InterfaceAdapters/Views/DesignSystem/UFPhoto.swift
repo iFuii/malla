@@ -8,9 +8,7 @@
 import SwiftUI
 import UIKit
 
-/// Resolve (e guarda em cache) qual imageset existe para cada estado.
-/// O catálogo `Images/Photos` não tem Rio Grande do Norte nem Roraima, e Goiás está como
-/// "goiais": em vez de mostrar um card vazio, a View usa um fundo em degradê quando não há foto.
+/// Resolves and caches the image set name available in `Assets.xcassets/Images/Photos` for each state.
 @MainActor
 enum UFPhotoCatalog {
     private static var cache: [UFModel: String?] = [:]
@@ -23,7 +21,7 @@ enum UFPhotoCatalog {
     }
 }
 
-/// Fundo do card: foto do estado ou degradê de marca quando não existe foto.
+/// Card background rendering the state's photo or a branded gradient fallback when unavailable.
 struct UFPhotoBackground: View {
     let uf: UFModel
 

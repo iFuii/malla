@@ -72,21 +72,6 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
         return try modelContext.fetch(descriptor)
     }
 
-    /// Maps a persisted model into the domain value.
-    private func makeItem(_ model: TripItemModel) -> Items {
-        Items(
-            id: model.id,
-            name: model.name,
-            quantity: model.quantity,
-            size: model.size,
-            isEssencial: model.isEssencial,
-            isChecked: model.isChecked,
-            isReturn: model.isReturn,
-            isCustom: model.isCustom,
-            luggageID: model.luggage?.id
-        )
-    }
-
     // MARK: - Create / update / delete
 
     /// Persists a new item linked to the given luggage identifier.
@@ -96,17 +81,7 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
     ///   - id: Identifier of an existing ``TripLuggageModel`` or registered ``LuggageModel``.
     func create(_ item: Items, luggage id: UUID) async throws {
         let luggage = try resolveOrCreateLuggage(by: id)
-
-        let model = TripItemModel(
-            id: item.id,
-            name: item.name,
-            quantity: item.quantity,
-            size: item.size,
-            isEssencial: item.isEssencial,
-            isChecked: item.isChecked,
-            isReturn: item.isReturn,
-            isCustom: item.isCustom
-        )
+        let model = TripItemMapper.toModel(item)
 
         modelContext.insert(model)
         model.luggage = luggage
@@ -178,7 +153,7 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
             predicate: #Predicate { ids.contains($0.id) }
         )
 
-        return try modelContext.fetch(descriptor).map(makeItem)
+        return try modelContext.fetch(descriptor).map(TripItemMapper.toEntity)
     }
 
     func getItems(luggages ids: [UUID], isReturn: Bool) async throws -> [Items] {
@@ -187,7 +162,7 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
         return luggages
             .flatMap { $0.items ?? [] }
             .filter { $0.isReturn == isReturn }
-            .map(makeItem)
+            .map(TripItemMapper.toEntity)
     }
 
     // MARK: - Outbound → return

@@ -4,108 +4,94 @@
 //
 //  Created by Pedro Monge Silveira on 26/11/26.
 //
-import SwiftUI
+
 import Observation
-import UIKit
+import SwiftUI
 
-/// Maneges tab-based navigation stacks and modal sheet presentation across the app.
+/// Manages tab-based navigation stacks and modal sheet presentation across the app.
 ///
-/// `Coordinator` maintains an independent `NavigationPath` for each tab defined in ``TabModel``.
-/// Navigation actions such as ``push(_:)`` and  ``pop()`` automatically target the stack
+/// `Coordinator` maintains an independent `NavigationPath` for each tab defined in ``TabModel``,
+/// pushing ``AppRoute`` destinations and presenting ``AppSheetRoute`` modals without holding
+/// view-specific state, launch state, or UIKit presentation code.
 ///
-///  - Important: Isolated to `@MainActor` because it drives SwiftUI  navigation state.
-
+/// - Important: Isolated to `@MainActor` because it drives SwiftUI navigation state.
 @Observable
 @MainActor
-final class Coordinator: CoordinatorProtocol {
+final class Coordinator {
 
-    //MARK: - Navigation paths
-    
-    /// The navigation stack for Trip tab.
+    // MARK: - Navigation paths
+
+    /// The navigation stack for the Trips tab.
     var tripPath = NavigationPath()
-    
-    /// The navigation stack for Luggage tab.
+
+    /// The navigation stack for the Luggages tab.
     var luggagePath = NavigationPath()
-    
-    /// The navigation stack for Search tab.
+
+    /// The navigation stack for the Search tab.
     var searchPath = NavigationPath()
 
-    var sheet: AppRouter?
+    /// The modal route currently presented as a sheet, or `nil` when no sheet is shown.
+    var sheet: AppSheetRoute?
 
-    /// The current selected tab in the root `TabView`.
+    /// The currently selected tab in the root `TabView`.
     var currentTab: TabModel = .trip
 
-    /// Text typed in the search bar.
-    var searchText = ""
-    var isSearchPresented = false
-    var isShowingSplash = true
-
-    /// The active `NavigationPath` corresponding to ``currentTab``
+    /// The active `NavigationPath` corresponding to ``currentTab``.
     ///
     /// Reading or mutating this property forwards directly to ``tripPath``,
     /// ``luggagePath``, or ``searchPath`` depending on the selected tab.
     var path: NavigationPath {
-
         get {
             switch currentTab {
             case .trip:
                 return tripPath
-
             case .luggage:
                 return luggagePath
-
             case .search:
                 return searchPath
             }
         }
-
         set {
             switch currentTab {
             case .trip:
                 tripPath = newValue
-
             case .luggage:
                 luggagePath = newValue
-
             case .search:
                 searchPath = newValue
             }
         }
     }
 
-    //MARK: - Navigation Methods
+    // MARK: - Navigation methods
 
-    
-    func push(_ route: AppRouter) {
-
+    /// Appends a destination route onto the active tab's navigation stack.
+    ///
+    /// - Parameter route: The ``AppRoute`` destination to push.
+    func push(_ route: AppRoute) {
         switch currentTab {
-
         case .trip:
             tripPath.append(route)
-
         case .luggage:
             luggagePath.append(route)
-
         case .search:
             searchPath.append(route)
         }
     }
-    
-    
+
+    /// Removes the top element from the active tab's navigation stack.
+    ///
+    /// Does nothing when the active stack is already at its root.
     func pop() {
-
         switch currentTab {
-
         case .trip:
             if !tripPath.isEmpty {
                 tripPath.removeLast()
             }
-
         case .luggage:
             if !luggagePath.isEmpty {
                 luggagePath.removeLast()
             }
-
         case .search:
             if !searchPath.isEmpty {
                 searchPath.removeLast()
@@ -113,87 +99,60 @@ final class Coordinator: CoordinatorProtocol {
         }
     }
 
-    /// Removes multiples elements from the active tab's navigation stack
+    /// Removes multiple elements from the active tab's navigation stack.
     ///
-    /// - Parameter count: The number of views will be remove. Value less than or equal to `0` are ignored.
+    /// - Parameter count: The number of destinations to remove. Values less than or equal to `0` are ignored.
     /// - Note: If `count` exceeds the current stack depth, the stack safely stops at its root.
     func pop(count: Int) {
-
         guard count > 0 else { return }
-
         for _ in 0..<count {
             pop()
         }
     }
-    
-   
+
+    /// Resets the active tab's navigation stack back to its root screen.
     func popToRoot() {
-
         switch currentTab {
-
         case .trip:
             tripPath = NavigationPath()
-
         case .luggage:
             luggagePath = NavigationPath()
-
         case .search:
             searchPath = NavigationPath()
         }
     }
 
-    // MARK: Fluxos de navegação usados pelo checklist
+    // MARK: - Domain navigation flows
 
-    /// Depois de gerar a lista, troca a tela de formulário pelo checklist numa única atualização
-    /// (limpar e dar push em sequência causa corrida no `NavigationStack`).
+    /// Replaces the trip planning screen with the trip checklist in a single stack update.
+    ///
+    /// - Parameter id: Identifier of the trip to display.
     func showTripDetails(_ id: UUID) {
         currentTab = .trip
         pop()
         push(.tripDetails(id))
     }
 
-    /// Navega diretamente para os detalhes da viagem ao tocar em uma notificação local.
+    /// Navigates directly to a trip's checklist when the user taps a local notification.
     ///
-    /// - Parameter id: Identificador único da viagem associada à notificação.
+    /// - Parameter id: Unique identifier of the trip associated with the notification.
     func openTripFromNotification(_ id: UUID) {
-        isShowingSplash = false
         sheet = nil
         currentTab = .trip
         tripPath = NavigationPath()
-        tripPath.append(AppRouter.tripDetails(id))
+        tripPath.append(AppRoute.tripDetails(id))
     }
 
-    /// Alerta de confirmação "Terminou de arrumar suas malas?" (lista de ida).
-    func confirmFinishPacking(onBackToList: @escaping @MainActor () -> Void,
-                              onFinish: @escaping @MainActor () -> Void) {
-        let alert = UIAlertController(
-            title: "Terminou de arrumar suas malas?",
-            message: "Ao confirmar, sua lista de ida será fechada e não poderá mais ser editada. Você ainda poderá adicionar itens à lista de volta.",
-            preferredStyle: .alert
-        )
-        alert.addAction(UIAlertAction(title: "Voltar à lista", style: .cancel) { _ in onBackToList() })
-        let finish = UIAlertAction(title: "Finalizar", style: .default) { _ in onFinish() }
-        alert.addAction(finish)
-        alert.preferredAction = finish
+    // MARK: - Sheets
 
-        let scene = UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .first { $0.activationState == .foregroundActive }
-        var presenter = scene?.windows.first(where: \.isKeyWindow)?.rootViewController
-        while let presented = presenter?.presentedViewController { presenter = presented }
-        presenter?.present(alert, animated: true)
-    }
-
-    func finishSplash() { isShowingSplash = false }
-
-    //MARK: - Sheets
-
-    
-    func presentSheet(_ route: AppRouter) {
+    /// Presents a modal route as a sheet.
+    ///
+    /// - Parameter route: The ``AppSheetRoute`` destination to display.
+    func presentSheet(_ route: AppSheetRoute) {
         sheet = route
     }
-    
-   
+
+    /// Dismisses the currently presented sheet, if any.
     func dismissSheet() {
         sheet = nil
     }

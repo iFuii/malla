@@ -11,8 +11,8 @@ import Observation
 /// View model for the luggage items screen: listing, creation, quantity/check updates,
 /// batch selection, deletion, and alert state.
 ///
-/// It depends exclusively on the trip item input boundaries (``GetTripItenBoundary``,
-/// ``CreateItemInputBoundary``, ``DeleteTripItemBoundary``, ``UpdateTripItemQuantityInputBoundary``,
+/// It depends exclusively on the trip item input boundaries (``GetTripItemInputBoundary``,
+/// ``CreateItemInputBoundary``, ``DeleteTripItemInputBoundary``, ``UpdateTripItemQuantityInputBoundary``,
 /// and ``UpdateTripItemCheckedInputBoundary``), so it knows nothing about SwiftData or
 /// repositories. Domain failures are reported through ``ItemsUseCaseError`` and translated into
 /// user-facing messages here.
@@ -31,9 +31,9 @@ final class TripItemListViewModel {
 
     // MARK: - Dependencies
 
-    private let getUseCase: any GetTripItenBoundary
+    private let getUseCase: any GetTripItemInputBoundary
     private let createUseCase: (any CreateItemInputBoundary)?
-    private let deleteUseCase: any DeleteTripItemBoundary
+    private let deleteUseCase: any DeleteTripItemInputBoundary
     private let updateQuantityUseCase: (any UpdateTripItemQuantityInputBoundary)?
     private let updateCheckedUseCase: (any UpdateTripItemCheckedInputBoundary)?
     private let getLuggageUseCase: (any GetLuggageInputBoundary)?
@@ -88,9 +88,9 @@ final class TripItemListViewModel {
     ///   - updateChecked: Optional use case that checks or unchecks an item.
     init(
         luggage: Luggage,
-        get: any GetTripItenBoundary,
+        get: any GetTripItemInputBoundary,
         create: (any CreateItemInputBoundary)? = nil,
-        delete: any DeleteTripItemBoundary,
+        delete: any DeleteTripItemInputBoundary,
         updateQuantity: (any UpdateTripItemQuantityInputBoundary)? = nil,
         updateChecked: (any UpdateTripItemCheckedInputBoundary)? = nil
     ) {
@@ -119,9 +119,9 @@ final class TripItemListViewModel {
     init(
         luggageID: UUID,
         getLuggage: any GetLuggageInputBoundary,
-        get: any GetTripItenBoundary,
+        get: any GetTripItemInputBoundary,
         create: (any CreateItemInputBoundary)? = nil,
-        delete: any DeleteTripItemBoundary,
+        delete: any DeleteTripItemInputBoundary,
         updateQuantity: (any UpdateTripItemQuantityInputBoundary)? = nil,
         updateChecked: (any UpdateTripItemCheckedInputBoundary)? = nil
     ) {
@@ -395,7 +395,7 @@ final class TripItemListViewModel {
 
         resetAlerts()
         do {
-            try await deleteUseCase.deleteTripItem(itemIds: ids, luggege: targetLuggageID)
+            try await deleteUseCase.deleteTripItem(itemIds: ids, luggage: targetLuggageID)
             items = (items ?? []).filter { !ids.contains($0.id) }
             selection.subtract(ids)
             successMessage = ids.count > 1

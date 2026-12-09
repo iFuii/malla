@@ -329,7 +329,7 @@ struct PlanTripViewModelFlowTests {
         try await luggageRepo.add(registeredBag)
 
         let createItemUseCase = CreateItemUseCase(repository: tripItemsRepo)
-        let getTripItemsUseCase = GetTripItenUseCase(tripItemsRepository: tripItemsRepo)
+        let getTripItemsUseCase = GetTripItemUseCase(tripItemsRepository: tripItemsRepo)
         let deleteTripItemUseCase = DeleteTripItemUseCase(repository: tripItemsRepo)
         let updateQuantityUseCase = UpdateTripItemQuantityUseCase(repository: tripItemsRepo)
         let updateCheckedUseCase = UpdateTripItemCheckedUseCase(repository: tripItemsRepo)

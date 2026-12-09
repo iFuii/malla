@@ -97,10 +97,10 @@ struct LuggageListView: View {
         .preferredColorScheme(.light)
         .environment(\.colorScheme, .light)
         .task { await viewModel.load() }
-        .alert("Tudo certo", isPresented: $state.showSucessAlert) {
+        .alert("Tudo certo", isPresented: $state.showSuccessAlert) {
             Button("OK", role: .cancel) { }
         } message: {
-            Text(viewModel.sucessAlertMessage)
+            Text(viewModel.successAlertMessage)
         }
         .alert("Algo deu errado", isPresented: $state.showErrorAlert) {
             Button("OK", role: .cancel) { }

@@ -8,8 +8,8 @@ import Observation
 
 /// View model for managing a luggage assigned to a trip (loading, creating, updating, and deleting).
 ///
-/// It depends exclusively on the trip luggage input boundaries (``CreateTripLuggageBoundary``,
-/// ``UpdateTripLuggageInputBoundary``, ``DeleteTripLuggageBoundary``, and
+/// It depends exclusively on the trip luggage input boundaries (``CreateTripLuggageInputBoundary``,
+/// ``UpdateTripLuggageInputBoundary``, ``DeleteTripLuggageInputBoundary``, and
 /// ``GetTripLuggageInputBoundary``), so it has no direct knowledge of repositories, SwiftData,
 /// or SwiftUI. Domain errors from ``TripLuggageUseCaseError`` are handled internally and translated
 /// into user-facing alert messages.
@@ -29,13 +29,13 @@ final class TripLuggageViewModel {
 
     // MARK: Dependencies
 
-    private let createUseCase: any CreateTripLuggageBoundary
+    private let createUseCase: any CreateTripLuggageInputBoundary
     private let updateUseCase: any UpdateTripLuggageInputBoundary
-    private let deleteUseCase: any DeleteTripLuggageBoundary
+    private let deleteUseCase: any DeleteTripLuggageInputBoundary
     private let getUseCase: any GetTripLuggageInputBoundary
-    private let getTripsUseCase: (any GetTripInputBoudary)?
+    private let getTripsUseCase: (any GetTripInputBoundary)?
     private let luggageID: UUID?
-    private let tripID: UUID?
+    private let requestedTripID: UUID?
 
     // MARK: Editable & loaded state
 
@@ -43,10 +43,10 @@ final class TripLuggageViewModel {
     var name: String
     /// The selected luggage capacity in liters.
     var litersTotal: LitersModel
-    /// The trip associated with this luggage.
-    var trip: TripModel?
-    /// The items currently assigned to this trip luggage.
-    var items: [TripItemModel]
+    /// Identifier of the trip associated with this luggage.
+    var tripID: UUID?
+    /// The domain items currently assigned to this trip luggage.
+    var items: [Items]
     /// Draft name typed by the user to append a new item to ``items``.
     var newItemName: String = ""
 
@@ -86,17 +86,16 @@ final class TripLuggageViewModel {
     ///     loading lazily by `luggageID`.
     ///   - luggageID: Identifier of a trip luggage to load with ``load()`` when `existingLuggage`
     ///     is not yet available.
-    ///   - trip: Default trip to associate when creating a new trip luggage.
-    ///   - tripID: Identifier of the trip to load with ``load()`` when `trip` is not yet available.
+    ///   - tripID: Identifier of the trip associated with a newly created luggage. When `getTrips`
+    ///     is provided, ``load()`` validates that the trip exists before enabling the form.
     init(
-        create: any CreateTripLuggageBoundary,
+        create: any CreateTripLuggageInputBoundary,
         update: any UpdateTripLuggageInputBoundary,
-        delete: any DeleteTripLuggageBoundary,
+        delete: any DeleteTripLuggageInputBoundary,
         get: any GetTripLuggageInputBoundary,
-        getTrips: (any GetTripInputBoudary)? = nil,
+        getTrips: (any GetTripInputBoundary)? = nil,
         existingLuggage: TripLuggage? = nil,
         luggageID: UUID? = nil,
-        trip: TripModel? = nil,
         tripID: UUID? = nil
     ) {
         self.createUseCase = create
@@ -106,15 +105,15 @@ final class TripLuggageViewModel {
         self.getTripsUseCase = getTrips
         self.tripLuggage = existingLuggage
         self.luggageID = luggageID ?? existingLuggage?.id
-        self.tripID = tripID
+        self.requestedTripID = tripID
 
         self.name = existingLuggage?.name ?? ""
         self.litersTotal = existingLuggage?.litersTotal ?? .l
-        self.trip = existingLuggage?.trip ?? trip
+        self.tripID = existingLuggage?.tripID ?? (getTrips == nil ? tripID : nil)
         self.items = existingLuggage?.items ?? []
 
         let needsLuggageLoad = luggageID != nil && existingLuggage == nil
-        let needsTripLoad = luggageID == nil && existingLuggage == nil && trip == nil && tripID != nil
+        let needsTripLoad = luggageID == nil && existingLuggage == nil && getTrips != nil && tripID != nil
         self.state = (needsLuggageLoad || needsTripLoad) ? .loading : .ready
     }
 
@@ -139,7 +138,7 @@ final class TripLuggageViewModel {
     /// Whether the current form values satisfy all domain prerequisites for submission.
     var isValid: Bool {
         let hasName = !trimmedName.isEmpty
-        let hasTrip = trip != nil
+        let hasTrip = tripID != nil
         let hasValidItems = isEditing || !items.isEmpty
         return hasName && hasTrip && hasValidItems
     }
@@ -216,7 +215,7 @@ final class TripLuggageViewModel {
             return
         }
 
-        guard let targetTripID = tripID, trip == nil else { return }
+        guard let targetTripID = requestedTripID, tripID == nil else { return }
         resetAlerts()
         state = .loading
 
@@ -226,20 +225,7 @@ final class TripLuggageViewModel {
                 state = .notFound
                 return
             }
-            trip = TripModel(
-                id: foundTrip.id,
-                name: foundTrip.name,
-                date: foundTrip.date,
-                UFPicture: foundTrip.ufPicture,
-                type: foundTrip.type,
-                luggage: foundTrip.luggageIDs,
-                duration: foundTrip.duration,
-                recurrence: foundTrip.recurrence,
-                ufOrigin: foundTrip.ufOrigin,
-                ufDestination: foundTrip.ufDestination,
-                origin: foundTrip.origin,
-                destination: foundTrip.destination
-            )
+            tripID = foundTrip.id
             state = .ready
         } catch {
             state = .notFound
@@ -261,15 +247,15 @@ final class TripLuggageViewModel {
         defer { isSaving = false }
         resetAlerts()
 
-        guard let currentTrip = trip else {
+        guard let currentTripID = tripID else {
             show(TripLuggageUseCaseError.emptyTrip)
             return false
         }
 
         if let id = tripLuggage?.id ?? luggageID {
-            return await performUpdate(id: id, trip: currentTrip)
+            return await performUpdate(id: id, tripID: currentTripID)
         }
-        return await performCreate(trip: currentTrip)
+        return await performCreate(tripID: currentTripID)
     }
 
     /// Deletes the current trip luggage and clears local state on success.
@@ -291,7 +277,7 @@ final class TripLuggageViewModel {
         }
 
         do {
-            try await deleteUseCase.delete(DeleteTripLugageRequeste(ids: [id]))
+            try await deleteUseCase.delete(DeleteTripLuggageRequest(ids: [id]))
             tripLuggage = nil
             items = []
             successMessage = "Bagagem da viagem excluída com sucesso."
@@ -309,14 +295,23 @@ final class TripLuggageViewModel {
     func commitNewItem() {
         let cleanName = newItemName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanName.isEmpty else { return }
-        addItem(TripItemModel(id: UUID(), name: cleanName))
+        addItem(
+            Items(
+                id: UUID(),
+                name: cleanName,
+                quantity: 1,
+                isEssencial: false,
+                isCustom: true,
+                luggageID: tripLuggage?.id ?? luggageID
+            )
+        )
         newItemName = ""
     }
 
     /// Appends an item to ``items`` if an item with the same identifier is not already present.
     ///
-    /// - Parameter item: Item to associate with this trip luggage.
-    func addItem(_ item: TripItemModel) {
+    /// - Parameter item: Domain item to associate with this trip luggage.
+    func addItem(_ item: Items) {
         guard !items.contains(where: { $0.id == item.id }) else { return }
         items.append(item)
     }
@@ -330,23 +325,23 @@ final class TripLuggageViewModel {
 
     // MARK: Private helpers
 
-    private func performCreate(trip: TripModel) async -> Bool {
+    private func performCreate(tripID: UUID) async -> Bool {
         let newID = UUID()
-        let request = CreateTripLugageRequeste(
+        let request = CreateTripLuggageRequest(
             id: newID,
             name: trimmedName,
             litersTotal: litersTotal,
-            trip: trip,
+            tripID: tripID,
             items: items
         )
 
         do {
             let response = try await createUseCase.create(request)
             let created = TripLuggage(
-                id: newID,
+                id: response.id,
                 name: response.name,
                 litersTotal: response.litersTotal,
-                trip: response.trip,
+                tripID: response.tripID,
                 items: response.items
             )
             apply(created)
@@ -359,12 +354,12 @@ final class TripLuggageViewModel {
         }
     }
 
-    private func performUpdate(id: UUID, trip: TripModel) async -> Bool {
+    private func performUpdate(id: UUID, tripID: UUID) async -> Bool {
         let request = UpdateTripLuggageRequest(
             id: id,
             name: trimmedName,
             litersTotal: litersTotal,
-            trip: trip,
+            tripID: tripID,
             items: items
         )
 
@@ -374,7 +369,7 @@ final class TripLuggageViewModel {
                 id: response.id,
                 name: response.name,
                 litersTotal: response.litersTotal,
-                trip: response.trip,
+                tripID: response.tripID,
                 items: response.items
             )
             apply(updated)
@@ -391,7 +386,7 @@ final class TripLuggageViewModel {
         tripLuggage = luggage
         name = luggage.name
         litersTotal = luggage.litersTotal
-        trip = luggage.trip
+        tripID = luggage.tripID
         items = luggage.items
     }
 

@@ -8,12 +8,10 @@
 import Foundation
 import SwiftData
 
-/// Dependências concretas do app (camada Frameworks & Drivers entrando pela Composition Root).
+/// Concrete platform dependencies entering the app through the Composition Root.
 ///
-/// [ALTERADO] Antes só tinha `tripRepository` apontando para `EmptyTripRepository` (TODO). Agora usa
-/// os repositórios SwiftData reais do Júlio (viagem, lembrete) e do Leonardo (bagagem), todos
-/// criados a partir do MESMO `ModelContainer` do app.
-/// `EmptyTripRepository` continua no projeto para previews/testes.
+/// Groups the SwiftData-backed repositories and external services constructed from the shared
+/// `ModelContainer` so ``AppViewFactory`` can wire use cases without exposing framework details.
 struct AppDependencies {
 
     let tripRepository: any TripRepository

@@ -13,7 +13,7 @@ enum SpyError: Error {
 }
 
 @MainActor
-final class SpyGetTripUseCase: GetTripInputBoudary {
+final class SpyGetTripUseCase: GetTripInputBoundary {
     var trips: [Trip]
     var error: (any Error)?
     private(set) var callCount = 0
@@ -54,7 +54,7 @@ final class SpyUpdateTripUseCase: UpdateTripInputBoundary {
 
 /// Removes the trip from the paired `SpyGetTripUseCase`, so a reload reflects the deletion.
 @MainActor
-final class SpyDeleteTripUseCase: DeleteTripInputBoudary {
+final class SpyDeleteTripUseCase: DeleteTripInputBoundary {
     var error: (any Error)?
     private(set) var deletedIDs: [UUID] = []
     private let source: SpyGetTripUseCase
@@ -129,7 +129,7 @@ final class SpyGetCitiesUseCase: GetCitiesInputBoundary {
 }
 
 @MainActor
-final class SpyGetTripItemsUseCase: GetTripItenBoundary {
+final class SpyGetTripItemsUseCase: GetTripItemInputBoundary {
     var items: [Items]
     var error: (any Error)?
     private(set) var calls: [(luggages: [UUID], isReturn: Bool)] = []
@@ -186,7 +186,7 @@ final class SpyCreateTripItemUseCase: CreateItemInputBoundary {
 }
 
 @MainActor
-final class SpyDeleteTripItemUseCase: DeleteTripItemBoundary {
+final class SpyDeleteTripItemUseCase: DeleteTripItemInputBoundary {
     var error: (any Error)?
     private(set) var calls: [(itemIDs: [UUID], luggageID: UUID)] = []
     private let source: SpyGetTripItemsUseCase?
@@ -195,8 +195,8 @@ final class SpyDeleteTripItemUseCase: DeleteTripItemBoundary {
         self.source = source
     }
 
-    func deleteTripItem(itemIds: [UUID], luggege: UUID) async throws {
-        calls.append((itemIds, luggege))
+    func deleteTripItem(itemIds: [UUID], luggage: UUID) async throws {
+        calls.append((itemIds, luggage))
         if let error { throw error }
         source?.items.removeAll { itemIds.contains($0.id) }
     }

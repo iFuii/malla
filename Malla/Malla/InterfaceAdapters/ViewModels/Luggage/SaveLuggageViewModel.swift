@@ -24,8 +24,9 @@ import Observation
 /// While a save is in progress ``isSaving`` is `true`, ``canSubmit`` becomes `false` so the
 /// view disables the submit button, and a second call is ignored. This prevents repeated taps
 /// from creating duplicate luggage.
+@MainActor
 @Observable
-class SaveLuggageViewModel {
+final class SaveLuggageViewModel {
 
     private let update: any UpdateLuggageInputBoundary
     private let create: any CreateLuggageInputBoundary
@@ -49,9 +50,9 @@ class SaveLuggageViewModel {
     /// Whether the error alert is visible.
     var showError: Bool = false
     /// Message shown by the success alert.
-    var sucessMessage: String = ""
+    var successMessage: String = ""
     /// Whether the success alert is visible.
-    var showSucess: Bool = false
+    var showSuccess: Bool = false
     /// Whether a save is currently in progress.
     private(set) var isSaving: Bool = false
 
@@ -143,7 +144,7 @@ class SaveLuggageViewModel {
     ///
     /// Reads ``name``, ``liters``, ``type``, and ``occupation`` directly from this view model,
     /// sanitizing ``name`` (`.onlyText`) and ``occupation`` (`.onlyNumbers`) before calling the
-    /// use case. On success it sets ``sucessMessage`` and ``showSucess``; on failure it sets
+    /// use case. On success it sets ``successMessage`` and ``showSuccess``; on failure it sets
     /// ``errorMessage`` and ``showError``. A call made while ``isSaving`` is `true` is ignored.
     ///
     /// - Returns: `true` if the luggage was saved.
@@ -170,8 +171,8 @@ class SaveLuggageViewModel {
                                                occupation: correctOccupation, type: type)
             _ = try await create.createLuggage(luggage: luggage)
 
-            sucessMessage = "Bagagem criada com sucesso"
-            showSucess = true
+            successMessage = "Bagagem criada com sucesso"
+            showSuccess = true
             return true
         } catch {
             show(error)
@@ -192,8 +193,8 @@ class SaveLuggageViewModel {
                                                occupation: correctOccupation, type: type)
             _ = try await update.updateLuggage(luggage: luggage)
 
-            sucessMessage = "Bagagem atualizada com sucesso"
-            showSucess = true
+            successMessage = "Bagagem atualizada com sucesso"
+            showSuccess = true
             return true
         } catch {
             show(error)
@@ -206,8 +207,8 @@ class SaveLuggageViewModel {
     private func resetAlerts() {
         errorMessage = ""
         showError = false
-        sucessMessage = ""
-        showSucess = false
+        successMessage = ""
+        showSuccess = false
     }
 
     private func show(_ error: any Error) {

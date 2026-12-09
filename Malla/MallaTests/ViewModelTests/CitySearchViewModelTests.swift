@@ -73,4 +73,27 @@ struct CitySearchViewModelTests {
         #expect(viewModel.results.isEmpty)
         #expect(viewModel.errorMessage == nil)
     }
+
+    @Test("It should support preloaded cities and immediate clearQuery reset")
+    func preloadedAndClearQuery() async throws {
+        let viewModel = CitySearchViewModel(
+            getCities: SpyGetCitiesUseCase(),
+            preloadedCities: cities
+        )
+
+        #expect(viewModel.hasLoadedCities)
+        #expect(viewModel.results == cities)
+
+        viewModel.query = "  camp  "
+        #expect(viewModel.hasQuery)
+        #expect(viewModel.trimmedQuery == "camp")
+
+        let filtered = try await waitUntil { viewModel.results.map(\.id) == [3] }
+        #expect(filtered)
+
+        viewModel.clearQuery()
+        #expect(viewModel.query.isEmpty)
+        #expect(viewModel.hasQuery == false)
+        #expect(viewModel.results == cities)
+    }
 }
