@@ -106,6 +106,41 @@ struct UseCaseTripItensTests {
         #expect(repository.createdItems.count == 1)
     }
 
+    @Test("It should create both essential and non-essential custom items with matching flags")
+    func createsEssentialAndNonEssentialCustomItems() async throws {
+        let (sut, repository) = makeSUT()
+        let luggageID = UUID()
+
+        let essentialResponse = try await sut.execute(
+            makeRequest(
+                name: "Remédio",
+                quantity: 1,
+                size: nil,
+                isEssencial: true,
+                isCustom: true,
+                luggageID: luggageID
+            )
+        )
+        let regularResponse = try await sut.execute(
+            makeRequest(
+                name: "Guarda-chuva",
+                quantity: 2,
+                size: nil,
+                isEssencial: false,
+                isCustom: true,
+                luggageID: luggageID
+            )
+        )
+
+        #expect(essentialResponse.isEssencial == true)
+        #expect(regularResponse.isEssencial == false)
+        #expect(repository.createdItems.count == 2)
+        #expect(repository.createdItems[0].isEssencial == true)
+        #expect(repository.createdItems[0].isCustom == true)
+        #expect(repository.createdItems[1].isEssencial == false)
+        #expect(repository.createdItems[1].isCustom == true)
+    }
+
     @Test("It should throw emptyName when name is empty and not call repository")
     func emptyName() async {
         let (sut, repository) = makeSUT()

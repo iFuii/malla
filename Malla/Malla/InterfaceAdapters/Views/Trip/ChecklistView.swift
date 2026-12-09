@@ -123,8 +123,9 @@ struct ChecklistView: View {
             BottomBar {
                 if isEditing {
                     PrimaryButton("Salvar alterações", isWide: true) {
-                        commitDraft()
                         Task {
+                            await commitDraftAsync()
+                            guard viewModel.errorMessage == nil else { return }
                             if await viewModel.saveAndFinishEditing() {
                                 withAnimation(.snappy) { isEditing = false }
                             }
@@ -207,7 +208,13 @@ struct ChecklistView: View {
         if draftEssential == essential {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 12) {
-                    Image(systemName: "plus.circle.fill").font(.system(size: 22)).foregroundStyle(MallaTheme.add)
+                    Button { commitDraft() } label: {
+                        Image(systemName: "plus.circle.fill")
+                            .font(.system(size: 22))
+                            .foregroundStyle(MallaTheme.add)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Confirmar novo item")
                     TextField("", text: $newName, prompt: Text("Nome do item")
                         .foregroundColor(essential ? .white.opacity(0.6) : MallaTheme.textSecondary.opacity(0.7)))
                         .font(.jakarta(14)).foregroundStyle(essential ? Color.white : MallaTheme.primary)
@@ -310,10 +317,14 @@ struct ChecklistView: View {
     }
 
     private func commitDraft() {
+        Task { await commitDraftAsync() }
+    }
+
+    private func commitDraftAsync() async {
         guard let essential = draftEssential else { return }
         let value = newName
         newName = ""
         draftEssential = nil
-        Task { await viewModel.addItem(name: value, essential: essential) }
+        await viewModel.addItem(name: value, essential: essential)
     }
 }

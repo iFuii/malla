@@ -16,7 +16,9 @@ final class TripItemMock {
         let schema = Schema([
             TripItemModel.self,
             TripLuggageModel.self,
-            TripModel.self
+            LuggageModel.self,
+            TripModel.self,
+            ReminderModel.self
         ])
         let configuration = ModelConfiguration(isStoredInMemoryOnly: true)
         let container = try ModelContainer(for: schema, configurations: [configuration])
@@ -57,6 +59,25 @@ final class TripItemMock {
             litersTotal: .s,
             trip: trip,
             itens: []
+        )
+        container.mainContext.insert(model)
+        try container.mainContext.save()
+        return model.id
+    }
+
+    @MainActor
+    @discardableResult
+    func seedRegisteredLuggage(
+        in container: ModelContainer,
+        name: String = "Mala Registrada",
+        liters: LitersModel = .m
+    ) throws -> UUID {
+        let model = LuggageModel(
+            id: UUID(),
+            name: name,
+            liters: liters,
+            occupation: 0,
+            type: .rodinhas
         )
         container.mainContext.insert(model)
         try container.mainContext.save()

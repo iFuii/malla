@@ -152,16 +152,59 @@ struct ChecklistViewModelTests {
     func addItem() async {
         let sut = await makeLoadedSUT()
 
-        await sut.viewModel.addItem(name: "   ", essential: false)
+        let blankResult = await sut.viewModel.addItem(name: "   ", essential: false)
+        #expect(blankResult == false)
         #expect(sut.createItem.requests.isEmpty)
 
-        await sut.viewModel.addItem(name: "  Charger ", essential: false)
+        let addedNonEssential = await sut.viewModel.addItem(name: "  Charger ", essential: false)
+        let addedEssential = await sut.viewModel.addItem(name: "  Passaporte ", essential: true)
 
-        let added = sut.viewModel.items(essential: false).first
-        #expect(added?.name == "Charger")
-        #expect(added?.luggageID == sut.first.id)
-        #expect(added?.isCustom == true)
-        #expect(sut.createItem.requests.count == 1)
+        #expect(addedNonEssential)
+        #expect(addedEssential)
+        #expect(sut.viewModel.errorMessage == nil)
+
+        let regular = sut.viewModel.items(essential: false).first(where: { $0.name == "Charger" })
+        #expect(regular?.luggageID == sut.first.id)
+        #expect(regular?.isCustom == true)
+        #expect(regular?.isEssencial == false)
+
+        let essential = sut.viewModel.items(essential: true).first(where: { $0.name == "Passaporte" })
+        #expect(essential?.luggageID == sut.first.id)
+        #expect(essential?.isCustom == true)
+        #expect(essential?.isEssencial == true)
+        #expect(sut.createItem.requests.count == 2)
+    }
+
+    @Test("It should surface an error when adding an item fails or when no luggage is available")
+    func addItemReportsErrorsWithoutFailingSilently() async {
+        let sut = await makeLoadedSUT()
+        sut.createItem.error = ItemsUseCaseError.notFound
+
+        let failedCreate = await sut.viewModel.addItem(name: "Escova", essential: true)
+        #expect(failedCreate == false)
+        #expect(sut.viewModel.errorMessage == "Não foi possível adicionar o item.")
+
+        sut.createItem.error = nil
+        sut.luggage.luggage = []
+        await sut.viewModel.loadLuggage()
+
+        let missingBag = await sut.viewModel.addItem(name: "Casaco", essential: false)
+        #expect(missingBag == false)
+        #expect(sut.viewModel.errorMessage == "Selecione uma bagagem para adicionar itens.")
+    }
+
+    @Test("It should reflect day-based generated quantities in progress while excluding custom items")
+    func progressReflectsGeneratedQuantitiesAndIgnoresCustomItems() async {
+        let sut = await makeLoadedSUT()
+        let addedCustom = await sut.viewModel.addItem(name: "Lembrancinha", essential: false)
+        #expect(addedCustom)
+
+        let customItem = sut.viewModel.items(essential: false).first(where: { $0.name == "Lembrancinha" })!
+        await sut.viewModel.toggle(sut.shirts)   // 4 * 1.5L = 6.0L on 40L bag = 0.15
+        await sut.viewModel.toggle(customItem)   // custom item -> 0L
+
+        #expect(abs(sut.viewModel.progress - 0.15) < 0.0001)
+        #expect(sut.viewModel.hasCustomItemsInSelectedBag)
     }
 
     @Test("It should remove an item")
