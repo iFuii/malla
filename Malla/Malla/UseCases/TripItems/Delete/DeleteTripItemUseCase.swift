@@ -7,18 +7,28 @@
 
 import Foundation
 
-struct DeleteTripItemUseCase: DeleteTripItemBoundary{
+/// Deletes packing items from ``TripItemsRepository`` after verifying non-empty identifiers.
+struct DeleteTripItemUseCase: DeleteTripItemInputBoundary{
     private let repository: any TripItemsRepository
     
+    /// Creates the delete trip item use case.
+    ///
+    /// - Parameter repository: Trip items persistence boundary.
     init(repository: any TripItemsRepository) {
         self.repository = repository
     }
     
-    func deleteTripItem(itemIds: [UUID], luggege: UUID) async throws {
+    /// Deletes `itemIds` from the specified `luggage`.
+    ///
+    /// - Parameters:
+    ///   - itemIds: Identifiers of items to delete.
+    ///   - luggage: Identifier of the owning luggage.
+    /// - Throws: ``ItemsUseCaseError/emptyIds`` when `itemIds` is empty.
+    func deleteTripItem(itemIds: [UUID], luggage: UUID) async throws {
         guard !itemIds.isEmpty else {
             throw ItemsUseCaseError.emptyIds
         }
-        try await repository.delete(item: itemIds, luggage: luggege)
+        try await repository.delete(item: itemIds, luggage: luggage)
     }
     
 }

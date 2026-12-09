@@ -8,22 +8,22 @@
 import Foundation
 @preconcurrency import UserNotifications
 
-/// Delegate responsável por exibir notificações locais em primeiro plano e encaminhar toques
-/// em alertas para a navegação do app.
+/// Delegate responsible for displaying foreground local notifications and forwarding tapped
+/// alerts into app navigation.
 nonisolated final class LocalNotificationDelegate: NSObject, UNUserNotificationCenterDelegate, Sendable {
 
     private let onSelectTrip: @MainActor @Sendable (UUID) -> Void
 
-    /// Cria o delegate de notificações locais.
+    /// Creates the local notification delegate.
     ///
-    /// - Parameter onSelectTrip: Callback acionado na `@MainActor` quando o usuário toca em uma
-    ///   notificação vinculada a uma viagem.
+    /// - Parameter onSelectTrip: Main-actor callback invoked when the user taps a notification
+    ///   linked to a trip.
     init(onSelectTrip: @escaping @MainActor @Sendable (UUID) -> Void) {
         self.onSelectTrip = onSelectTrip
         super.init()
     }
 
-    /// Registra este delegate como o delegate ativo do `UNUserNotificationCenter.current()`.
+    /// Registers this instance as the active delegate of `UNUserNotificationCenter`.
     func register(in center: UNUserNotificationCenter = .current()) {
         center.delegate = self
     }

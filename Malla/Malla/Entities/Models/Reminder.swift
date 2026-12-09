@@ -7,8 +7,9 @@
 
 import Foundation
 
-/// [NOVO] Antecedência do alerta escolhida no formulário de viagem.
-/// O `rawValue` é o texto exibido e também o que é gravado em `ReminderModel.offsetRawValue`.
+/// Alert lead-time option chosen when configuring a trip reminder.
+///
+/// The `rawValue` is used both for display and for persistence in ``ReminderModel``.
 nonisolated enum TripReminderOffset: String, Codable, CaseIterable, Identifiable, Sendable {
     case none = "Nenhum"
     case atTime = "Na hora do evento"
@@ -24,7 +25,7 @@ nonisolated enum TripReminderOffset: String, Codable, CaseIterable, Identifiable
 
     var id: String { rawValue }
 
-    /// Minutos de antecedência (`nil` = sem alerta).
+    /// Lead time in minutes before the event, or `nil` when no alert is scheduled.
     var minutes: Int? {
         switch self {
         case .none: return nil
@@ -42,11 +43,7 @@ nonisolated enum TripReminderOffset: String, Codable, CaseIterable, Identifiable
     }
 }
 
-/// [ALTERADO] Base do Júlio. Mudanças:
-/// - `Equatable, Sendable`: `Trip` agora carrega `[Reminder]` e precisa ser `Equatable`/`Sendable`.
-/// - `offset` (opcional, default `nil`): antecedência do alerta. É opcional e vem por último no
-///   `init` com default, então os testes do Monge/Júlio (`Reminder(id:date:time:title:...)`)
-///   continuam compilando sem alteração.
+/// Pure domain entity representing a reminder scheduled for a trip.
 nonisolated struct Reminder: Identifiable, Equatable, Sendable {
     var id: UUID
     var date: Date

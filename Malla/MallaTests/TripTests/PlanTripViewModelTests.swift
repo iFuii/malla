@@ -7,12 +7,13 @@ import Foundation
 import Testing
 @testable import Malla
 
+/// Unit tests for ``PlanTripViewModel`` reminder scheduling, validation, and sanitization.
 @MainActor
 struct PlanTripViewModelTests {
 
     // MARK: - Mocks
 
-    private final class MockGetTripUseCase: GetTripInputBoudary {
+    private final class MockGetTripUseCase: GetTripInputBoundary {
         var trips: [Trip]
 
         init(trips: [Trip] = []) {

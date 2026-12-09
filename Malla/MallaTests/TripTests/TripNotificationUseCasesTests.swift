@@ -9,6 +9,7 @@ import Foundation
 import Testing
 @testable import Malla
 
+/// Unit tests verifying notification scheduling and cancellation across trip and reminder use cases.
 @MainActor
 struct TripNotificationUseCasesTests {
 
@@ -70,7 +71,7 @@ struct TripNotificationUseCasesTests {
 
         try await sut.createTrip(trip)
 
-        let savedTrips = await tripRepo.trips
+        let savedTrips = tripRepo.trips
         let authCalls = await scheduler.requestAuthorizationCallCount
         let scheduled = await scheduler.scheduledRecords
 
@@ -100,7 +101,7 @@ struct TripNotificationUseCasesTests {
 
         try await sut.createTrip(trip)
 
-        let savedTrips = await tripRepo.trips
+        let savedTrips = tripRepo.trips
         let scheduled = await scheduler.scheduledRecords
         #expect(savedTrips.count == 1)
         #expect(scheduled.isEmpty)
@@ -118,7 +119,7 @@ struct TripNotificationUseCasesTests {
         let oldKept = makeReminder(id: keptID, tripID: tripID, title: "Título antigo", offset: .oneDay)
         let removed = makeReminder(id: removedID, tripID: tripID, title: "Será removido", offset: .twoHours)
         let originalTrip = makeTrip(id: tripID, destination: "Recife", reminders: [oldKept, removed])
-        await tripRepo.setTrips([originalTrip])
+        tripRepo.setTrips([originalTrip])
 
         let updatedKept = makeReminder(id: keptID, tripID: tripID, title: "Título novo", daysFromNow: 6, offset: .twoDays)
         let newlyAdded = makeReminder(tripID: tripID, title: "Novo lembrete", daysFromNow: 7, offset: .oneHour)
@@ -143,11 +144,11 @@ struct TripNotificationUseCasesTests {
         let tripID = UUID()
         let reminder = makeReminder(tripID: tripID, title: "Carregar câmera")
         let trip = makeTrip(id: tripID, reminders: [reminder])
-        await tripRepo.setTrips([trip])
+        tripRepo.setTrips([trip])
 
         try await sut.deleteTrip(tripID: tripID)
 
-        let remainingTrips = await tripRepo.trips
+        let remainingTrips = tripRepo.trips
         let cancelledReminderIDs = await scheduler.cancelledReminderIDs
         let cancelledTripIDs = await scheduler.cancelledTripIDs
 

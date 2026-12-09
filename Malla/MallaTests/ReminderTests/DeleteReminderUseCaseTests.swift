@@ -7,6 +7,7 @@ import Foundation
 import Testing
 @testable import Malla
 
+/// Unit tests for ``DeleteReminderUseCase`` covering repository deletion and error propagation.
 struct DeleteReminderUseCaseTests {
     
     private func makeSUT() -> (

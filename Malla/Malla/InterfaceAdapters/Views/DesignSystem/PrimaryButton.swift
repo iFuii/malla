@@ -10,8 +10,10 @@
 
 import SwiftUI
 
+/// Pill-shaped call-to-action button supporting primary filled and secondary glass styles.
 struct PrimaryButton: View {
 
+    /// Visual style variant of a ``PrimaryButton``.
     enum Style {
         case primary
         case secondary
@@ -25,6 +27,14 @@ struct PrimaryButton: View {
 
     let action: () -> Void
 
+    /// Creates a primary or secondary design-system button.
+    ///
+    /// - Parameters:
+    ///   - title: Button label text.
+    ///   - style: Visual style (`.primary` or `.secondary`).
+    ///   - isWide: When `true`, expands horizontally to fill available width.
+    ///   - isEnabled: Controls interactivity and disabled opacity.
+    ///   - action: Closure invoked when the button is tapped.
     init(
         _ title: String,
         style: Style = .primary,

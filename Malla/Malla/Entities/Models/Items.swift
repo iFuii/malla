@@ -7,23 +7,47 @@
 
 import Foundation
 
-struct Items: Identifiable, Sendable, Equatable{
+/// Pure domain value representing a luggage item in the outbound or return checklist.
+nonisolated struct Items: Identifiable, Sendable, Equatable {
+
+    /// Unique identifier of the item.
     var id: UUID
+    /// Display name of the item.
     var name: String
+    /// Selected item quantity.
     var quantity: Int
+    /// Estimated unit volume in liters for catalog items, or `nil` when unknown.
     var size: Double?
+    /// Whether the item belongs to the essentials section of the checklist.
     var isEssencial: Bool
-    var trip: TripModel?
-    var luggage: TripLuggageModel?
-    
-    init(id: UUID = UUID(), name: String, quantity: Int, size: Double? = nil, isEssencial: Bool, trip: TripModel? = nil, luggage: TripLuggageModel? = nil) {
+    /// Whether the item is currently checked off in the checklist.
+    var isChecked: Bool
+    /// `false` for the outbound list; `true` for the return list.
+    var isReturn: Bool
+    /// `true` when manually added by the user (excluded from luggage occupation calculations).
+    var isCustom: Bool
+    /// Identifier of the luggage that owns this item.
+    var luggageID: UUID?
+
+    init(
+        id: UUID = UUID(),
+        name: String,
+        quantity: Int = 1,
+        size: Double? = nil,
+        isEssencial: Bool = false,
+        isChecked: Bool = false,
+        isReturn: Bool = false,
+        isCustom: Bool = false,
+        luggageID: UUID? = nil
+    ) {
         self.id = id
         self.name = name
         self.quantity = quantity
         self.size = size
         self.isEssencial = isEssencial
-        self.trip = trip
-        self.luggage = luggage
+        self.isChecked = isChecked
+        self.isReturn = isReturn
+        self.isCustom = isCustom
+        self.luggageID = luggageID
     }
-    
 }

@@ -7,13 +7,14 @@ import Foundation
 import Testing
 @testable import Malla
 
+/// Unit tests verifying custom-item informational captions and capacity formatting in ``ChecklistViewModel``.
 @Suite("Custom Item Informational Caption (#164)")
 @MainActor
 struct ChecklistCustomItemCaptionTests {
 
     // MARK: - Mocks
 
-    private final class MockGetTrips: GetTripInputBoudary {
+    private final class MockGetTrips: GetTripInputBoundary {
         var trips: [Trip]
         init(trips: [Trip]) { self.trips = trips }
         func getTrip() async throws -> [Trip] { trips }
@@ -36,7 +37,7 @@ struct ChecklistCustomItemCaptionTests {
 
     // MARK: - Helpers
 
-    private func makeTrip(luggageIDs: [UUID], items: [ChecklistItem]) -> Trip {
+    private func makeTrip(luggageIDs: [UUID]) -> Trip {
         Trip(
             name: "Florianópolis",
             date: Date.now,
@@ -47,8 +48,7 @@ struct ChecklistCustomItemCaptionTests {
             ufDestination: .sc,
             origin: "São Paulo",
             destination: "Florianópolis",
-            luggageIDs: luggageIDs,
-            items: items
+            luggageIDs: luggageIDs
         )
     }
 
@@ -57,14 +57,21 @@ struct ChecklistCustomItemCaptionTests {
     @Test("Manually added items are marked as custom and trigger informational captions")
     func addingCustomItemEnablesCaptions() async throws {
         let bag = Luggage(id: UUID(), name: "Mala M", liters: .m, occupation: 1.0)
-        let standardItem = ChecklistItem(name: "Camisetas", quantity: 3, isEssential: true, luggageID: bag.id)
-        let trip = makeTrip(luggageIDs: [bag.id], items: [standardItem])
+        let standardItem = Items(name: "Camisetas", quantity: 3, size: 1.5, isEssencial: true, isReturn: false, luggageID: bag.id)
+        let trip = makeTrip(luggageIDs: [bag.id])
+        let getItems = SpyGetTripItemsUseCase(items: [standardItem])
 
         let viewModel = ChecklistViewModel(
             tripID: trip.id,
             getTrips: MockGetTrips(trips: [trip]),
             updateTrip: MockUpdateTrip(),
-            getLuggage: MockGetLuggage(luggages: [bag])
+            getLuggage: MockGetLuggage(luggages: [bag]),
+            getTripItems: getItems,
+            createTripItem: SpyCreateTripItemUseCase(source: getItems),
+            deleteTripItem: SpyDeleteTripItemUseCase(source: getItems),
+            updateQuantity: SpyUpdateTripItemQuantityUseCase(source: getItems),
+            updateChecked: SpyUpdateTripItemCheckedUseCase(source: getItems),
+            closeOutboundItems: SpyCloseOutboundItemsUseCase(source: getItems)
         )
 
         await viewModel.load()
@@ -87,15 +94,22 @@ struct ChecklistCustomItemCaptionTests {
     func captionTracksSelectedLuggageAndRemoval() async throws {
         let bagA = Luggage(id: UUID(), name: "Mala A", liters: .s, occupation: 1.0)
         let bagB = Luggage(id: UUID(), name: "Mala B", liters: .m, occupation: 1.0)
-        let standardItemA = ChecklistItem(name: "Documento", quantity: 1, isEssential: true, luggageID: bagA.id)
-        let standardItemB = ChecklistItem(name: "Chinelo", quantity: 1, isEssential: false, luggageID: bagB.id)
-        let trip = makeTrip(luggageIDs: [bagA.id, bagB.id], items: [standardItemA, standardItemB])
+        let standardItemA = Items(name: "Documento", quantity: 1, size: 0.2, isEssencial: true, isReturn: false, luggageID: bagA.id)
+        let standardItemB = Items(name: "Chinelo", quantity: 1, size: 1.5, isEssencial: false, isReturn: false, luggageID: bagB.id)
+        let trip = makeTrip(luggageIDs: [bagA.id, bagB.id])
+        let getItems = SpyGetTripItemsUseCase(items: [standardItemA, standardItemB])
 
         let viewModel = ChecklistViewModel(
             tripID: trip.id,
             getTrips: MockGetTrips(trips: [trip]),
             updateTrip: MockUpdateTrip(),
-            getLuggage: MockGetLuggage(luggages: [bagA, bagB])
+            getLuggage: MockGetLuggage(luggages: [bagA, bagB]),
+            getTripItems: getItems,
+            createTripItem: SpyCreateTripItemUseCase(source: getItems),
+            deleteTripItem: SpyDeleteTripItemUseCase(source: getItems),
+            updateQuantity: SpyUpdateTripItemQuantityUseCase(source: getItems),
+            updateChecked: SpyUpdateTripItemCheckedUseCase(source: getItems),
+            closeOutboundItems: SpyCloseOutboundItemsUseCase(source: getItems)
         )
 
         await viewModel.load()

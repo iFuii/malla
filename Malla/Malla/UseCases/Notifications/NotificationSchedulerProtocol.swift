@@ -7,44 +7,42 @@
 
 import Foundation
 
-/// Porta da camada de Domínio/Aplicação para o agendamento e cancelamento de notificações locais.
+/// Domain/application output boundary for scheduling and cancelling local notifications.
 ///
-/// Desacopla os casos de uso de frameworks de sistema (`UserNotifications`), permitindo que a
-/// infraestrutura implemente o disparo real via `UNUserNotificationCenter` e os testes utilizem dublês.
+/// Decouples use cases from `UserNotifications`, allowing infrastructure to schedule alerts via
+/// `UNUserNotificationCenter` while unit tests inject deterministic doubles.
 nonisolated protocol NotificationSchedulerProtocol: Sendable {
 
-    /// Solicita permissão de notificação local ao usuário caso o status atual ainda não esteja definido.
+    /// Requests local notification authorization if the user has not yet been prompted.
     ///
-    /// - Returns: `true` quando o app possui autorização para agendar alertas locais; `false` caso
-    ///   a permissão tenha sido negada ou não possa ser obtida.
+    /// - Returns: `true` when the app is authorized to schedule local alerts; otherwise `false`.
     @discardableResult
     func requestAuthorizationIfNeeded() async -> Bool
 
-    /// Agenda notificações locais para todos os lembretes válidos de uma viagem.
+    /// Schedules local notifications for all valid reminders belonging to a trip.
     ///
-    /// Lembretes com antecedência `.none` ou data/horário já no passado são ignorados (e eventuais
-    /// requisições pendentes anteriores com os mesmos identificadores são canceladas).
+    /// Reminders with `.none` offset or a fire date in the past are skipped (and any stale pending
+    /// requests with matching identifiers are cancelled).
     ///
     /// - Parameters:
-    ///   - reminders: Lista de lembretes pertencentes à viagem.
-    ///   - tripDestination: Nome do destino da viagem, usado como contexto no corpo do alerta
-    ///     quando o lembrete não possuir descrição personalizada.
+    ///   - reminders: Reminders associated with the trip.
+    ///   - tripDestination: Destination name used as body context when a reminder has no custom description.
     func scheduleNotifications(for reminders: [Reminder], tripDestination: String?) async
 
-    /// Agenda ou re-agenda uma única notificação local para o lembrete informado.
+    /// Schedules or reschedules a single local notification for the given reminder.
     ///
     /// - Parameters:
-    ///   - reminder: Lembrete cujos campos `date`, `time`, `title` e `offset` definem o disparo.
-    ///   - tripDestination: Destino da viagem associado ao lembrete, se disponível.
+    ///   - reminder: Reminder whose `date`, `time`, `title`, and `offset` define the alert.
+    ///   - tripDestination: Associated trip destination name, if available.
     func scheduleNotification(for reminder: Reminder, tripDestination: String?) async
 
-    /// Cancela notificações locais pendentes associadas aos identificadores de lembretes informados.
+    /// Cancels pending local notifications matching the provided reminder identifiers.
     ///
-    /// - Parameter reminderIDs: Identificadores dos lembretes cujas notificações devem ser removidas.
+    /// - Parameter reminderIDs: Identifiers of reminders whose notifications should be cancelled.
     func cancelNotifications(for reminderIDs: [UUID]) async
 
-    /// Cancela todas as notificações locais pendentes vinculadas a uma viagem.
+    /// Cancels all pending local notifications linked to the specified trip.
     ///
-    /// - Parameter tripID: Identificador único da viagem excluída ou limpa.
+    /// - Parameter tripID: Unique identifier of the deleted or cleared trip.
     func cancelAllNotifications(for tripID: UUID) async
 }

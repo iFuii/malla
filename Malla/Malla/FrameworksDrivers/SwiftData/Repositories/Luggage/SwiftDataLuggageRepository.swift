@@ -14,75 +14,66 @@ import SwiftData
 @ModelActor
 actor SwiftDataLuggageRepository: LuggageRepository {
     
+    /// Persists a new ``Luggage`` record in SwiftData.
+    ///
+    /// - Parameter luggage: The domain luggage entity to insert.
     func add(_ luggage: Luggage) async throws {
-            
-            let model = LuggageModel(
-                id: luggage.id,
-                name: luggage.name,
-                liters: luggage.liters,
-                occupation: luggage.occupation,
-                type: luggage.type
-            )
-            modelContext.insert(model)
-            try modelContext.save()
-        }
-    
+        let model = LuggageMapper.toModel(luggage)
+        modelContext.insert(model)
+        try modelContext.save()
+    }
+
+    /// Deletes the persisted ``LuggageModel`` matching `id`.
+    ///
+    /// - Parameter id: Unique identifier of the luggage to remove.
+    /// - Throws: ``LuggageError/notFound`` when no matching record exists.
     func delete(id: UUID) async throws {
         let targetId = id
         let descriptor = FetchDescriptor<LuggageModel>(
-            predicate: #Predicate { $0.id == targetId}
+            predicate: #Predicate { $0.id == targetId }
         )
         guard let luggageModel = try modelContext.fetch(descriptor).first else {
             throw LuggageError.notFound
         }
         modelContext.delete(luggageModel)
         try modelContext.save()
-        
     }
-    
+
+    /// Updates an existing persisted ``LuggageModel`` with fields from `luggage`.
+    ///
+    /// - Parameter luggage: Updated domain luggage value.
+    /// - Throws: ``LuggageError/notFound`` when no matching record exists.
     func update(_ luggage: Luggage) async throws {
         let targetId = luggage.id
         let descriptor = FetchDescriptor<LuggageModel>(
-            predicate: #Predicate { $0.id == targetId}
+            predicate: #Predicate { $0.id == targetId }
         )
         guard let luggageModel = try modelContext.fetch(descriptor).first else {
             throw LuggageError.notFound
         }
-        luggageModel.name = luggage.name
-        luggageModel.liters = luggage.liters
-        luggageModel.occupation = luggage.occupation
-        luggageModel.typeRawValue = luggage.type.rawValue
-        
+        LuggageMapper.apply(luggage, to: luggageModel)
         try modelContext.save()
     }
-    
-    
+
+    /// Returns all persisted ``Luggage`` entities from SwiftData.
     func getAllLuggages() async throws -> [Luggage]? {
         let descriptor = FetchDescriptor<LuggageModel>()
-        let fetchedLuggages = try modelContext.fetch(descriptor)
-        
-        let luggages: [Luggage] = fetchedLuggages.map{ model in
-            Luggage(id: model.id, name: model.name, liters: model.liters, occupation: model.occupation,
-                    type: LuggageType(rawValue: model.typeRawValue ?? "") ?? .rodinhas)
-        }
-        
-        return luggages
+        return try modelContext.fetch(descriptor).map(LuggageMapper.toEntity)
     }
-    
+
+    /// Fetches a single persisted ``Luggage`` entity by identifier.
+    ///
+    /// - Parameter id: Unique luggage identifier.
+    /// - Throws: ``LuggageError/notFound`` when no matching record exists.
     func getLuggage(id: UUID) async throws -> Luggage? {
         let targetId = id
         let descriptor = FetchDescriptor<LuggageModel>(
-            predicate: #Predicate { $0.id == targetId}
+            predicate: #Predicate { $0.id == targetId }
         )
-        let luggageModel = try modelContext.fetch(descriptor).first
-        
-        guard let luggage = luggageModel.map({
-            Luggage(id: $0.id, name: $0.name, liters: $0.liters, occupation: $0.occupation,
-                    type: LuggageType(rawValue: $0.typeRawValue ?? "") ?? .rodinhas)
-        })else{
+        guard let luggageModel = try modelContext.fetch(descriptor).first else {
             throw LuggageError.notFound
         }
-        return luggage
+        return LuggageMapper.toEntity(luggageModel)
     }
     
     

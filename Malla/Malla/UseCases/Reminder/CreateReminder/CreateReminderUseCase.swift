@@ -7,27 +7,19 @@
 
 import Foundation
 
+/// Validates and persists a new trip ``Reminder`` and schedules its local notification when enabled.
 final class CreateReminderUseCase: CreateReminderInputBoundary, Sendable {
     
     private let reminderRepository: any ReminderRepository
     private let tripRepository: any TripRepository
     private let notificationScheduler: (any NotificationSchedulerProtocol)?
     
-    private func combine(date: Date, time: Date) -> Date {
-        let calendar = Calendar.current
-        let dateComponents = calendar.dateComponents([.year, .month, .day], from: date)
-        let timeComponents = calendar.dateComponents([.hour, .minute], from: time)
-        
-        var combined = DateComponents()
-        combined.year = dateComponents.year
-        combined.month = dateComponents.month
-        combined.day = dateComponents.day
-        combined.hour = timeComponents.hour
-        combined.minute = timeComponents.minute
-        
-        return calendar.date(from: combined) ?? date
-    }
-    
+    /// Creates the create-reminder use case.
+    ///
+    /// - Parameters:
+    ///   - reminderRepository: Persistence boundary for reminders.
+    ///   - tripRepository: Persistence boundary used to verify the owning trip exists.
+    ///   - notificationScheduler: Optional local notification scheduler.
     init(
         reminderRepository: any ReminderRepository,
         tripRepository: any TripRepository,
@@ -38,6 +30,11 @@ final class CreateReminderUseCase: CreateReminderInputBoundary, Sendable {
         self.notificationScheduler = notificationScheduler
     }
     
+    /// Validates, stores, and optionally schedules a notification for `reminder`.
+    ///
+    /// - Parameter reminder: Input payload describing the reminder to create.
+    /// - Returns: A ``ReminderResponse`` summarizing the saved reminder.
+    /// - Throws: ``ReminderError`` when validation fails or the target trip does not exist.
     func createReminder(reminder: CreateReminderRequest) async throws -> ReminderResponse {
         
         let trimmedTitle = reminder.title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -45,7 +42,7 @@ final class CreateReminderUseCase: CreateReminderInputBoundary, Sendable {
             throw ReminderError.emptyTitle
         }
         
-        let scheduledDate = combine(date: reminder.date, time: reminder.time)
+        let scheduledDate = ReminderDateComposer.combine(date: reminder.date, time: reminder.time)
         guard scheduledDate >= Date.now else {
             throw ReminderError.dateNotAllowed
         }

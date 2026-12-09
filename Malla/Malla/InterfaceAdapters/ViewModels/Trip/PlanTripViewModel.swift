@@ -7,12 +7,15 @@ import Foundation
 import Observation
 
 
+/// View model managing the trip creation and editing form, city autocomplete, luggage
+/// capacity assessment, reminder scheduling, and default checklist generation.
 @MainActor
 @Observable
 final class PlanTripViewModel {
     
     // MARK: Estado do formulário
     
+    /// Selected origin city name; updates trigger debounced city filtering.
     var origin = "" {
         didSet {
             guard origin != oldValue else { return }
@@ -20,6 +23,7 @@ final class PlanTripViewModel {
         }
     }
     
+    /// Selected destination city name; updates trigger debounced city filtering.
     var destination = "" {
         didSet {
             guard destination != oldValue else { return }
@@ -27,18 +31,26 @@ final class PlanTripViewModel {
         }
     }
     
+    /// Selected Brazilian origin state (UF).
     var originUF: UFModel?
+    /// Selected Brazilian destination state (UF).
     var destinationUF: UFModel?
+    /// Trip purpose selected by the user.
     var type: TripType?
+    /// Outbound departure date; changes automatically recalculate reminder trigger dates.
     var startDate: Date? {
         didSet {
             guard startDate != oldValue else { return }
             refreshReminderDates()
         }
     }
+    /// Return date for round-trip journeys, or `nil` when not set.
     var endDate: Date?
+    /// Ordered identifiers of luggages assigned to the trip.
     var selectedLuggageIDs: [UUID] = []
+    /// Draft and persisted reminders configured for this trip.
     var reminders: [Reminder] = []
+    /// Recurrence choice shown in the trip repetition picker.
     var repeatChoice: TripRepeatChoice = .never
     
     private(set) var originCities: [Municipality] = []
@@ -50,7 +62,7 @@ final class PlanTripViewModel {
     private(set) var originCitiesError: String?
     private(set) var destinationCitiesError: String?
     
-    /// [NOVO] Toggle "Ida e volta" (ligado por padrão). Desligado = viagem só de ida.
+    /// Whether the trip is round-trip (`true` by default) or outbound-only (`false`).
     var isRoundTrip = true
 
     private(set) var availableLuggage: [Luggage] = []
@@ -58,17 +70,20 @@ final class PlanTripViewModel {
     private(set) var state: ScreenLoadState
     
     static let ufOptions: [UFModel] = UFModel.allCases
-    private static let maxSuggestedCities = 25
+    private nonisolated static let maxSuggestedCities = 25
     
     // MARK: Dependências (protocolos = portas dos Use Cases)
     
     private let tripID: UUID?
     private var existing: Trip?
-    private let getTrips: any GetTripInputBoudary
+    private let getTrips: any GetTripInputBoundary
     private let createTrip: any CreateTripInputBoundary
     private let updateTrip: any UpdateTripInputBoundary
     private let getLuggage: any GetLuggageInputBoundary
     private let getCities: any GetCitiesInputBoundary
+    private let createTripItem: (any CreateItemInputBoundary)?
+    private let getTripItems: (any GetTripItemInputBoundary)?
+    private let deleteTripItem: (any DeleteTripItemInputBoundary)?
     private let generateChecklist: GenerateChecklistUseCase
     private let estimateLuggage: EstimateLuggageUseCase
     
@@ -76,14 +91,38 @@ final class PlanTripViewModel {
     private var destinationFilterTask: Task<Void, Never>?
     private var originFetchTask: Task<Void, Never>?
     private var destinationFetchTask: Task<Void, Never>?
+
+    isolated deinit {
+        originFilterTask?.cancel()
+        destinationFilterTask?.cancel()
+        originFetchTask?.cancel()
+        destinationFetchTask?.cancel()
+    }
     
+    /// Creates the trip planning view model.
+    ///
+    /// - Parameters:
+    ///   - tripID: Existing trip identifier when editing, or `nil` when creating a new trip.
+    ///   - getTrips: Boundary used to fetch existing trips.
+    ///   - createTrip: Boundary used to persist new trips.
+    ///   - updateTrip: Boundary used to update existing trips.
+    ///   - getLuggage: Boundary used to list registered luggages.
+    ///   - getCities: Boundary used to fetch municipalities by state.
+    ///   - createTripItem: Optional boundary used to persist default generated checklist items.
+    ///   - getTripItems: Optional boundary used to inspect existing checklist items before regeneration.
+    ///   - deleteTripItem: Optional boundary used to replace previously generated default items.
+    ///   - generateChecklist: Pure use case generating default essential and extra checklist items.
+    ///   - estimateLuggage: Pure use case estimating luggage capacity fit.
     init(
         tripID: UUID?,
-        getTrips: any GetTripInputBoudary,
+        getTrips: any GetTripInputBoundary,
         createTrip: any CreateTripInputBoundary,
         updateTrip: any UpdateTripInputBoundary,
         getLuggage: any GetLuggageInputBoundary,
         getCities: any GetCitiesInputBoundary,
+        createTripItem: (any CreateItemInputBoundary)? = nil,
+        getTripItems: (any GetTripItemInputBoundary)? = nil,
+        deleteTripItem: (any DeleteTripItemInputBoundary)? = nil,
         generateChecklist: GenerateChecklistUseCase = GenerateChecklistUseCase(),
         estimateLuggage: EstimateLuggageUseCase = EstimateLuggageUseCase()
     ) {
@@ -93,6 +132,9 @@ final class PlanTripViewModel {
         self.updateTrip = updateTrip
         self.getLuggage = getLuggage
         self.getCities = getCities
+        self.createTripItem = createTripItem
+        self.getTripItems = getTripItems
+        self.deleteTripItem = deleteTripItem
         self.generateChecklist = generateChecklist
         self.estimateLuggage = estimateLuggage
         self.state = tripID == nil ? .ready : .loading
@@ -100,14 +142,22 @@ final class PlanTripViewModel {
     
     // MARK: Carregamento
     
+    /// Loads the trip being edited (when ``tripID`` is present), fetches cities, and loads luggages.
     func load() async {
         if let tripID, existing == nil {
-            let trips = (try? await getTrips.getTrip()) ?? []
-            guard let found = trips.first(where: { $0.id == tripID }) else {
+            do {
+                let trips = try await getTrips.getTrip()
+                guard let found = trips.first(where: { $0.id == tripID }) else {
+                    state = .notFound
+                    return
+                }
+                fill(from: found)
+                errorMessage = nil
+            } catch {
+                errorMessage = "Não foi possível carregar a viagem."
                 state = .notFound
                 return
             }
-            fill(from: found)
             async let loadOrigin: Void = fetchOriginCities()
             async let loadDestination: Void = fetchDestinationCities()
             _ = await (loadOrigin, loadDestination)
@@ -116,9 +166,15 @@ final class PlanTripViewModel {
         state = .ready
     }
     
+    /// Reloads available registered luggages and preserves valid selections.
     func loadLuggage() async {
         let previousIDs = Set(availableLuggage.map(\.id))
-        availableLuggage = (try? await getLuggage.getAllLuggages()) ?? []
+        do {
+            availableLuggage = try await getLuggage.getAllLuggages() ?? []
+        } catch {
+            errorMessage = "Não foi possível carregar as bagagens."
+            return
+        }
         selectedLuggageIDs.removeAll { id in !availableLuggage.contains { $0.id == id } }
         if !isEditing, selectedLuggageIDs.isEmpty,
            let newlyCreated = availableLuggage.first(where: { !previousIDs.contains($0.id) }) {
@@ -143,6 +199,7 @@ final class PlanTripViewModel {
     
     // MARK: Localidades (UF e Cidades)
     
+    /// Cached municipality entry paired with its accent-folded lowercase name.
     private struct IndexedCity: Sendable {
         let municipality: Municipality
         let normalizedName: String
@@ -151,6 +208,7 @@ final class PlanTripViewModel {
     private var indexedOriginCities: [IndexedCity] = []
     private var indexedDestinationCities: [IndexedCity] = []
     
+    /// Updates the origin state, clears the selected origin city, and fetches its municipalities.
     func updateOriginUF(_ newUF: UFModel?) async {
         guard originUF != newUF else { return }
         originFetchTask?.cancel()
@@ -160,6 +218,7 @@ final class PlanTripViewModel {
         await fetchOriginCities()
     }
     
+    /// Updates the destination state, clears the selected destination city, and fetches its municipalities.
     func updateDestinationUF(_ newUF: UFModel?) async {
         guard destinationUF != newUF else { return }
         destinationFetchTask?.cancel()
@@ -169,6 +228,7 @@ final class PlanTripViewModel {
         await fetchDestinationCities()
     }
     
+    /// Fetches and indexes municipalities for ``originUF``.
     func fetchOriginCities() async {
         guard let originUF else {
             originCities = []
@@ -182,34 +242,37 @@ final class PlanTripViewModel {
         isLoadingOriginCities = true
         originCitiesError = nil
         
-        let task = Task {
+        let task = Task { [weak self] in
+            guard let self else { return }
             do {
-                let cities = try await getCities.execute(uf: originUF)
+                let cities = try await self.getCities.execute(uf: originUF)
                 guard !Task.isCancelled else { return }
                 
                 let indexed = await Task.detached(priority: .userInitiated) {
                     Self.buildIndex(from: cities)
                 }.value
+                guard !Task.isCancelled else { return }
                 
-                originCities = cities
-                indexedOriginCities = indexed
-                filteredOriginCities = Self.filterIndexed(indexed, with: origin)
+                self.originCities = cities
+                self.indexedOriginCities = indexed
+                self.filteredOriginCities = Self.filterIndexed(indexed, with: self.origin)
             } catch is CancellationError {
                 return
             } catch {
                 guard !Task.isCancelled else { return }
-                originCities = []
-                indexedOriginCities = []
-                filteredOriginCities = []
-                originCitiesError = "Não foi possível carregar as cidades. Digite manualmente abaixo."
+                self.originCities = []
+                self.indexedOriginCities = []
+                self.filteredOriginCities = []
+                self.originCitiesError = "Não foi possível carregar as cidades. Digite manualmente abaixo."
             }
-            isLoadingOriginCities = false
+            self.isLoadingOriginCities = false
         }
         
         originFetchTask = task
         await task.value
     }
     
+    /// Fetches and indexes municipalities for ``destinationUF``.
     func fetchDestinationCities() async {
         guard let destinationUF else {
             destinationCities = []
@@ -223,27 +286,30 @@ final class PlanTripViewModel {
         isLoadingDestinationCities = true
         destinationCitiesError = nil
         
-        let task = Task {
+        let task = Task { [weak self] in
+            guard let self else { return }
             do {
-                let cities = try await getCities.execute(uf: destinationUF)
+                let cities = try await self.getCities.execute(uf: destinationUF)
                 guard !Task.isCancelled else { return }
                 
                 let indexed = await Task.detached(priority: .userInitiated) {
                     Self.buildIndex(from: cities)
                 }.value
-                destinationCities = cities
-                indexedDestinationCities = indexed
-                filteredDestinationCities = Self.filterIndexed(indexed, with: destination)
+                guard !Task.isCancelled else { return }
+                
+                self.destinationCities = cities
+                self.indexedDestinationCities = indexed
+                self.filteredDestinationCities = Self.filterIndexed(indexed, with: self.destination)
             } catch is CancellationError {
                 return
             } catch {
                 guard !Task.isCancelled else { return }
-                destinationCities = []
-                indexedDestinationCities = []
-                filteredDestinationCities = []
-                destinationCitiesError = "Não foi possível carregar as cidades. Digite manualmente abaixo."
+                self.destinationCities = []
+                self.indexedDestinationCities = []
+                self.filteredDestinationCities = []
+                self.destinationCitiesError = "Não foi possível carregar as cidades. Digite manualmente abaixo."
             }
-            isLoadingDestinationCities = false
+            self.isLoadingDestinationCities = false
         }
         
         destinationFetchTask = task
@@ -255,10 +321,10 @@ final class PlanTripViewModel {
         let currentQuery = origin
         let snapshot = indexedOriginCities
         
-        originFilterTask = Task {
+        originFilterTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(180))
-            guard !Task.isCancelled else { return }
-            filteredOriginCities = Self.filterIndexed(snapshot, with: currentQuery)
+            guard !Task.isCancelled, let self else { return }
+            self.filteredOriginCities = Self.filterIndexed(snapshot, with: currentQuery)
         }
     }
     
@@ -267,10 +333,10 @@ final class PlanTripViewModel {
         let currentQuery = destination
         let snapshot = indexedDestinationCities
         
-        destinationFilterTask = Task {
+        destinationFilterTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(180))
-            guard !Task.isCancelled else { return }
-            filteredDestinationCities = Self.filterIndexed(snapshot, with: currentQuery)
+            guard !Task.isCancelled, let self else { return }
+            self.filteredDestinationCities = Self.filterIndexed(snapshot, with: currentQuery)
         }
     }
     
@@ -278,9 +344,27 @@ final class PlanTripViewModel {
     func filteredOriginCities(query: String) -> [Municipality] {
         Self.filterIndexed(indexedOriginCities, with: query)
     }
-    
+
     func filteredDestinationCities(query: String) -> [Municipality] {
         Self.filterIndexed(indexedDestinationCities, with: query)
+    }
+
+    /// Creates a ``CitySearchViewModel`` preloaded with the currently fetched origin cities.
+    func makeOriginCitySearchViewModel() -> CitySearchViewModel {
+        CitySearchViewModel(
+            getCities: getCities,
+            preloadedCities: originCities,
+            errorMessage: originCitiesError
+        )
+    }
+
+    /// Creates a ``CitySearchViewModel`` preloaded with the currently fetched destination cities.
+    func makeDestinationCitySearchViewModel() -> CitySearchViewModel {
+        CitySearchViewModel(
+            getCities: getCities,
+            preloadedCities: destinationCities,
+            errorMessage: destinationCitiesError
+        )
     }
     
     private static func filterIndexed(
@@ -304,7 +388,7 @@ final class PlanTripViewModel {
         return matches
     }
     
-    private static let ptBRLocale = Locale(identifier: "pt_BR")
+    private nonisolated static let ptBRLocale = Locale(identifier: "pt_BR")
     
     private nonisolated static func normalize(_ text: String) -> String {
         text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: ptBRLocale)
@@ -316,17 +400,28 @@ final class PlanTripViewModel {
     
     // MARK: Derivados
     
+    /// Returns whether the form is editing an existing trip rather than creating a new one.
     var isEditing: Bool { tripID != nil }
     
+    /// Inclusive number of travel days derived from ``startDate`` and ``endDate``.
+    ///
+    /// Normalizes both dates to the start of their calendar day so same-day trips, single-day
+    /// trips, and trips crossing midnight compute accurate day counts (minimum `1`).
     var duration: Int {
         guard let startDate, let endDate else { return 1 }
-        return max((Calendar.current.dateComponents([.day], from: startDate, to: endDate).day ?? 0) + 1, 1)
+        let calendar = Calendar.current
+        let startDay = calendar.startOfDay(for: startDate)
+        let endDay = calendar.startOfDay(for: endDate)
+        let dayDiff = calendar.dateComponents([.day], from: startDay, to: endDay).day ?? 0
+        return max(dayDiff + 1, 1)
     }
     
+    /// Registered ``Luggage`` entities matching ``selectedLuggageIDs``.
     var selectedBags: [Luggage] {
         selectedLuggageIDs.compactMap { id in availableLuggage.first { $0.id == id } }
     }
     
+    /// Whether all required trip fields and at least one luggage are filled in.
     var isValid: Bool {
         !destination.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         && originUF != nil
@@ -336,6 +431,7 @@ final class PlanTripViewModel {
         && !selectedBags.isEmpty
     }
     
+    /// Estimated luggage capacity assessment for the current duration, trip type, and bags.
     var assessment: LuggageAssessment? {
         guard startDate != nil, let type, !selectedBags.isEmpty else { return nil }
         return estimateLuggage.execute(days: duration, type: type, luggage: selectedBags)
@@ -343,15 +439,16 @@ final class PlanTripViewModel {
     
     // MARK: Bagagens
     
+    /// Replaces ``selectedLuggageIDs`` with the subset of `ids` that exist in ``availableLuggage``.
     func setSelectedLuggageIDs(_ ids: [UUID]) {
         selectedLuggageIDs = ids.filter { id in availableLuggage.contains { $0.id == id } }
     }
     
     // MARK: Lembretes
     
-    /// Adiciona um novo lembrete com o campo de nome inicialmente vazio e antecedência padrão.
+    /// Appends a new reminder with an empty title and the default lead time.
     ///
-    /// - Returns: O identificador único do lembrete recém-criado.
+    /// - Returns: The unique identifier of the newly created reminder.
     @discardableResult
     func addReminder() -> UUID {
         let id = UUID()
@@ -370,40 +467,41 @@ final class PlanTripViewModel {
         return id
     }
     
-    /// Remove um lembrete da lista pelo seu identificador.
+    /// Removes the reminder matching `id` from ``reminders``.
     ///
-    /// - Parameter id: Identificador único do lembrete a ser removido.
+    /// - Parameter id: Unique identifier of the reminder to remove.
     func removeReminder(_ id: UUID) { reminders.removeAll { $0.id == id } }
     
-    /// Atualiza o título de um lembrete existente durante a edição do formulário.
+    /// Updates the title of an existing reminder while editing the form.
     ///
     /// - Parameters:
-    ///   - id: Identificador único do lembrete a ser atualizado.
-    ///   - name: Novo nome digitado para o lembrete.
+    ///   - id: Unique identifier of the reminder to update.
+    ///   - name: New title typed by the user.
     func updateReminderName(id: UUID, name: String) {
         guard let index = reminders.firstIndex(where: { $0.id == id }) else { return }
         reminders[index].title = name
     }
     
-    /// Sanitiza o título de um lembrete existente ao finalizar a edição do campo.
+    /// Sanitizes the title of an existing reminder when its text field finishes editing.
     ///
-    /// - Parameter id: Identificador único do lembrete editado.
+    /// - Parameter id: Unique identifier of the edited reminder.
     func commitReminderName(id: UUID) {
         guard let index = reminders.firstIndex(where: { $0.id == id }) else { return }
         reminders[index].title = Self.sanitizeReminderName(reminders[index].title)
     }
     
-    /// Atualiza a antecedência do alerta de um lembrete existente e recalcula sua data/hora.
+    /// Updates a reminder's alert lead time and recalculates its scheduled date and time.
     ///
     /// - Parameters:
-    ///   - id: Identificador único do lembrete.
-    ///   - offset: Nova antecedência selecionada.
+    ///   - id: Unique identifier of the reminder.
+    ///   - offset: Newly selected alert offset.
     func setReminderOffset(_ id: UUID, _ offset: TripReminderOffset) {
         guard let index = reminders.firstIndex(where: { $0.id == id }) else { return }
         reminders[index].offset = offset
         updateReminderDate(id)
     }
     
+    /// Recalculates fire dates for all staged reminders after ``startDate`` changes.
     func refreshReminderDates() { reminders.map(\.id).forEach(updateReminderDate) }
     
     private static func sanitizeReminderName(_ name: String) -> String {
@@ -426,6 +524,14 @@ final class PlanTripViewModel {
     
     // MARK: Salvar
     
+    /// Saves the trip and generates (or regenerates) its default essential and extra checklist items.
+    ///
+    /// When creating a new trip, default catalog items scaled by ``duration`` are persisted to the
+    /// selected luggages. When editing an open trip whose dates, duration, purpose, or luggages
+    /// changed, previously generated non-custom items are replaced while preserving user-added
+    /// custom items. Persistence errors are surfaced via ``errorMessage`` and never swallowed.
+    ///
+    /// - Returns: The persisted ``Trip`` on success, or `nil` when validation or persistence fails.
     func generateList() async -> Trip? {
         guard isValid, let startDate, let type, let originUF, let destinationUF else { return nil }
         errorMessage = nil
@@ -438,7 +544,7 @@ final class PlanTripViewModel {
         let oldDate = trip.date
         let oldDuration = trip.duration
         let oldType = trip.type
-        
+
         let cleanDestination = destination.trimmingCharacters(in: .whitespacesAndNewlines)
         trip.name = cleanDestination
         trip.origin = origin.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -464,33 +570,77 @@ final class PlanTripViewModel {
         }
         trip.recurrence = recurrence(for: repeatChoice, date: startDate)
         
-        let needsRegeneration = existing == nil || oldLuggage != trip.luggageIDs || oldDate != startDate
-        || oldDuration != duration || oldType != type
-        
-        if existing == nil {
-            trip.items = generateChecklist.execute(for: trip)
-        } else if trip.returnItems != nil {
-            let validIDs = Set(trip.luggageIDs)
-            trip.returnItems = trip.returnItems?.map { item in
-                var copy = item
-                if let luggageID = copy.luggageID, !validIDs.contains(luggageID) {
-                    copy.luggageID = trip.luggageIDs.first
-                }
-                return copy
-            }
-        } else if needsRegeneration {
-            trip.items = generateChecklist.execute(for: trip)
-        }
-        
+        let needsRegeneration = existing == nil
+            || oldLuggage != trip.luggageIDs
+            || oldDate != startDate
+            || oldDuration != duration
+            || oldType != type
+
         do {
-            if existing == nil { try await createTrip.createTrip(trip) }
-            else { try await updateTrip.updateTrip(trip) }
+            if existing == nil {
+                try await createTrip.createTrip(trip)
+                try await persistGeneratedChecklist(for: trip, replacingItemsIn: trip.luggageIDs)
+            } else {
+                try await updateTrip.updateTrip(trip)
+                if needsRegeneration {
+                    let affectedLuggages = Array(Set(oldLuggage + trip.luggageIDs))
+                    let existingReturn = try await getTripItems?.get(luggages: affectedLuggages, isReturn: true) ?? []
+                    if existingReturn.isEmpty {
+                        try await persistGeneratedChecklist(for: trip, replacingItemsIn: affectedLuggages)
+                    }
+                }
+            }
             return trip
         } catch {
-            errorMessage = (error as? TripError)?.errorDescription
-            ?? "Não foi possível salvar a viagem. Tente novamente."
+            errorMessage = message(for: error)
             return nil
         }
+    }
+
+    /// Persists the default checklist generated for `trip`, replacing any existing non-custom
+    /// outbound catalog items in `luggageIDs` so luggage reuse and trip edits never duplicate items.
+    private func persistGeneratedChecklist(for trip: Trip, replacingItemsIn luggageIDs: [UUID]) async throws {
+        guard let createTripItem else { return }
+
+        if let getTripItems, let deleteTripItem, !luggageIDs.isEmpty {
+            let existingOutbound = try await getTripItems.get(luggages: luggageIDs, isReturn: false)
+            let defaultItemsByLuggage = Dictionary(
+                grouping: existingOutbound.filter { !$0.isCustom && $0.luggageID != nil },
+                by: { $0.luggageID! }
+            )
+            for (luggageID, itemsToRemove) in defaultItemsByLuggage {
+                try await deleteTripItem.deleteTripItem(
+                    itemIds: itemsToRemove.map(\.id),
+                    luggage: luggageID
+                )
+            }
+        }
+
+        for generated in generateChecklist.execute(for: trip) {
+            guard let luggageID = generated.luggageID ?? trip.luggageIDs.first else { continue }
+            _ = try await createTripItem.execute(
+                CreateItemRequest(
+                    id: generated.id,
+                    name: generated.name,
+                    quantity: generated.quantity,
+                    size: generated.unitLiters,
+                    isEssencial: generated.isEssential,
+                    isReturn: false,
+                    isCustom: false,
+                    luggageID: luggageID
+                )
+            )
+        }
+    }
+
+    private func message(for error: any Error) -> String {
+        if let tripError = error as? TripError, let description = tripError.errorDescription {
+            return description
+        }
+        if error is ItemsUseCaseError {
+            return "Não foi possível gerar os itens da lista. Tente novamente."
+        }
+        return "Não foi possível salvar a viagem. Tente novamente."
     }
     
     private func recurrence(for choice: TripRepeatChoice, date: Date) -> RecurrenceModel? {

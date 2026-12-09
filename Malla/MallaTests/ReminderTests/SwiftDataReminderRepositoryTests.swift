@@ -10,6 +10,7 @@ import SwiftData
 import Testing
 @testable import Malla
 
+/// Integration tests for ``SwiftDataReminderRepository`` using an in-memory SwiftData store.
 @MainActor
 struct SwiftDataReminderRepositoryTests {
     

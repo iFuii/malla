@@ -10,6 +10,7 @@ import Testing
 import SwiftData
 @testable import Malla
 
+/// Integration tests for ``SwiftDataTripItemsRepository`` covering CRUD, bridging, and outbound close.
 @Suite("SwiftDataTripItemsRepository")
 @MainActor
 struct SwiftDataItemsRepositoryTests {
@@ -302,6 +303,174 @@ struct SwiftDataItemsRepositoryTests {
 
         await #expect(throws: ItemsUseCaseError.notFound) {
             try await repository.updateQuantity(id: UUID(), quantity: 3)
+        }
+    }
+
+    // MARK: - updateChecked
+
+    @Test("updateChecked toggles isChecked without altering other fields")
+    func updateCheckedPersistsState() async throws {
+        let (repository, container) = try mock.makeSUT()
+        let luggageID = try mock.seedLuggage(in: container)
+        let item = try mock.seedItem(
+            in: container,
+            luggageID: luggageID,
+            name: "Documento",
+            quantity: 1,
+            size: 0.2,
+            isEssencial: true,
+            isChecked: false
+        )
+
+        try await repository.updateChecked(id: item.id, isChecked: true)
+        var fetched = try #require(try await repository.getItems(ids: [item.id]).first)
+        #expect(fetched.isChecked == true)
+        #expect(fetched.name == "Documento")
+        #expect(fetched.quantity == 1)
+
+        try await repository.updateChecked(id: item.id, isChecked: false)
+        fetched = try #require(try await repository.getItems(ids: [item.id]).first)
+        #expect(fetched.isChecked == false)
+    }
+
+    @Test("updateChecked throws notFound when item ID does not exist")
+    func updateCheckedMissingItemThrows() async throws {
+        let (repository, _) = try mock.makeSUT()
+
+        await #expect(throws: ItemsUseCaseError.notFound) {
+            try await repository.updateChecked(id: UUID(), isChecked: true)
+        }
+    }
+
+    // MARK: - getItems(luggages:isReturn:)
+
+    @Test("getItems(luggages:isReturn:) filters items by luggage IDs and leg")
+    func getItemsFiltersByLuggagesAndLeg() async throws {
+        let (repository, container) = try mock.makeSUT()
+        let luggageA = try mock.seedLuggage(in: container, name: "Mala A")
+        let luggageB = try mock.seedLuggage(in: container, name: "Mala B")
+        let luggageC = try mock.seedLuggage(in: container, name: "Mala C")
+
+        let outboundA = try mock.seedItem(in: container, luggageID: luggageA, name: "Camiseta", isReturn: false, isCustom: false)
+        let returnA = try mock.seedItem(in: container, luggageID: luggageA, name: "Camiseta Volta", isReturn: true, isCustom: true)
+        let outboundB = try mock.seedItem(in: container, luggageID: luggageB, name: "Chinelo", isReturn: false)
+        _ = try mock.seedItem(in: container, luggageID: luggageC, name: "Casaco", isReturn: false)
+
+        let outbound = try await repository.getItems(luggages: [luggageA, luggageB], isReturn: false)
+        #expect(Set(outbound.map(\.id)) == Set([outboundA.id, outboundB.id]))
+        #expect(outbound.allSatisfy { !$0.isReturn })
+
+        let returning = try await repository.getItems(luggages: [luggageA, luggageB], isReturn: true)
+        #expect(returning.map(\.id) == [returnA.id])
+        #expect(returning.first?.isCustom == true)
+        #expect(returning.first?.luggageID == luggageA)
+
+        let empty = try await repository.getItems(luggages: [], isReturn: false)
+        #expect(empty.isEmpty)
+    }
+
+    // MARK: - closeOutbound
+
+    @Test("closeOutbound copies outbound items as unchecked return items and is idempotent")
+    func closeOutboundCopiesAndIsIdempotent() async throws {
+        let (repository, container) = try mock.makeSUT()
+        let trip = try mock.seedTrip(in: container)
+        let luggageID = try mock.seedLuggage(in: container, name: "Mala Principal", trip: trip)
+
+        _ = try mock.seedItem(
+            in: container,
+            luggageID: luggageID,
+            name: "Camisetas",
+            quantity: 4,
+            size: 1.5,
+            isEssencial: true,
+            isChecked: true,
+            isReturn: false,
+            isCustom: false
+        )
+        _ = try mock.seedItem(
+            in: container,
+            luggageID: luggageID,
+            name: "Violão",
+            quantity: 1,
+            size: nil,
+            isEssencial: false,
+            isChecked: true,
+            isReturn: false,
+            isCustom: true
+        )
+
+        try await repository.closeOutbound(luggages: [luggageID])
+
+        let returnItems = try await repository.getItems(luggages: [luggageID], isReturn: true)
+        #expect(returnItems.count == 2)
+        #expect(returnItems.allSatisfy { $0.isReturn && !$0.isChecked && $0.luggageID == luggageID })
+        let customCopy = try #require(returnItems.first(where: { $0.name == "Violão" }))
+        #expect(customCopy.isCustom == true)
+        let shirtCopy = try #require(returnItems.first(where: { $0.name == "Camisetas" }))
+        #expect(shirtCopy.quantity == 4)
+        #expect(shirtCopy.size == 1.5)
+        #expect(shirtCopy.isEssencial == true)
+
+        // Second call must be idempotent and not duplicate items
+        try await repository.closeOutbound(luggages: [luggageID])
+        let returnItemsAfterSecondCall = try await repository.getItems(luggages: [luggageID], isReturn: true)
+        #expect(returnItemsAfterSecondCall.count == 2)
+    }
+
+    // MARK: - Registered LuggageModel bridging
+
+    @Test("create persists both essential and non-essential items for a registered LuggageModel")
+    func createPersistsEssentialAndNonEssentialForRegisteredLuggage() async throws {
+        let (repository, container) = try mock.makeSUT()
+        let luggageRepository = SwiftDataLuggageRepository(modelContainer: container)
+        let registered = Luggage(id: UUID(), name: "Mala Principal", liters: .m, occupation: 0, type: .rodinhas)
+        try await luggageRepository.add(registered)
+
+        let essential = mock.makeItem(
+            name: "Passaporte",
+            quantity: 1,
+            size: nil,
+            isEssencial: true,
+            isCustom: true,
+            luggageID: registered.id
+        )
+        let regular = mock.makeItem(
+            name: "Guarda-chuva",
+            quantity: 2,
+            size: nil,
+            isEssencial: false,
+            isCustom: true,
+            luggageID: registered.id
+        )
+
+        try await repository.create(essential, luggage: registered.id)
+        try await repository.create(regular, luggage: registered.id)
+
+        let loaded = try await repository.getItems(luggages: [registered.id], isReturn: false)
+        #expect(loaded.count == 2)
+
+        let loadedEssential = try #require(loaded.first(where: { $0.id == essential.id }))
+        #expect(loadedEssential.name == "Passaporte")
+        #expect(loadedEssential.isEssencial == true)
+        #expect(loadedEssential.isCustom == true)
+        #expect(loadedEssential.luggageID == registered.id)
+
+        let loadedRegular = try #require(loaded.first(where: { $0.id == regular.id }))
+        #expect(loadedRegular.name == "Guarda-chuva")
+        #expect(loadedRegular.quantity == 2)
+        #expect(loadedRegular.isEssencial == false)
+        #expect(loadedRegular.isCustom == true)
+        #expect(loadedRegular.luggageID == registered.id)
+    }
+
+    @Test("delete throws emptyLuggage when registered LuggageModel exists with no items yet")
+    func deleteThrowsEmptyLuggageForRegisteredLuggageWithoutItems() async throws {
+        let (repository, container) = try mock.makeSUT()
+        let registeredID = try mock.seedRegisteredLuggage(in: container)
+
+        await #expect(throws: ItemsUseCaseError.emptyLuggage) {
+            try await repository.delete(item: [UUID()], luggage: registeredID)
         }
     }
 }

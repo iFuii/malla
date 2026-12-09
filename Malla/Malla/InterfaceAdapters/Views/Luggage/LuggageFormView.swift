@@ -35,7 +35,7 @@ struct LuggageFormView: View {
             }
         }
         .background(MallaTheme.background.ignoresSafeArea())
-        .navigationBarTitleDisplayMode(.inline)
+        .appNavigationTitle(viewModel.screenTitle)
         .toolbar {
             if !viewModel.isEditing {
                 ToolbarItem(placement: .topBarLeading) {
@@ -49,14 +49,13 @@ struct LuggageFormView: View {
                 }
             }
         }
-        .toolbarColorScheme(.light, for: .navigationBar)
-        .toolbar(.hidden, for: .tabBar) 
+        .toolbar(.hidden, for: .tabBar)
         .task { await viewModel.load() }
         // A tela só fecha depois que o usuário confirma o alerta de sucesso.
-        .alert("Tudo certo", isPresented: $state.showSucess) {
+        .alert("Tudo certo", isPresented: $state.showSuccess) {
             Button("OK") { close() }
         } message: {
-            Text(viewModel.sucessMessage)
+            Text(viewModel.successMessage)
         }
         .alert("Algo deu errado", isPresented: $state.showError) {
             Button("OK", role: .cancel) { }

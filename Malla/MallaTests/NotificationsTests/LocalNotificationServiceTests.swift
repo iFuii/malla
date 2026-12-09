@@ -10,6 +10,7 @@ import Testing
 @preconcurrency import UserNotifications
 @testable import Malla
 
+/// Unit tests for ``LocalNotificationService`` using an in-memory notification center spy.
 struct LocalNotificationServiceTests {
 
     // MARK: - Spy UNUserNotificationCenter

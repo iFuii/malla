@@ -8,10 +8,15 @@
 
 import SwiftUI
 
+/// Standard serif section heading label used across form and list screens.
 struct SectionLabel: View {
 
+    /// Text displayed by the section heading.
     let text: String
 
+    /// Creates a section heading with the given text.
+    ///
+    /// - Parameter text: Heading string to display.
     init(_ text: String) {
         self.text = text
     }
@@ -21,4 +26,4 @@ struct SectionLabel: View {
             .font(.serif(20))
             .foregroundStyle(MallaTheme.secondary)
     }
-} 
+}

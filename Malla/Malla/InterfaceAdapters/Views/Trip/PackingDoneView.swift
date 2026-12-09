@@ -13,10 +13,7 @@
 
 import SwiftUI
 
-/// Tela de conclusão da etapa de ida.
-///
-/// Camada **Interface Adapters / Controllers**. A navegação é feita pelo
-/// `Coordinator` recebido do ambiente.
+/// Confirmation screen presented after the user finishes packing the outbound checklist.
 struct PackingDoneView: View {
 
     @Environment(Coordinator.self)
@@ -58,7 +55,7 @@ struct PackingDoneView: View {
         .toolbar(.hidden, for: .tabBar)
     }
 
-    /// Pilha de malas montada com os assets de bagagem do projeto.
+    /// Layered luggage illustration built from the project's baggage image assets.
     private var luggageIllustration: some View {
         ZStack {
             Image("ExtraLargeBaggage")

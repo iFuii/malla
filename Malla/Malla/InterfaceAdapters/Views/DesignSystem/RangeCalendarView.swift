@@ -9,6 +9,7 @@
 
 import SwiftUI
 
+/// Interactive monthly calendar allowing users to select a trip start and end date range.
 struct RangeCalendarView: View {
 
     @Binding var start: Date?
@@ -16,6 +17,11 @@ struct RangeCalendarView: View {
     @State private var month: Date
     private let cal = Calendar.current
 
+    /// Creates a date-range calendar bound to optional start and end dates.
+    ///
+    /// - Parameters:
+    ///   - start: Binding to the selected trip start date.
+    ///   - end: Binding to the selected trip end date.
     init(start: Binding<Date?>, end: Binding<Date?>) {
         _start = start
         _end = end
@@ -40,10 +46,14 @@ struct RangeCalendarView: View {
             + range.compactMap { cal.date(byAdding: .day, value: $0 - 1, to: month) }
     }
 
-    private var monthTitle: String {
+    private static let monthTitleFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateFormat = "LLLL yyyy"
-        return formatter.string(from: month).capitalized
+        return formatter
+    }()
+
+    private var monthTitle: String {
+        Self.monthTitleFormatter.string(from: month).capitalized
     }
 
     var body: some View {

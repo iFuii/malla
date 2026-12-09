@@ -7,11 +7,18 @@
 
 import Foundation
 
+/// Validates reminder edits, persists changes, and reschedules or cancels local notifications.
 final class UpdateReminderUseCase: UpdateReminderInputBoundary, Sendable {
     private let reminderRepository: any ReminderRepository
     private let tripRepository: (any TripRepository)?
     private let notificationScheduler: (any NotificationSchedulerProtocol)?
     
+    /// Creates the update reminder use case.
+    ///
+    /// - Parameters:
+    ///   - reminderRepository: Persistence boundary for reminders.
+    ///   - tripRepository: Optional trip repository used to resolve destination names for alerts.
+    ///   - notificationScheduler: Optional notification scheduler for rescheduling alerts.
     init(
         reminderRepository: any ReminderRepository,
         tripRepository: (any TripRepository)? = nil,
@@ -22,13 +29,18 @@ final class UpdateReminderUseCase: UpdateReminderInputBoundary, Sendable {
         self.notificationScheduler = notificationScheduler
     }
     
+    /// Validates `request`, updates the reminder in storage, and synchronizes its notification.
+    ///
+    /// - Parameter request: Updated reminder details.
+    /// - Returns: A ``ReminderResponse`` containing the saved reminder fields.
+    /// - Throws: ``ReminderError/emptyTitle`` or ``ReminderError/dateNotAllowed`` on invalid input.
     func updateReminder(request: UpdateReminderRequest) async throws -> ReminderResponse {
         let trimmedTitle = request.title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedTitle.isEmpty else {
             throw ReminderError.emptyTitle
         }
         
-        let scheduledDate = combine(date: request.date, time: request.time)
+        let scheduledDate = ReminderDateComposer.combine(date: request.date, time: request.time)
         let isPast = Calendar.current.compare(
             scheduledDate,
             to: .now,
@@ -76,21 +88,5 @@ final class UpdateReminderUseCase: UpdateReminderInputBoundary, Sendable {
             reminderDescription: updatedReminder.reminderDescription,
             tripID: updatedReminder.tripID
         )
-    }
-    
-    // TODO: faz isso ser uma função global
-    private func combine(date: Date, time: Date) -> Date {
-        let calendar = Calendar.current
-        let dateComponents = calendar.dateComponents([.year, .month, .day], from: date)
-        let timeComponents = calendar.dateComponents([.hour, .minute], from: time)
-        
-        var combined = DateComponents()
-        combined.year = dateComponents.year
-        combined.month = dateComponents.month
-        combined.day = dateComponents.day
-        combined.hour = timeComponents.hour
-        combined.minute = timeComponents.minute
-        
-        return calendar.date(from: combined) ?? date
     }
 }

@@ -9,7 +9,21 @@
 
 import Foundation
 
-struct GenerateChecklistUseCase {
+/// Pure domain use case that builds the default checklist for a trip.
+///
+/// Generates standard essential items—scaling clothing quantities from the trip's duration in
+/// days—plus purpose-specific extras (`.work` vs `.freeTime`), distributing essentials to the
+/// first selected luggage and extras to the last selected luggage.
+nonisolated struct GenerateChecklistUseCase: Sendable {
+
+    /// Generates the default outbound checklist items for the given trip.
+    ///
+    /// Quantities for daily clothing scale with `max(1, trip.duration)`:
+    /// - `"Roupas íntimas"`: `days + 1`
+    /// - `"Camisetas"`: `days`
+    ///
+    /// - Parameter trip: Domain trip whose duration, type, and selected luggages drive generation.
+    /// - Returns: Generated default catalog items with estimated unit volumes in liters.
     func execute(for trip: Trip) -> [ChecklistItem] {
         let days = max(1, trip.duration)
         let firstBag = trip.luggageIDs.first
@@ -36,6 +50,7 @@ struct GenerateChecklistUseCase {
             ChecklistItem(
                 name: $0.0,
                 quantity: $0.1,
+                isEssential: false,
                 luggageID: lastBag,
                 unitLiters: CalculateLuggageOccupationUseCase.defaultUnitLiters(forItemNamed: $0.0)
             )

@@ -11,7 +11,7 @@ import Foundation
 ///
 /// `LuggageResponse` carries the resulting luggage data back to the presentation layer
 /// after operations such as creating or updating a ``Luggage``.
-struct LuggageResponse: Sendable {
+nonisolated struct LuggageResponse: Sendable {
     let id: UUID
     let name: String
     let liters: LitersModel

@@ -9,7 +9,9 @@
 
 import Foundation
 
+/// Presentation mapping from ``LitersModel`` capacity buckets to luggage illustration asset names.
 extension LitersModel {
+    /// Asset catalog image name representing this luggage size.
     var imageName: String {
         switch self {
         case .s: "SmallBaggage"

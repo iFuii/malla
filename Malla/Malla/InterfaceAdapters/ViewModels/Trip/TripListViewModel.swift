@@ -9,19 +9,7 @@
 import Foundation
 import Observation
 
-/// ViewModel da tela "Minhas Viagens".
-///
-/// [ALTERADO] Antes `TripListPresenter`. Mudanças:
-/// - CORREÇÃO DO ERRO DE COMPILAÇÃO `Value of type 'GetTripsUseCase' has no member 'execute'`:
-///   o Júlio renomeou o método do caso de uso para `getTrip()` (protocolo `GetTripInputBoudary`)
-///   e este arquivo ainda chamava `execute()`.
-/// - Passou a depender dos PROTOCOLOS (`GetTripInputBoudary`, `DeleteTripInputBoudary`) e não das
-///   structs concretas — é o que a Clean Architecture pede (a regra de dependência aponta para
-///   as portas de entrada dos Use Cases) e permite testar o ViewModel com dublês.
-/// - Renomeado para `ViewModel` para ficar igual aos do Leonardo (`LuggageListViewModel`...).
-/// - Recebeu o estado de filtro (`typeFilter`, `showsDone`) e `filteredTrips`: o que antes era
-///   `@State` + `filter` dentro da View agora é lógica de apresentação testável aqui.
-/// - Recebeu `delete(_:)` (swipe/menu de contexto da lista).
+/// View model for the Trips tab: loading, status/purpose filtering, and trip deletion.
 @MainActor
 @Observable
 final class TripListViewModel {
@@ -30,26 +18,32 @@ final class TripListViewModel {
     private(set) var isLoading = false
     private(set) var errorMessage: String?
 
-    /// Filtro por motivo (nil = todas). Estado de apresentação.
+    /// Optional trip purpose filter (`nil` includes all trip types).
     var typeFilter: TripType?
-    /// `false` = viagens em andamento; `true` = concluídas (aba do `StatusSegmentedControl`).
+    /// `false` displays active trips; `true` displays completed trips.
     var showsDone = false
 
-    private let getTrips: any GetTripInputBoudary
-    private let deleteTrip: any DeleteTripInputBoudary
+    private let getTrips: any GetTripInputBoundary
+    private let deleteTrip: any DeleteTripInputBoundary
 
-    init(getTrips: any GetTripInputBoudary, deleteTrip: any DeleteTripInputBoudary) {
+    /// Creates the trip list view model.
+    ///
+    /// - Parameters:
+    ///   - getTrips: Boundary used to fetch persisted trips.
+    ///   - deleteTrip: Boundary used to delete a trip.
+    init(getTrips: any GetTripInputBoundary, deleteTrip: any DeleteTripInputBoundary) {
         self.getTrips = getTrips
         self.deleteTrip = deleteTrip
     }
 
-    /// Viagens exibidas considerando aba (andamento/concluídas) e filtro por motivo.
+    /// Trips filtered by the active completion segment (``showsDone``) and ``typeFilter``.
     var filteredTrips: [Trip] {
         trips.filter {
             $0.isReturnCompleted == showsDone && (typeFilter == nil || $0.type == typeFilter)
         }
     }
 
+    /// Loads all persisted trips and updates ``trips`` and ``errorMessage``.
     func loadTrips() async {
         isLoading = true
         errorMessage = nil
@@ -66,6 +60,9 @@ final class TripListViewModel {
         }
     }
 
+    /// Deletes `trip` via ``DeleteTripInputBoundary`` and refreshes ``trips``.
+    ///
+    /// - Parameter trip: The trip selected for deletion.
     func delete(_ trip: Trip) async {
         do {
             try await deleteTrip.deleteTrip(tripID: trip.id)

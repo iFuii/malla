@@ -7,22 +7,17 @@
 
 import Foundation
 
-// TODO: passa o ID como parametro nos use cases
-/// Viagem do usuário (camada **Entities**: só `Foundation`, sem SwiftUI/SwiftData).
+/// A user trip (the **Entities** layer: only `Foundation`, no SwiftUI/SwiftData).
 ///
-/// [ALTERADO] Base do Júlio mantida (mesmos campos e mesma ordem de parâmetros).
-/// O que mudou e por quê:
-/// - `id` agora pode ser informado no `init` (default `UUID()`).
-///   CORREÇÃO: antes o `init` SEMPRE gerava um id novo, então o repositório devolvia, a cada
-///   `get()`, viagens com ids diferentes das gravadas — impossível abrir/editar/excluir.
-/// - Campos `let` viraram `var` (exceto `id`) para a edição de viagem e o checklist alterarem a
-///   entidade sem recriá-la.
-/// - Novos campos com valor padrão (`luggageIDs`, `reminders`, `items`, `returnItems`,
-///   `isReturnCompleted`) para suportar o fluxo Planejar Viagem → Checklist. Como têm default,
-///   todo código existente que chama `Trip(name:...)` continua compilando.
-/// - `ufPicture` (decisão do Júlio) continua sendo a fonte da foto do card: o ViewModel grava
-///   nele o estado de destino escolhido.
+/// [CHANGED] The checklist left this entity. `items`, `returnItems`, `activeItems` and
+/// `closeOutboundList()` were removed: the items are now rows in ``TripItemModel``, owned by
+/// ``TripItemsRepository``, so the checklist screen no longer loads the whole trip to show them.
+///
+/// [CHANGED] `leg` was removed with them. The leg is no longer a property of the trip: it is
+/// derived from the checklist itself (the trip is on the return leg once it has return items), and
+/// that derivation belongs to the checklist view model, which is the only place that needs it.
 nonisolated struct Trip: Identifiable, Equatable, Sendable {
+
     let id: UUID
     var name: String
     var date: Date
@@ -35,18 +30,13 @@ nonisolated struct Trip: Identifiable, Equatable, Sendable {
     var origin: String
     var destination: String
 
-    // [NOVO] IDs das bagagens (Luggage) escolhidas para esta viagem.
+    /// Identifiers of the luggages chosen for this trip.
     var luggageIDs: [UUID]
-    // [NOVO] Lembretes do formulário (viajam junto da viagem no mesmo save).
+    /// Reminders filled in the planning form (saved together with the trip).
     var reminders: [Reminder]
-    // [NOVO] Checklist de ida (ativo até o usuário concluir a mala de ida).
-    var items: [ChecklistItem]
-    // [NOVO] Checklist de volta; `nil` enquanto a lista de ida ainda está aberta.
-    var returnItems: [ChecklistItem]?
-    // [NOVO] Marca a viagem como concluída (aba "Concluídas").
+    /// Whether the trip has been completed (the "Concluídas" tab).
     var isReturnCompleted: Bool
-    // [NOVO] `true` = ida e volta; `false` = somente ida (toggle "Ida e volta" do formulário).
-    // O padrão é `true` porque todas as viagens criadas antes deste campo tinham ida e volta.
+    /// Whether the trip has a return leg (`true`) or is outbound only (`false`).
     var isRoundTrip: Bool
 
     init(
@@ -63,8 +53,6 @@ nonisolated struct Trip: Identifiable, Equatable, Sendable {
         destination: String,
         luggageIDs: [UUID] = [],
         reminders: [Reminder] = [],
-        items: [ChecklistItem] = [],
-        returnItems: [ChecklistItem]? = nil,
         isReturnCompleted: Bool = false,
         isRoundTrip: Bool = true
     ) {
@@ -81,40 +69,17 @@ nonisolated struct Trip: Identifiable, Equatable, Sendable {
         self.destination = destination
         self.luggageIDs = luggageIDs
         self.reminders = reminders
-        self.items = items
-        self.returnItems = returnItems
         self.isReturnCompleted = isReturnCompleted
         self.isRoundTrip = isRoundTrip
     }
 
-    // MARK: Regras de negócio da viagem
+    // MARK: Trip rules
 
-    /// Perna atual da viagem: ida enquanto não existe lista de volta.
-    /// Reaproveita o `WayTypeModel` do Leonardo.
-    var leg: WayTypeModel { returnItems == nil ? .goWay : .returnWay }
-
-    /// [NOVO] Tipo da viagem exibido no card: "Ida" ou "Ida e volta".
-    /// (Diferente de `leg`, que indica em qual lista do checklist o usuário está.)
+    /// The trip type shown on the card: "Ida" or "Ida e volta".
+    ///
+    /// Different from the checklist leg, which is derived from the items and lives in the
+    /// checklist view model.
     var way: WayTypeModel { isRoundTrip ? .roundTrip : .goWay }
-
-    /// Lista que o usuário está marcando agora (volta, se já existir; senão ida).
-    var activeItems: [ChecklistItem] {
-        get { returnItems ?? items }
-        set {
-            if returnItems == nil { items = newValue }
-            else { returnItems = newValue }
-        }
-    }
-
-    /// Fecha a lista de ida e cria a de volta com todos os itens desmarcados.
-    mutating func closeOutboundList() {
-        guard returnItems == nil else { return }
-        returnItems = items.map { item in
-            var copy = item
-            copy.isChecked = false
-            return copy
-        }
-    }
 
     var endDate: Date {
         Calendar.current.date(byAdding: .day, value: max(duration - 1, 0), to: date) ?? date

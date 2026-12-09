@@ -12,10 +12,16 @@
 
 import Foundation
 
+/// Validates trip updates, persists changes, and resynchronizes local reminder notifications.
 struct UpdateTripUseCase: UpdateTripInputBoundary {
     private let repository: any TripRepository
     private let notificationScheduler: (any NotificationSchedulerProtocol)?
 
+    /// Creates the update-trip use case.
+    ///
+    /// - Parameters:
+    ///   - repository: Trip persistence boundary.
+    ///   - notificationScheduler: Optional scheduler used to cancel/reschedule reminder alerts.
     init(
         repository: any TripRepository,
         notificationScheduler: (any NotificationSchedulerProtocol)? = nil
@@ -24,6 +30,11 @@ struct UpdateTripUseCase: UpdateTripInputBoundary {
         self.notificationScheduler = notificationScheduler
     }
 
+    /// Validates `trip`, updates it in storage, and synchronizes pending notifications.
+    ///
+    /// - Parameter trip: Updated trip entity.
+    /// - Returns: The persisted ``Trip`` entity.
+    /// - Throws: ``TripError/emptyName`` when the trimmed trip name is empty.
     func updateTrip(_ trip: Trip) async throws -> Trip {
         let name = trip.name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw TripError.emptyName }

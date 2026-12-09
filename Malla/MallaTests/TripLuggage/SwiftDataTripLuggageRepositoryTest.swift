@@ -9,6 +9,7 @@ import Testing
 import SwiftData
 @testable import Malla
 
+/// Integration tests for ``SwiftDataTripLuggageRepository`` CRUD and existence checks.
 @Suite(.serialized)
 @MainActor
 struct SwiftDataTripLuggageRepositoryTest {
@@ -21,7 +22,7 @@ struct SwiftDataTripLuggageRepositoryTest {
         let (sut, container) = try mock.makeSUT()
         let trip = try mock.seedTrip(in: container)
         let item = try mock.seedItem(in: container)
-        let luggage = mock.makeLuggage(trip: trip, items: [item])
+        let luggage = mock.makeLuggage(tripID: trip.id, items: [mock.makeDomainItem(from: item)])
 
         try await sut.add(luggage)
 
@@ -34,7 +35,7 @@ struct SwiftDataTripLuggageRepositoryTest {
     @Test func addAceitaMalaVazia() async throws {
         let (sut, container) = try mock.makeSUT()
         let trip = try mock.seedTrip(in: container)
-        let luggage = mock.makeLuggage(trip: trip)
+        let luggage = mock.makeLuggage(tripID: trip.id)
 
         try await sut.add(luggage)
 
@@ -46,24 +47,19 @@ struct SwiftDataTripLuggageRepositoryTest {
     @Test func addFalhaQuandoTripNaoExiste() async throws {
         let (sut, container) = try mock.makeSUT()
         _ = container
-        let tripFantasma = TripModel(
-            id: UUID(), name: "fantasma", date: Date(), UFPicture: UFModel.ac,
-            type: .freeTime, duration: 1, ufOrigin: .ac, ufDestination: .al,
-            origin: "x", destination: "y"
-        )
 
         await #expect(throws: TripLuggageUseCaseError.self) {
-            try await sut.add(mock.makeLuggage(trip: tripFantasma))
+            try await sut.add(mock.makeLuggage(tripID: UUID()))
         }
     }
 
     @Test func addFalhaQuandoItemNaoExiste() async throws {
         let (sut, container) = try mock.makeSUT()
         let trip = try mock.seedTrip(in: container)
-        let itemFantasma = TripItemModel(id: UUID(), name: "x", quantity: 1, size: nil, isEssencial: false)
+        let itemFantasma = Items(id: UUID(), name: "x", quantity: 1, size: nil, isEssencial: false)
 
         await #expect(throws: TripLuggageUseCaseError.self) {
-            try await sut.add(mock.makeLuggage(trip: trip, items: [itemFantasma]))
+            try await sut.add(mock.makeLuggage(tripID: trip.id, items: [itemFantasma]))
         }
     }
 
@@ -79,7 +75,7 @@ struct SwiftDataTripLuggageRepositoryTest {
 
         #expect(result?.id == seeded.id)
         #expect(result?.name == seeded.name)
-        #expect(result?.trip.id == trip.id)
+        #expect(result?.tripID == trip.id)
         #expect(result?.items.map(\.id) == [item.id])
     }
 
@@ -107,7 +103,7 @@ struct SwiftDataTripLuggageRepositoryTest {
         let trip = try mock.seedTrip(in: container)
         let seeded = try mock.seedLuggage(in: container, trip: trip)
 
-        try await sut.update(mock.makeLuggage(id: seeded.id, name: "Mala nova", trip: trip))
+        try await sut.update(mock.makeLuggage(id: seeded.id, name: "Mala nova", tripID: trip.id))
 
         let saved = try mock.fetchLuggage(id: seeded.id, in: container)
         #expect(saved?.name == "Mala nova")
@@ -119,7 +115,7 @@ struct SwiftDataTripLuggageRepositoryTest {
         let tripB = try mock.seedTrip(in: container)
         let seeded = try mock.seedLuggage(in: container, trip: tripA)
 
-        try await sut.update(mock.makeLuggage(id: seeded.id, trip: tripB))
+        try await sut.update(mock.makeLuggage(id: seeded.id, tripID: tripB.id))
 
         let saved = try mock.fetchLuggage(id: seeded.id, in: container)
         #expect(saved?.trip?.id == tripB.id)
@@ -132,7 +128,7 @@ struct SwiftDataTripLuggageRepositoryTest {
         let itemB = try mock.seedItem(in: container, name: "B")
         let seeded = try mock.seedLuggage(in: container, trip: trip, itens: [itemA, itemB])
 
-        try await sut.update(mock.makeLuggage(id: seeded.id, trip: trip, items: [itemA]))
+        try await sut.update(mock.makeLuggage(id: seeded.id, tripID: trip.id, items: [mock.makeDomainItem(from: itemA)]))
 
         let saved = try mock.fetchLuggage(id: seeded.id, in: container)
         #expect(saved?.items?.map(\.id) == [itemA.id])
@@ -146,7 +142,13 @@ struct SwiftDataTripLuggageRepositoryTest {
         let itemB = try mock.seedItem(in: container, name: "B")
         let seeded = try mock.seedLuggage(in: container, trip: trip, itens: [itemA])
 
-        try await sut.update(mock.makeLuggage(id: seeded.id, trip: trip, items: [itemA, itemB]))
+        try await sut.update(
+            mock.makeLuggage(
+                id: seeded.id,
+                tripID: trip.id,
+                items: [mock.makeDomainItem(from: itemA), mock.makeDomainItem(from: itemB)]
+            )
+        )
 
         let saved = try mock.fetchLuggage(id: seeded.id, in: container)
         #expect(Set(saved?.items?.map(\.id) ?? []) == Set([itemA.id, itemB.id]))
@@ -157,7 +159,7 @@ struct SwiftDataTripLuggageRepositoryTest {
         let trip = try mock.seedTrip(in: container)
 
         await #expect(throws: TripLuggageUseCaseError.self) {
-            try await sut.update(mock.makeLuggage(trip: trip))
+            try await sut.update(mock.makeLuggage(tripID: trip.id))
         }
     }
 

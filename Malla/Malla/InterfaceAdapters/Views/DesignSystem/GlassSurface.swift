@@ -11,7 +11,7 @@ import SwiftUI
 
 extension View {
 
-    /// Liquid Glass no iOS 26 ou superior; superfície sólida com sombra nas versões anteriores.
+    /// Applies Liquid Glass on iOS 26+ or a tinted solid surface with a subtle shadow on earlier versions.
     @ViewBuilder
     func glassSurface<S: Shape>(in shape: S, tint: Color? = nil) -> some View {
         if #available(iOS 26.0, *) {

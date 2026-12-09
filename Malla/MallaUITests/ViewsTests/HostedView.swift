@@ -11,6 +11,7 @@ import Testing
 import UIKit
 @testable import Malla
 
+/// Hosts a SwiftUI view inside an active `UIWindow` so lifecycle modifiers execute during tests.
 @MainActor
 final class HostedView {
     private var window: UIWindow?

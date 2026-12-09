@@ -8,6 +8,7 @@
 
 import SwiftUI
 
+/// Modal sheet allowing users to pick one or more registered ``Luggage`` items for a trip.
 struct SelectLuggageSheet: View {
     let luggage: [Luggage]
     let initialSelection: [UUID]
@@ -15,6 +16,12 @@ struct SelectLuggageSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var selection: [UUID]
 
+    /// Creates the luggage selection sheet.
+    ///
+    /// - Parameters:
+    ///   - luggage: Available luggage options to display.
+    ///   - initialSelection: Identifiers initially marked as selected.
+    ///   - onConfirm: Callback invoked with the confirmed luggage identifiers.
     init(luggage: [Luggage], initialSelection: [UUID], onConfirm: @escaping ([UUID]) -> Void) {
         self.luggage = luggage
         self.initialSelection = initialSelection

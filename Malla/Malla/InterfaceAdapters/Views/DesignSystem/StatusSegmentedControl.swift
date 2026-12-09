@@ -9,8 +9,10 @@
 
 import SwiftUI
 
+/// Animated two-segment control toggling between active ("A fazer") and completed ("Feitas") trips.
 struct StatusSegmentedControl: View {
 
+    /// Binding indicating whether completed trips (`true`) or upcoming trips (`false`) are active.
     @Binding var showsDone: Bool
     @Namespace private var namespace
 

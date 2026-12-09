@@ -8,12 +8,14 @@
 import Foundation
 @testable import Malla
 
+/// Generic error stub thrown by test spies when configured to simulate failures.
 enum SpyError: Error {
     case failed
 }
 
+/// Test spy for ``GetTripInputBoundary`` returning configured trips and counting invocations.
 @MainActor
-final class SpyGetTripUseCase: GetTripInputBoudary {
+final class SpyGetTripUseCase: GetTripInputBoundary {
     var trips: [Trip]
     var error: (any Error)?
     private(set) var callCount = 0
@@ -29,6 +31,7 @@ final class SpyGetTripUseCase: GetTripInputBoudary {
     }
 }
 
+/// Test spy for ``CreateTripInputBoundary`` recording created trips.
 @MainActor
 final class SpyCreateTripUseCase: CreateTripInputBoundary {
     var error: (any Error)?
@@ -40,6 +43,7 @@ final class SpyCreateTripUseCase: CreateTripInputBoundary {
     }
 }
 
+/// Test spy for ``UpdateTripInputBoundary`` recording updated trips.
 @MainActor
 final class SpyUpdateTripUseCase: UpdateTripInputBoundary {
     var error: (any Error)?
@@ -54,7 +58,7 @@ final class SpyUpdateTripUseCase: UpdateTripInputBoundary {
 
 /// Removes the trip from the paired `SpyGetTripUseCase`, so a reload reflects the deletion.
 @MainActor
-final class SpyDeleteTripUseCase: DeleteTripInputBoudary {
+final class SpyDeleteTripUseCase: DeleteTripInputBoundary {
     var error: (any Error)?
     private(set) var deletedIDs: [UUID] = []
     private let source: SpyGetTripUseCase
@@ -70,6 +74,7 @@ final class SpyDeleteTripUseCase: DeleteTripInputBoudary {
     }
 }
 
+/// Test spy for ``SearchTripsInputBoundary`` recording search queries and returning stubbed trips.
 @MainActor
 final class SpySearchTripsUseCase: SearchTripsInputBoundary {
     var trips: [Trip]
@@ -87,6 +92,7 @@ final class SpySearchTripsUseCase: SearchTripsInputBoundary {
     }
 }
 
+/// Test spy for ``GetLuggageInputBoundary`` recording lookup calls and returning stubbed luggages.
 @MainActor
 final class SpyGetLuggageUseCase: GetLuggageInputBoundary {
     var luggage: [Luggage]
@@ -111,6 +117,7 @@ final class SpyGetLuggageUseCase: GetLuggageInputBoundary {
     }
 }
 
+/// Test spy for ``GetCitiesInputBoundary`` recording requested states and returning stubbed cities.
 @MainActor
 final class SpyGetCitiesUseCase: GetCitiesInputBoundary {
     var cities: [Municipality]
@@ -128,11 +135,155 @@ final class SpyGetCitiesUseCase: GetCitiesInputBoundary {
     }
 }
 
+/// Test spy for ``GetTripItemInputBoundary`` filtering in-memory items by luggage and leg.
 @MainActor
-final class SpyDeleteTripItemUseCase: DeleteTripItemBoundary {
-    private(set) var calls: [(itemIDs: [UUID], luggageID: UUID)] = []
+final class SpyGetTripItemsUseCase: GetTripItemInputBoundary {
+    var items: [Items]
+    var error: (any Error)?
+    private(set) var calls: [(luggages: [UUID], isReturn: Bool)] = []
 
-    func deleteTripItem(itemIds: [UUID], luggege: UUID) async throws {
-        calls.append((itemIds, luggege))
+    init(items: [Items] = []) {
+        self.items = items
+    }
+
+    func get(luggages: [UUID], isReturn: Bool) async throws -> [Items] {
+        calls.append((luggages, isReturn))
+        if let error { throw error }
+        return items.filter { item in
+            item.isReturn == isReturn && (item.luggageID.map { luggages.contains($0) } ?? false)
+        }
+    }
+}
+
+/// Test spy for ``CreateItemInputBoundary`` validating and appending items to a paired ``SpyGetTripItemsUseCase``.
+@MainActor
+final class SpyCreateTripItemUseCase: CreateItemInputBoundary {
+    var error: (any Error)?
+    private(set) var requests: [CreateItemRequest] = []
+    private let source: SpyGetTripItemsUseCase?
+
+    init(source: SpyGetTripItemsUseCase? = nil) {
+        self.source = source
+    }
+
+    func execute(_ request: CreateItemRequest) async throws -> CreateItemResponse {
+        requests.append(request)
+        if let error { throw error }
+        let trimmed = request.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw ItemsUseCaseError.emptyName }
+        guard request.quantity > 0 else { throw ItemsUseCaseError.invalidQuantity }
+        let item = Items(
+            id: request.id,
+            name: trimmed,
+            quantity: request.quantity,
+            size: request.size,
+            isEssencial: request.isEssencial,
+            isChecked: false,
+            isReturn: request.isReturn,
+            isCustom: request.isCustom,
+            luggageID: request.luggageID
+        )
+        source?.items.append(item)
+        return CreateItemResponse(
+            id: item.id,
+            name: item.name,
+            quantity: item.quantity,
+            size: item.size,
+            isEssencial: item.isEssencial
+        )
+    }
+}
+
+/// Test spy for ``DeleteTripItemInputBoundary`` removing deleted items from a paired ``SpyGetTripItemsUseCase``.
+@MainActor
+final class SpyDeleteTripItemUseCase: DeleteTripItemInputBoundary {
+    var error: (any Error)?
+    private(set) var calls: [(itemIDs: [UUID], luggageID: UUID)] = []
+    private let source: SpyGetTripItemsUseCase?
+
+    init(source: SpyGetTripItemsUseCase? = nil) {
+        self.source = source
+    }
+
+    func deleteTripItem(itemIds: [UUID], luggage: UUID) async throws {
+        calls.append((itemIds, luggage))
+        if let error { throw error }
+        source?.items.removeAll { itemIds.contains($0.id) }
+    }
+}
+
+/// Test spy for ``UpdateTripItemQuantityInputBoundary`` updating quantities on a paired ``SpyGetTripItemsUseCase``.
+@MainActor
+final class SpyUpdateTripItemQuantityUseCase: UpdateTripItemQuantityInputBoundary {
+    var error: (any Error)?
+    private(set) var calls: [(id: UUID, quantity: Int)] = []
+    private let source: SpyGetTripItemsUseCase?
+
+    init(source: SpyGetTripItemsUseCase? = nil) {
+        self.source = source
+    }
+
+    func execute(id: UUID, quantity: Int) async throws {
+        calls.append((id, quantity))
+        if let error { throw error }
+        guard quantity > 0 else { throw ItemsUseCaseError.invalidQuantity }
+        if let index = source?.items.firstIndex(where: { $0.id == id }) {
+            source?.items[index].quantity = quantity
+        }
+    }
+}
+
+/// Test spy for ``UpdateTripItemCheckedInputBoundary`` updating checked states on a paired ``SpyGetTripItemsUseCase``.
+@MainActor
+final class SpyUpdateTripItemCheckedUseCase: UpdateTripItemCheckedInputBoundary {
+    var error: (any Error)?
+    private(set) var calls: [(id: UUID, isChecked: Bool)] = []
+    private let source: SpyGetTripItemsUseCase?
+
+    init(source: SpyGetTripItemsUseCase? = nil) {
+        self.source = source
+    }
+
+    func execute(id: UUID, isChecked: Bool) async throws {
+        calls.append((id, isChecked))
+        if let error { throw error }
+        if let index = source?.items.firstIndex(where: { $0.id == id }) {
+            source?.items[index].isChecked = isChecked
+        }
+    }
+}
+
+/// Test spy for ``CloseOutboundItemsInputBoundary`` cloning outbound items as unchecked return items.
+@MainActor
+final class SpyCloseOutboundItemsUseCase: CloseOutboundItemsInputBoundary {
+    var error: (any Error)?
+    private(set) var calls: [[UUID]] = []
+    private let source: SpyGetTripItemsUseCase?
+
+    init(source: SpyGetTripItemsUseCase? = nil) {
+        self.source = source
+    }
+
+    func execute(luggages: [UUID]) async throws {
+        calls.append(luggages)
+        if let error { throw error }
+        guard let source else { return }
+        guard !source.items.contains(where: \.isReturn) else { return }
+        let copies = source.items
+            .filter { !$0.isReturn && ($0.luggageID.map { luggages.contains($0) } ?? false) }
+            .map { item in
+                Items(
+                    id: UUID(),
+                    name: item.name,
+                    quantity: item.quantity,
+                    size: item.size,
+                    isEssencial: item.isEssencial,
+                    isChecked: false,
+                    isReturn: true,
+                    isCustom: item.isCustom,
+                    luggageID: item.luggageID
+                )
+            }
+        source.items.append(contentsOf: copies)
     }
 }

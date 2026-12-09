@@ -8,19 +8,27 @@
 import Foundation
 import SwiftData
 
+/// The SwiftData model of a trip.
+///
+/// [CHANGED] `checklistData` and `returnChecklistData` are gone. The checklist used to be a JSON
+/// blob inside this table only because ``TripItemModel`` had no checked state and no notion of
+/// outbound/return; both now exist, so the items live where they belong.
+///
+/// Nothing was added here: the leg of the checklist is derived from the items, so this table does
+/// not need a flag for it.
 @Model
 final class TripModel {
-    
+
     var id: UUID
     var name: String
     var date: Date
     var UFPicture: UFModel
     var type: TripType
     var luggage: [UUID]?
-    
+
     @Relationship(deleteRule: .cascade, inverse: \ReminderModel.trip)
     var reminders: [ReminderModel]? = []
-    
+
     var duration: Int
     var recurrence: RecurrenceModel?
     var ufOrigin: UFModel
@@ -28,20 +36,12 @@ final class TripModel {
     var origin: String
     var destination: String
 
-    // [NOVO] Campos opcionais com default `nil`: o SwiftData faz migração leve em bases já
-    // existentes (colunas novas anuláveis) e os testes que chamam `TripModel(...)` sem esses
-    // parâmetros continuam compilando.
-    // Checklist de ida/volta guardado como JSON de `[ChecklistItem]`. Motivo: `TripItemModel`
-    // (Monge) não tem estado "marcado" nem a noção de lista de ida e de volta.
-    var checklistData: Data? = nil
-    var returnChecklistData: Data? = nil
+    // Optional with a `nil` default: SwiftData performs a lightweight migration on existing
+    // stores and older records read as the fallback in `makeEntity(from:)`.
     var isReturnCompleted: Bool? = nil
-    // [NOVO] Ida e volta (`true`) ou só ida (`false`). Opcional com default `nil` pelo mesmo
-    // motivo dos campos acima (migração leve). `nil` em bases antigas é lido como `true`.
+    /// `true` = ida e volta; `false` = somente ida. `nil` in old stores reads as `true`.
     var isRoundTrip: Bool? = nil
-    
-    
-    
+
     init(
         id: UUID,
         name: String,
@@ -56,8 +56,6 @@ final class TripModel {
         ufDestination: UFModel,
         origin: String,
         destination: String,
-        checklistData: Data? = nil,
-        returnChecklistData: Data? = nil,
         isReturnCompleted: Bool? = nil,
         isRoundTrip: Bool? = nil
     ) {
@@ -74,12 +72,7 @@ final class TripModel {
         self.ufDestination = ufDestination
         self.origin = origin
         self.destination = destination
-        self.checklistData = checklistData
-        self.returnChecklistData = returnChecklistData
         self.isReturnCompleted = isReturnCompleted
         self.isRoundTrip = isRoundTrip
     }
-    
-    
 }
-

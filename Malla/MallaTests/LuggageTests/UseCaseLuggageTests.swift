@@ -9,6 +9,7 @@ import Testing
 @testable import Malla
 import SwiftData
 
+/// Unit tests covering luggage creation, update, deletion, and retrieval use cases.
 struct UseCaseLuggageTests {
     
     let mockRepository = MockLuggageRepository()

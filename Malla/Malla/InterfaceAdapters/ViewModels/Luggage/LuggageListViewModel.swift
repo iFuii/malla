@@ -19,19 +19,32 @@ import Observation
 /// ``luggages`` is `nil` until the first call to ``load()`` finishes. The view reads
 /// ``isLoading``, ``isEmpty``, and ``emptyStateMessage`` to render the loading indicator,
 /// empty state, or luggage grid without duplicating presentation logic.
+@MainActor
 @Observable
-class LuggageListViewModel {
+final class LuggageListViewModel {
     private let deleteUseCase: any DeleteLuggageInputBoundary
     private let getUseCase: any GetLuggageInputBoundary
 
     /// Message shown by the success alert after a luggage is deleted.
-    let sucessAlertMessage: String = "Bagagem deletada com sucesso"
+    let successAlertMessage: String = "Bagagem deletada com sucesso"
     /// Message shown by the error alert. Empty when there is no error.
     var errorMessage = ""
     /// Whether the success alert is visible.
-    var showSucessAlert: Bool = false
+    var showSuccessAlert: Bool = false
     /// Whether the error alert is visible.
     var showErrorAlert: Bool = false
+    /// Luggage item staged for deletion while the confirmation alert is displayed.
+    var luggageToDelete: Luggage?
+
+    /// Whether the delete confirmation alert is currently presented.
+    var isShowingDeleteConfirmation: Bool {
+        get { luggageToDelete != nil }
+        set {
+            if !newValue {
+                luggageToDelete = nil
+            }
+        }
+    }
 
     /// The luggage shown on screen.
     ///
@@ -62,20 +75,54 @@ class LuggageListViewModel {
         self.getUseCase = get
     }
 
+    /// Stages `luggage` for deletion so the view presents a confirmation alert before removing it.
+    ///
+    /// - Parameter luggage: The luggage item selected by the user for deletion.
+    func requestDelete(_ luggage: Luggage) {
+        luggageToDelete = luggage
+    }
+
+    /// Cancels the pending deletion and clears ``luggageToDelete`` without removing any item.
+    func cancelDelete() {
+        luggageToDelete = nil
+    }
+
+    /// Confirms deletion of ``luggageToDelete``, clears the pending state, and deletes the item.
+    ///
+    /// Does nothing when ``luggageToDelete`` is `nil`.
+    func confirmDelete() async {
+        guard let luggage = luggageToDelete else { return }
+        await confirmDelete(luggage)
+    }
+
+    /// Confirms deletion of `luggage`, clears ``luggageToDelete``, and deletes the item.
+    ///
+    /// Passing the presented ``Luggage`` explicitly ensures the deletion executes even when
+    /// SwiftUI clears ``isShowingDeleteConfirmation`` (and ``luggageToDelete``) before the
+    /// asynchronous alert button `Task` begins running.
+    ///
+    /// - Parameter luggage: The luggage item confirmed for deletion.
+    func confirmDelete(_ luggage: Luggage) async {
+        luggageToDelete = nil
+        await delete(luggage.id)
+    }
+
     /// Deletes the luggage with the given identifier, updates the alert state, and reloads ``luggages``.
     ///
     /// All errors are handled internally: ``LuggageError/notFound`` and any other failure set
-    /// ``errorMessage`` and ``showErrorAlert``; success sets ``showSucessAlert`` and triggers
-    /// ``load()`` so the list stays synchronized.
+    /// ``errorMessage`` and ``showErrorAlert``; success removes the item immediately from
+    /// ``luggages``, sets ``showSuccessAlert``, and triggers ``load()`` so the list stays
+    /// synchronized.
     ///
     /// - Parameter id: The identifier of the luggage to delete.
     func delete(_ id: UUID) async {
         errorMessage = ""
-        showSucessAlert = false
+        showSuccessAlert = false
         showErrorAlert = false
         do {
             try await deleteUseCase.deleteLuggage(id)
-            showSucessAlert = true
+            luggages?.removeAll { $0.id == id }
+            showSuccessAlert = true
             await load()
         } catch LuggageError.notFound {
             errorMessage = "Não foi possível deletar a sua bagagem."
@@ -101,7 +148,7 @@ class LuggageListViewModel {
                 luggages = []
             }
             errorMessage = "Não foi possível carregar as bagagens."
-            showSucessAlert = false
+            showSuccessAlert = false
             showErrorAlert = true
         }
     }

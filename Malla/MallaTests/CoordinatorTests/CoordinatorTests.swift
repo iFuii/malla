@@ -1,84 +1,106 @@
 //
 //  CoordinatorTests.swift
-//  Malla
+//  MallaTests
 //
 //  Created by Leonardo Gonçalves da Silva on 30/11/26.
 //
-import Testing
+
+import Foundation
 import SwiftUI
+import Testing
 @testable import Malla
 
+/// Unit tests for ``Coordinator`` navigation stacks, tab selection, and sheet presentation.
 @MainActor
 struct CoordinatorTests {
     let coordinator = Coordinator()
-    
-    @Test("It should start with an empty stack and on the main screen")
+
+    @Test("It should start with empty stacks, trip tab selected, and no sheet")
     func initialState() {
-       
-        
         #expect(coordinator.path.isEmpty)
         #expect(coordinator.currentTab == .trip)
         #expect(coordinator.sheet == nil)
     }
-    
-    @Test("You should be able to add a new element")
+
+    @Test("It should push a stack route onto the active tab")
     func push() {
-        
-        coordinator.push(.tripHome)
-        
+        coordinator.push(.createTrip)
+
         #expect(coordinator.path.count == 1)
+        #expect(coordinator.tripPath.count == 1)
+        #expect(coordinator.luggagePath.isEmpty)
     }
-    
-    @Test("You should be able to remove the last element")
+
+    @Test("It should pop the last route from the active tab")
     func pop() {
-        coordinator.push(.tripHome)
+        coordinator.push(.createTrip)
         coordinator.pop()
-        
+
         #expect(coordinator.path.isEmpty)
-        
     }
-    
-    @Test("You should be able to empty the stack")
+
+    @Test("It should empty the active tab stack on popToRoot")
     func popToRoot() {
-        coordinator.push(.tripHome)
-        coordinator.push(.luggageHome)
-        
+        coordinator.push(.createTrip)
+        coordinator.push(.packingDone)
+
         coordinator.popToRoot()
         #expect(coordinator.path.isEmpty)
     }
-    
-    @Test("You should be able to remove an element by index")
+
+    @Test("It should remove the requested number of routes on pop(count:)")
     func popCount() {
-        coordinator.push(.tripHome)
-        coordinator.push(.luggageHome)
-        coordinator.push(.tripHome)
-        
+        coordinator.push(.createTrip)
+        coordinator.push(.tripDetails(UUID()))
+        coordinator.push(.packingDone)
+
         coordinator.pop(count: 2)
         #expect(coordinator.path.count == 1)
     }
-    
-    @Test("You should be able to add an element to the sheet")
-    func presentSheet() {
-        coordinator.presentSheet(.luggageHome)
-        
-        #expect(coordinator.sheet != nil)
-    }
-    
-    @Test("You should be able to remove the element in the sheet")
-    func dismissSheet() {
-        coordinator.presentSheet(.luggageHome)
+
+    @Test("It should present and dismiss typed AppSheetRoute modals")
+    func presentAndDismissSheet() {
+        coordinator.presentSheet(.createBag)
+        #expect(coordinator.sheet == .createBag)
+
+        let tripID = UUID()
+        coordinator.presentSheet(.createTripLuggage(tripID))
+        #expect(coordinator.sheet == .createTripLuggage(tripID))
+        #expect(coordinator.sheet?.id == "createTripLuggage-\(tripID.uuidString)")
+
         coordinator.dismissSheet()
-        
         #expect(coordinator.sheet == nil)
     }
-    
-//    @Test("It should build the view for the route")
-//    func buildRoutes() {
-//        
-//        let tripView = coordinator.build(.tripHome)
-//        let luggageView = coordinator.build(.luggageHome)
-//        //TODO: change EmptyView to real screen name
-//        #expect(String(describing: type(of: tripView)).contains("EmptyView"))
-//        #expect(String(describing: type(of: luggageView)).contains("BagsView"))
-//    }
+
+    @Test("It should switch to the trip tab and replace the top route on showTripDetails")
+    func showTripDetailsReplacesTopRoute() {
+        coordinator.currentTab = .trip
+        coordinator.push(.createTrip)
+
+        coordinator.showTripDetails(UUID())
+
+        #expect(coordinator.currentTab == .trip)
+        #expect(coordinator.tripPath.count == 1)
+    }
+
+    @Test("It should clear sheets, switch to trip tab, and navigate on openTripFromNotification")
+    func openTripFromNotificationResetsNavigation() {
+        coordinator.currentTab = .search
+        coordinator.presentSheet(.createBag)
+
+        coordinator.openTripFromNotification(UUID())
+
+        #expect(coordinator.sheet == nil)
+        #expect(coordinator.currentTab == .trip)
+        #expect(coordinator.tripPath.count == 1)
+    }
+
+    @Test("AppLaunchState should start showing splash and hide it on finishSplash")
+    func launchStateFinishesSplash() {
+        let launchState = AppLaunchState()
+        #expect(launchState.isShowingSplash == true)
+
+        launchState.finishSplash()
+        #expect(launchState.isShowingSplash == false)
+    }
 }

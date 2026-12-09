@@ -7,13 +7,14 @@ import Foundation
 import Testing
 @testable import Malla
 
+/// Unit tests verifying full-luggage capacity warnings in ``ChecklistViewModel``.
 @Suite("Full Luggage Capacity Warning (#166)")
 @MainActor
 struct EvaluateLuggageCapacityTests {
 
     // MARK: - Mocks
 
-    private final class MockGetTrips: GetTripInputBoudary {
+    private final class MockGetTrips: GetTripInputBoundary {
         var trips: [Trip]
         init(trips: [Trip]) { self.trips = trips }
         func getTrip() async throws -> [Trip] { trips }
@@ -70,13 +71,14 @@ struct EvaluateLuggageCapacityTests {
     @Test("ChecklistViewModel activates full and over-capacity warnings based on item quantity and ignores custom items")
     func viewModelTogglesFullLuggageWarning() async throws {
         let bag = Luggage(id: UUID(), name: "Mala P", liters: .s, occupation: 1.0) // 22L
-        let item = ChecklistItem(
+        let item = Items(
             name: "Camisetas",
             quantity: 11,
-            isEssential: true,
+            size: 2.0,
+            isEssencial: true,
             isChecked: false,
-            luggageID: bag.id,
-            unitLiters: 2.0
+            isReturn: false,
+            luggageID: bag.id
         )
         let trip = Trip(
             name: "Salvador",
@@ -88,15 +90,21 @@ struct EvaluateLuggageCapacityTests {
             ufDestination: .ba,
             origin: "São Paulo",
             destination: "Salvador",
-            luggageIDs: [bag.id],
-            items: [item]
+            luggageIDs: [bag.id]
         )
+        let getItems = SpyGetTripItemsUseCase(items: [item])
 
         let viewModel = ChecklistViewModel(
             tripID: trip.id,
             getTrips: MockGetTrips(trips: [trip]),
             updateTrip: MockUpdateTrip(),
-            getLuggage: MockGetLuggage(luggages: [bag])
+            getLuggage: MockGetLuggage(luggages: [bag]),
+            getTripItems: getItems,
+            createTripItem: SpyCreateTripItemUseCase(source: getItems),
+            deleteTripItem: SpyDeleteTripItemUseCase(source: getItems),
+            updateQuantity: SpyUpdateTripItemQuantityUseCase(source: getItems),
+            updateChecked: SpyUpdateTripItemCheckedUseCase(source: getItems),
+            closeOutboundItems: SpyCloseOutboundItemsUseCase(source: getItems)
         )
 
         await viewModel.load()

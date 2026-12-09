@@ -7,6 +7,7 @@
 
 import Foundation
 
+/// Domain errors thrown during trip item validation and persistence operations.
 enum ItemsUseCaseError: LocalizedError {
     case emptyName
     case invalidQuantity
@@ -15,14 +16,15 @@ enum ItemsUseCaseError: LocalizedError {
     case notFound
     case emptyIds
 
+    /// Localized Portuguese error message presented to the user.
     var errorDescription: String? {
         switch self {
         case .emptyName: "O nome do item não pode ficar vazio."
         case .invalidQuantity: "A quantidade deve ser maior que zero."
-        case .emptyLuggage: "bagagem não encontrada"
-        case .emptyTrip: "viagem não encontra"
-        case .notFound: ""
-        case .emptyIds: "espero reseber um id"
+        case .emptyLuggage: "Bagagem não encontrada."
+        case .emptyTrip: "Viagem não encontrada."
+        case .notFound: "Item ou bagagem não encontrado."
+        case .emptyIds: "Selecione ao menos um item."
         }
     }
 }

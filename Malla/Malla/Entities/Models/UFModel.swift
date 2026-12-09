@@ -7,12 +7,8 @@
 
 import Foundation
 
-/// [ALTERADO] Base do Monge (mesmos casos e rawValues, nada removido). Mudanças:
-/// - `CaseIterable` + `Identifiable` + `Sendable`: alimentam o Picker de estado (UF) do
-///   formulário de viagem sem lista manual.
-/// - `abbreviation`: sigla exibida no seletor ("SP", "MG"...).
-/// - `photoAssetName`: nome do imageset da foto do estado, tratando o caso em que o nome do
-///   asset difere do `assetName` calculado (Goiás está como "goiais" no catálogo de imagens).
+/// Brazilian federative units (states and Federal District) used for trip origin, destination,
+/// and state photo lookup.
 nonisolated enum UFModel: String, Codable, CaseIterable, Identifiable, Sendable {
     case ac = "Acre"
     case al = "Alagoas"
@@ -44,10 +40,10 @@ nonisolated enum UFModel: String, Codable, CaseIterable, Identifiable, Sendable 
 
     var id: String { rawValue }
 
-    /// Sigla oficial da UF, derivada do nome do case (`.sp` → "SP").
+    /// Official two-letter Brazilian state abbreviation (for example, `.sp` → `"SP"`).
     var abbreviation: String { String(describing: self).uppercased() }
 
-    /// Nome "padrão" do imageset (sem acento, minúsculo, com hífen).
+    /// Normalized image set name (lowercase, diacritic-free, hyphen-separated).
     var assetName: String {
         rawValue
             .folding(options: .diacriticInsensitive, locale: .current)
@@ -55,13 +51,6 @@ nonisolated enum UFModel: String, Codable, CaseIterable, Identifiable, Sendable 
             .replacingOccurrences(of: " ", with: "-")
     }
 
-    /// Nome do imageset da foto do estado em `Assets.xcassets/Images/Photos`.
-    /// CORREÇÃO: o catálogo tem `goiais.imageset` (typo) enquanto `assetName` gera "goias".
-    /// Se um dia o imageset for renomeado para "goias", basta remover este `switch`.
-    var photoAssetName: String {
-        switch self {
-        case .go: return "goiais"
-        default: return assetName
-        }
-    }
+    /// Image set name for the state's photo in `Assets.xcassets/Images/Photos`.
+    var photoAssetName: String { assetName }
 }

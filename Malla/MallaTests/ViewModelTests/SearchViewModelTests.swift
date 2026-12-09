@@ -7,6 +7,7 @@ import Foundation
 import Testing
 @testable import Malla
 
+/// Unit tests for ``SearchViewModel`` covering trip filtering, clearing, and luggage lookup.
 @MainActor
 struct SearchViewModelTests {
 
@@ -54,5 +55,25 @@ struct SearchViewModelTests {
 
         #expect(viewModel.trips.isEmpty)
         #expect(viewModel.luggage.isEmpty)
+        #expect(viewModel.hasNoResults)
+    }
+
+    @Test("It should own searchText, isSearchPresented, and search() using current query")
+    func searchStateOwnedByViewModel() async {
+        let trip = Fixture.trip(destination: "Curitiba")
+        let (viewModel, search, _) = makeSUT(trips: [trip])
+
+        #expect(viewModel.isQueryEmpty)
+        #expect(viewModel.isSearchPresented == false)
+
+        viewModel.searchText = "  mochila "
+        viewModel.isSearchPresented = true
+        #expect(viewModel.isQueryEmpty == false)
+
+        await viewModel.search()
+
+        #expect(search.queries == ["  mochila "])
+        #expect(viewModel.luggage.map(\.id) == [backpack.id])
+        #expect(viewModel.hasNoResults == false)
     }
 }

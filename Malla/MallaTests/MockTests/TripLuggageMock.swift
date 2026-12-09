@@ -10,6 +10,7 @@ import SwiftData
 import Testing
 @testable import Malla
 
+/// Test helper configuring an in-memory ``SwiftDataTripLuggageRepository`` and seeding trip-luggage records.
 final class TripLuggageMock {
 
     func makeSUT() throws -> (repository: SwiftDataTripLuggageRepository, container: ModelContainer) {
@@ -99,9 +100,13 @@ final class TripLuggageMock {
     func makeLuggage(
         id: UUID = UUID(),
         name: String = "Mala de bordo",
-        trip: TripModel,
-        items: [TripItemModel] = []
+        tripID: UUID,
+        items: [Items] = []
     ) -> TripLuggage {
-        TripLuggage(id: id, name: name, litersTotal: .s, trip: trip, items: items)
+        TripLuggage(id: id, name: name, litersTotal: .s, tripID: tripID, items: items)
+    }
+
+    func makeDomainItem(from model: TripItemModel) -> Items {
+        TripItemMapper.toEntity(model)
     }
 }

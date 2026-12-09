@@ -100,6 +100,47 @@ nonisolated struct CalculateLuggageOccupationUseCase: Sendable {
         )
     }
 
+    /// Resolves the unit volume in liters for a ``Items`` checklist entry.
+    ///
+    /// Custom user-added items always return `nil` because their physical volume cannot be estimated.
+    /// Otherwise, uses the item's explicit ``Items/size`` when positive, falling back to the
+    /// built-in catalog lookup.
+    ///
+    /// - Parameter item: Luggage item to inspect.
+    /// - Returns: Positive unit volume in liters, or `nil` when the item cannot be calculated.
+    func unitLiters(for item: Items) -> Double? {
+        guard !item.isCustom else { return nil }
+        if let explicit = item.size {
+            return explicit > 0 ? explicit : nil
+        }
+        return Self.defaultUnitLiters(forItemNamed: item.name)
+    }
+
+    /// Calculates the luggage occupation for the given ``Items`` list and capacity.
+    ///
+    /// - Parameters:
+    ///   - items: Luggage items assigned to the luggage.
+    ///   - capacityLiters: Maximum capacity of the luggage in liters.
+    /// - Returns: A ``LuggageOccupation`` summarizing occupied liters, raw ratio, and clamped progress.
+    func execute(items: [Items], capacityLiters: Double) -> LuggageOccupation {
+        let validCapacity = max(capacityLiters, 0)
+        guard validCapacity > 0 else {
+            return LuggageOccupation(occupiedLiters: 0, capacityLiters: 0)
+        }
+
+        let occupied = items.reduce(0.0) { partialResult, item in
+            guard item.isChecked, let unitVolume = unitLiters(for: item) else {
+                return partialResult
+            }
+            return partialResult + (unitVolume * Double(max(item.quantity, 1)))
+        }
+
+        return LuggageOccupation(
+            occupiedLiters: occupied,
+            capacityLiters: validCapacity
+        )
+    }
+
     private static func normalize(_ text: String) -> String {
         text
             .trimmingCharacters(in: .whitespacesAndNewlines)

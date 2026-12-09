@@ -7,9 +7,12 @@
 //  alerta de mala pequena e persistência vivem no ViewModel/Use Cases.
 //
 
-
 import SwiftUI
 
+/// Trip creation and editing form backed by ``PlanTripViewModel``.
+///
+/// Renders route selection, date range, trip purpose, luggage assignment, reminders, and
+/// recurrence while delegating all validation and persistence logic to the view model.
 struct PlanTripView: View {
     private static let addReminderAnchorID = "addReminderAnchor"
 
@@ -19,49 +22,36 @@ struct PlanTripView: View {
     @State private var isGenerating = false
     @State private var pendingFocusReminderID: UUID?
     @FocusState private var focusedReminderID: UUID?
-
-    init(viewModel: PlanTripViewModel) {
-        _viewModel = State(initialValue: viewModel)
-    }
-
+    
+    /// Creates the trip planning screen.
+    ///
+    /// - Parameter viewModel: View model managing form state and persistence.
+    init(viewModel: PlanTripViewModel) { _viewModel = State(initialValue: viewModel) }
+    
     var body: some View {
         Group {
             switch viewModel.state {
-            case .loading:
-                ProgressView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-            case .notFound:
-                ContentUnavailableView(
-                    "Viagem não encontrada",
-                    systemImage: "airplane",
-                    description: Text("Volte à lista e tente abrir a viagem novamente.")
-                )
-
-            case .ready:
-                form
+                case .loading:
+                    ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                case .notFound:
+                    ContentUnavailableView("Viagem não encontrada", systemImage: "airplane",
+                                           description: Text("Volte à lista e tente abrir a viagem novamente."))
+                case .ready:
+                    form
             }
         }
         .background(MallaTheme.background.ignoresSafeArea())
         .appNavigationTitle(viewModel.isEditing ? "Editar Viagem" : "Planejar Viagem")
         .toolbar(.hidden, for: .tabBar)
-        .task {
-            await viewModel.load()
-        }
+        .task { await viewModel.load() }
         .onChange(of: coordinator.sheet) { oldValue, newValue in
-            if oldValue == .createBag && newValue == nil {
-                Task {
-                    await viewModel.loadLuggage()
-                }
-            }
+            if oldValue == .createBag && newValue == nil { Task { await viewModel.loadLuggage() } }
         }
-        .onChange(of: viewModel.startDate) { _, _ in
-            viewModel.refreshReminderDates()
-        }
+        .onChange(of: viewModel.startDate) { _, _ in viewModel.refreshReminderDates() }
     }
-
-    // MARK: - Formulário
-
+    
+    // MARK: Formulário
+    
     private var form: some View {
         ScrollViewReader { proxy in
             ScrollView {
@@ -69,36 +59,19 @@ struct PlanTripView: View {
                     section("Para onde você vai?") {
                         RouteCardView(viewModel: viewModel)
                     }
-
                     section("Período") {
-                        RangeCalendarView(
-                            start: Bindable(viewModel).startDate,
-                            end: Bindable(viewModel).endDate
-                        )
-
-                        ToggleRow(
-                            title: "Ida e volta",
-                            isOn: Bindable(viewModel).isRoundTrip
-                        )
+                        RangeCalendarView(start: Bindable(viewModel).startDate, end: Bindable(viewModel).endDate)
+                        // [NOVO] Define se a viagem é só de ida ou de ida e volta (selo do card).
+                        ToggleRow(title: "Ida e volta", isOn: Bindable(viewModel).isRoundTrip)
                     }
-
-                    section("Motivo") {
-                        reasonPicker
-                    }
-
+                    section("Motivo") { reasonPicker }
                     section("Bagagem") {
                         bagSection
                         repeatRow
                     }
-
-                    section("Lembretes (Opcional)") {
-                        reminderSection
-                    }
-
+                    section("Lembretes (Opcional)") { reminderSection }
                     if let error = viewModel.errorMessage {
-                        Text(error)
-                            .font(.jakarta(13))
-                            .foregroundStyle(MallaTheme.danger)
+                        Text(error).font(.jakarta(13)).foregroundStyle(MallaTheme.danger)
                     }
                 }
                 .padding(.horizontal, MallaTheme.margin)
@@ -110,16 +83,11 @@ struct PlanTripView: View {
                 if let oldValue, oldValue != newValue {
                     viewModel.commitReminderName(id: oldValue)
                 }
-
                 guard let newValue else { return }
-
                 let isLastReminder = newValue == viewModel.reminders.last?.id
-
                 Task { @MainActor in
                     try? await Task.sleep(for: .milliseconds(150))
-
                     guard focusedReminderID == newValue else { return }
-
                     withAnimation(.easeInOut(duration: 0.25)) {
                         if isLastReminder {
                             proxy.scrollTo(Self.addReminderAnchorID, anchor: .bottom)
@@ -132,143 +100,109 @@ struct PlanTripView: View {
             .toolbar {
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
-
-                    Button("OK") {
-                        focusedReminderID = nil
-                    }
-                    .font(.jakarta(14, weight: .semibold))
-                    .foregroundStyle(MallaTheme.titleNormal)
+                    Button("OK") { focusedReminderID = nil }
+                        .font(.jakarta(14, weight: .semibold))
+                        .foregroundStyle(MallaTheme.titleNormal)
                 }
             }
             .safeAreaInset(edge: .bottom) {
                 BottomBar {
-                    PrimaryButton(
-                        isGenerating ? "Gerando lista…" : "Gerar Lista",
-                        isEnabled: viewModel.isValid && !isGenerating
-                    ) {
+                    PrimaryButton(isGenerating ? "Gerando lista…" : "Gerar Lista",
+                                  isEnabled: viewModel.isValid && !isGenerating) {
                         focusedReminderID = nil
-
                         Task {
                             isGenerating = true
                             defer { isGenerating = false }
-
-                            guard let trip = await viewModel.generateList() else {
-                                return
-                            }
-
+                            guard let trip = await viewModel.generateList() else { return }
                             coordinator.showTripDetails(trip.id)
                         }
                     }
                 }
             }
             .sheet(isPresented: $showingLuggagePicker) {
-                SelectLuggageSheet(
-                    luggage: viewModel.availableLuggage,
-                    initialSelection: viewModel.selectedLuggageIDs
-                ) { ids in
+                SelectLuggageSheet(luggage: viewModel.availableLuggage,
+                                   initialSelection: viewModel.selectedLuggageIDs) { ids in
                     viewModel.setSelectedLuggageIDs(ids)
                 }
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
+                                   .presentationDetents([.medium, .large])
+                                   .presentationDragIndicator(.visible)
             }
         }
     }
-
-    private func section<Content: View>(
-        _ title: String,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
+    
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionLabel(title)
             content()
         }
     }
-
-    // MARK: - Bagagem
-
+    
+    // MARK: Motivo
+    
+    private var reasonPicker: some View {
+        AdaptiveStack(spacing: MallaTheme.margin) {
+            ForEach(TripType.allCases) { reason in
+                let isOn = viewModel.type == reason
+                Button { viewModel.type = reason } label: {
+                    Text(reason.rawValue).font(.jakarta(14, weight: isOn ? .bold : .medium))
+                        .foregroundStyle(isOn ? Color.white : MallaTheme.primary)
+                        .frame(maxWidth: .infinity).frame(minHeight: 44)
+                        .background(Capsule().fill(isOn ? MallaTheme.primary : MallaTheme.tertiary))
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isOn ? .isSelected : [])
+            }
+        }
+    }
+    
+    // MARK: Bagagem
+    
     private var bagSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let assessment = viewModel.assessment,
-               assessment.isInsufficient {
+            if let assessment = viewModel.assessment, assessment.isInsufficient {
                 VStack(alignment: .leading, spacing: 2) {
-                    Label(
-                        "A mala pode ser pequena demais para esta viagem.",
-                        systemImage: "exclamationmark.triangle.fill"
-                    )
-                    .font(.jakarta(11, weight: .semibold))
-
-                    Text(
-                        "Considere escolher uma mala maior para acomodar os itens necessários (estimativa: \(assessment.neededLiters)L, capacidade: \(assessment.capacityLiters)L)."
-                    )
-                    .font(.jakarta(10))
+                    Label("A mala pode ser pequena demais para esta viagem.", systemImage: "exclamationmark.triangle.fill")
+                        .font(.jakarta(11, weight: .semibold))
+                    Text("Considere escolher uma mala maior para acomodar os itens necessários (estimativa: \(assessment.neededLiters)L, capacidade: \(assessment.capacityLiters)L).")
+                        .font(.jakarta(10))
                 }
                 .foregroundStyle(MallaTheme.danger)
             }
-
+            
             ForEach(viewModel.selectedBags) { bag in
-                Button {
-                    showingLuggagePicker = true
-                } label: {
+                Button { showingLuggagePicker = true } label: {
                     HStack(spacing: 10) {
-                        Image(bag.liters.imageName)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 28, height: 28)
-
-                        Text(bag.name)
-                            .font(.jakarta(14))
-                            .foregroundStyle(MallaTheme.TitleGreen)
-                            .lineLimit(1)
-
+                        Image(bag.liters.imageName).resizable().scaledToFit().frame(width: 28, height: 28)
+                        Text(bag.name).font(.jakarta(14)).foregroundStyle(MallaTheme.TitleGreen).lineLimit(1)
                         Spacer(minLength: 8)
-
                         Text("\(bag.liters.sizeCode) • \(bag.liters.rawValue)")
-                            .font(.jakarta(11))
-                            .foregroundStyle(MallaTheme.TitleGreen)
-                            .lineLimit(1)
+                            .font(.jakarta(11)).foregroundStyle(MallaTheme.TitleGreen).lineLimit(1)
                     }
-                    .padding(.horizontal, MallaTheme.margin)
-                    .frame(minHeight: MallaTheme.rowHeight)
-                    .background(Capsule().fill(MallaTheme.card))
-                    .contentShape(Capsule())
+                    .padding(.horizontal, MallaTheme.margin).frame(minHeight: MallaTheme.rowHeight)
+                    .background(Capsule().fill(MallaTheme.card)).contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
             }
-
-            AddRow(title: "Adicionar Bagagem") {
-                showingLuggagePicker = true
-            }
-
-            AddRow(title: "Criar Bagagem") {
-                coordinator.presentSheet(.createBag)
-            }
+            AddRow(title: "Adicionar Bagagem") { showingLuggagePicker = true }
+            AddRow(title: "Criar Bagagem") { coordinator.presentSheet(.createBag) }
         }
     }
-
+    
     private var repeatRow: some View {
         AdaptiveStack(spacing: 4) {
-            Text("Repetir viagem (Opcional)")
-                .font(.jakarta(14))
-                .foregroundStyle(MallaTheme.titleNormal)
-
-            Picker(
-                "Repetir viagem (Opcional)",
-                selection: Bindable(viewModel).repeatChoice
-            ) {
-                ForEach(TripRepeatChoice.allCases) {
-                    Text($0.rawValue).tag($0)
-                }
+            Text("Repetir viagem (Opcional)").font(.jakarta(14)).foregroundStyle(MallaTheme.titleNormal)
+            Picker("Repetir viagem (Opcional)", selection: Bindable(viewModel).repeatChoice) {
+                ForEach(TripRepeatChoice.allCases) { Text($0.rawValue).tag($0) }
             }
             .tint(.gray)
         }
-        .padding(.horizontal, MallaTheme.margin)
-        .frame(minHeight: MallaTheme.rowHeight)
+        .padding(.horizontal, MallaTheme.margin).frame(minHeight: MallaTheme.rowHeight)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Capsule().fill(MallaTheme.card))
     }
-
-    // MARK: - Lembretes
-
+    
+    // MARK: Lembretes
+    
     private var reminderSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             if !viewModel.reminders.isEmpty {
@@ -276,14 +210,11 @@ struct PlanTripView: View {
                     ForEach(viewModel.reminders) { reminder in
                         reminderRow(reminder)
                             .id(reminder.id)
-
-                        Divider()
-                            .padding(.leading, 34)
+                        Divider().padding(.leading, 34)
                     }
                 }
                 .padding(.horizontal, 10)
             }
-
             AddRow(title: "Adicionar lembrete") {
                 let newID = viewModel.addReminder()
                 pendingFocusReminderID = newID
@@ -295,14 +226,8 @@ struct PlanTripView: View {
     private func reminderRow(_ reminder: Reminder) -> some View {
         HStack(spacing: 12) {
             Button {
-                if focusedReminderID == reminder.id {
-                    focusedReminderID = nil
-                }
-
-                if pendingFocusReminderID == reminder.id {
-                    pendingFocusReminderID = nil
-                }
-
+                if focusedReminderID == reminder.id { focusedReminderID = nil }
+                if pendingFocusReminderID == reminder.id { pendingFocusReminderID = nil }
                 viewModel.removeReminder(reminder.id)
             } label: {
                 Image(systemName: "minus.circle.fill")
@@ -310,22 +235,13 @@ struct PlanTripView: View {
                     .foregroundStyle(MallaTheme.remove)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(
-                reminder.title.isEmpty
-                    ? "Remover lembrete"
-                    : "Remover \(reminder.title)"
-            )
+            .accessibilityLabel(reminder.title.isEmpty ? "Remover lembrete" : "Remover \(reminder.title)")
 
             TextField(
                 "",
                 text: Binding(
                     get: { reminder.title },
-                    set: {
-                        viewModel.updateReminderName(
-                            id: reminder.id,
-                            name: $0
-                        )
-                    }
+                    set: { viewModel.updateReminderName(id: reminder.id, name: $0) }
                 ),
                 prompt: Text("Nome do lembrete")
                     .foregroundColor(MallaTheme.tertiaryText.opacity(0.7))
@@ -346,34 +262,20 @@ struct PlanTripView: View {
                 }
             }
             .accessibilityLabel("Nome do lembrete")
-            .accessibilityValue(
-                reminder.title.isEmpty ? "vazio" : reminder.title
-            )
+            .accessibilityValue(reminder.title.isEmpty ? "vazio" : reminder.title)
 
             Menu {
-                Picker(
-                    "Alerta",
-                    selection: Binding(
-                        get: {
-                            reminder.offset ?? TripReminderOffset.none
-                        },
-                        set: {
-                            viewModel.setReminderOffset(reminder.id, $0)
-                        }
-                    )
-                ) {
-                    ForEach(TripReminderOffset.allCases) {
-                        Text($0.rawValue).tag($0)
-                    }
+                Picker("Alerta", selection: Binding(
+                    get: { reminder.offset ?? TripReminderOffset.none },
+                    set: { viewModel.setReminderOffset(reminder.id, $0) }
+                )) {
+                    ForEach(TripReminderOffset.allCases) { Text($0.rawValue).tag($0) }
                 }
             } label: {
                 HStack(spacing: 4) {
-                    Text(
-                        (reminder.offset ?? TripReminderOffset.none).rawValue
-                    )
-                    .font(.jakarta(12))
-                    .lineLimit(1)
-
+                    Text((reminder.offset ?? TripReminderOffset.none).rawValue)
+                        .font(.jakarta(12))
+                        .lineLimit(1)
                     Image(systemName: "chevron.up.chevron.down")
                         .font(.system(size: 10, weight: .semibold))
                 }
@@ -382,63 +284,34 @@ struct PlanTripView: View {
                 .contentShape(Rectangle())
             }
             .accessibilityLabel("Antecedência do lembrete")
-            .accessibilityValue(
-                (reminder.offset ?? TripReminderOffset.none).rawValue
-            )
+            .accessibilityValue((reminder.offset ?? TripReminderOffset.none).rawValue)
         }
         .frame(minHeight: MallaTheme.rowHeight)
-    }
-
-    // MARK: - Motivo
-
-    private var reasonPicker: some View {
-        AdaptiveStack(spacing: MallaTheme.margin) {
-            ForEach(TripType.allCases) { reason in
-                let isOn = viewModel.type == reason
-
-                Button {
-                    viewModel.type = reason
-                } label: {
-                    Text(reason.rawValue)
-                        .font(.jakarta(14, weight: isOn ? .bold : .medium))
-                        .foregroundStyle(isOn ? Color.white : MallaTheme.primary)
-                        .frame(maxWidth: .infinity)
-                        .frame(minHeight: 44)
-                        .background(
-                            Capsule().fill(
-                                isOn ? MallaTheme.primary : MallaTheme.tertiary
-                            )
-                        )
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(isOn ? .isSelected : [])
-            }
-        }
     }
 }
 
 // MARK: - RouteCardView
 
+/// Card displaying origin and destination state/city selectors with sheet triggers.
 private struct RouteCardView: View {
     @Bindable var viewModel: PlanTripViewModel
     @State private var activeSheet: RouteSheet?
-
+    
+    /// Identifies which state or city picker sheet is currently presented.
     private enum RouteSheet: Identifiable {
         case originUF
         case destinationUF
         case originCity
         case destinationCity
-
+        
         var id: Self { self }
     }
-
+    
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             routeRow(
                 title: "Origem",
-                placeholder: viewModel.originUF == nil
-                    ? "Selecione a UF"
-                    : "Selecionar cidade",
+                placeholder: viewModel.originUF == nil ? "Selecione a UF" : "Selecionar cidade",
                 selectedCity: viewModel.origin,
                 selectedUF: viewModel.originUF,
                 isLoading: viewModel.isLoadingOriginCities,
@@ -446,12 +319,10 @@ private struct RouteCardView: View {
                 onTapUF: { activeSheet = .originUF },
                 onTapCity: { activeSheet = .originCity }
             )
-
+            
             routeRow(
                 title: "Destino",
-                placeholder: viewModel.destinationUF == nil
-                    ? "Selecione a UF"
-                    : "Selecionar cidade",
+                placeholder: viewModel.destinationUF == nil ? "Selecione a UF" : "Selecionar cidade",
                 selectedCity: viewModel.destination,
                 selectedUF: viewModel.destinationUF,
                 isLoading: viewModel.isLoadingDestinationCities,
@@ -462,55 +333,44 @@ private struct RouteCardView: View {
         }
         .padding(MallaTheme.margin)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: MallaTheme.cardRadius)
-                .fill(MallaTheme.primary)
-        )
+        .background(RoundedRectangle(cornerRadius: MallaTheme.cardRadius).fill(MallaTheme.primary))
         .sheet(item: $activeSheet) { sheet in
             switch sheet {
-            case .originUF:
-                UFPickerSheet(
-                    title: "Estado de Origem",
-                    selectedUF: viewModel.originUF
-                ) { newUF in
-                    Task {
-                        await viewModel.updateOriginUF(newUF)
+                case .originUF:
+                    UFPickerSheet(
+                        title: "Estado de Origem",
+                        selectedUF: viewModel.originUF
+                    ) { newUF in
+                        Task { await viewModel.updateOriginUF(newUF) }
                     }
-                }
-
-            case .destinationUF:
-                UFPickerSheet(
-                    title: "Estado de Destino",
-                    selectedUF: viewModel.destinationUF
-                ) { newUF in
-                    Task {
-                        await viewModel.updateDestinationUF(newUF)
+                    
+                case .destinationUF:
+                    UFPickerSheet(
+                        title: "Estado de Destino",
+                        selectedUF: viewModel.destinationUF
+                    ) { newUF in
+                        Task { await viewModel.updateDestinationUF(newUF) }
                     }
-                }
-
-            case .originCity:
-                CityPickerSheet(
-                    title: "Cidade de Origem",
-                    uf: viewModel.originUF,
-                    selectedCity: $viewModel.origin,
-                    isLoading: viewModel.isLoadingOriginCities,
-                    errorMessage: viewModel.originCitiesError,
-                    filter: viewModel.filteredOriginCities(query:)
-                )
-
-            case .destinationCity:
-                CityPickerSheet(
-                    title: "Cidade de Destino",
-                    uf: viewModel.destinationUF,
-                    selectedCity: $viewModel.destination,
-                    isLoading: viewModel.isLoadingDestinationCities,
-                    errorMessage: viewModel.destinationCitiesError,
-                    filter: viewModel.filteredDestinationCities(query:)
-                )
+                    
+                case .originCity:
+                    CityPickerSheet(
+                        title: "Cidade de Origem",
+                        uf: viewModel.originUF,
+                        selectedCity: $viewModel.origin,
+                        viewModel: viewModel.makeOriginCitySearchViewModel()
+                    )
+                    
+                case .destinationCity:
+                    CityPickerSheet(
+                        title: "Cidade de Destino",
+                        uf: viewModel.destinationUF,
+                        selectedCity: $viewModel.destination,
+                        viewModel: viewModel.makeDestinationCitySearchViewModel()
+                    )
             }
         }
     }
-
+    
     private func routeRow(
         title: String,
         placeholder: String,
@@ -522,14 +382,8 @@ private struct RouteCardView: View {
         onTapCity: @escaping () -> Void
     ) -> some View {
         let isCityEnabled = selectedUF != nil
-
         return HStack(alignment: .bottom, spacing: 12) {
-            ufButton(
-                selectedUF: selectedUF,
-                title: title,
-                action: onTapUF
-            )
-
+            ufButton(selectedUF: selectedUF, title: title, action: onTapUF)
             cityField(
                 title,
                 placeholder,
@@ -538,11 +392,10 @@ private struct RouteCardView: View {
                 isEnabled: isCityEnabled,
                 action: onTapCity
             )
-
             wayTag(way)
         }
     }
-
+    
     private func ufButton(
         selectedUF: UFModel?,
         title: String,
@@ -552,30 +405,23 @@ private struct RouteCardView: View {
             HStack(spacing: 4) {
                 Text(selectedUF?.abbreviation ?? "UF")
                     .font(.jakarta(14, weight: .semibold))
-                    .foregroundStyle(
-                        selectedUF == nil
-                            ? MallaTheme.TitleGreen.opacity(0.8)
-                            : MallaTheme.TitleGreen
-                    )
+                    .foregroundStyle(selectedUF == nil ? MallaTheme.TitleGreen.opacity(0.8) : MallaTheme.TitleGreen)
                     .lineLimit(1)
-
+                
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(MallaTheme.TitleGreen)
             }
             .padding(.horizontal, 10)
             .frame(minWidth: 56, minHeight: 44)
-            .background(
-                RoundedRectangle(cornerRadius: MallaTheme.fieldRadius)
-                    .fill(Color.white.opacity(0.12))
-            )
+            .background(RoundedRectangle(cornerRadius: MallaTheme.fieldRadius).fill(Color.white.opacity(0.12)))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Estado de \(title.lowercased())")
         .accessibilityValue(selectedUF?.rawValue ?? "não escolhido")
     }
-
+    
     private func cityField(
         _ title: String,
         _ placeholder: String,
@@ -586,22 +432,13 @@ private struct RouteCardView: View {
     ) -> some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .font(.serif(14))
-                    .foregroundStyle(MallaTheme.sage)
-
+                Text(title).font(.serif(14)).foregroundStyle(MallaTheme.sage)
                 HStack(spacing: 6) {
                     Text(selectedCity.isEmpty ? placeholder : selectedCity)
                         .font(.jakarta(15))
-                        .foregroundStyle(
-                            selectedCity.isEmpty
-                                ? Color.white.opacity(0.5)
-                                : Color.white
-                        )
+                        .foregroundStyle(selectedCity.isEmpty ? Color.white.opacity(0.5) : Color.white)
                         .lineLimit(1)
-
                     Spacer(minLength: 4)
-
                     if isLoading {
                         ProgressView()
                             .tint(.white)
@@ -612,10 +449,7 @@ private struct RouteCardView: View {
                             .foregroundStyle(MallaTheme.sage)
                     }
                 }
-
-                Rectangle()
-                    .fill(MallaTheme.sage.opacity(0.5))
-                    .frame(height: 1)
+                Rectangle().fill(MallaTheme.sage.opacity(0.5)).frame(height: 1)
             }
             .frame(minWidth: 120, maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
@@ -623,7 +457,7 @@ private struct RouteCardView: View {
         .buttonStyle(.plain)
         .disabled(!isEnabled)
     }
-
+    
     private func wayTag(_ way: WayTypeModel) -> some View {
         Text(way.rawValue)
             .font(.jakarta(12))
@@ -636,34 +470,31 @@ private struct RouteCardView: View {
 
 // MARK: - UFPickerSheet
 
+/// Sheet allowing the user to pick a Brazilian federative unit (UF).
 private struct UFPickerSheet: View {
     let title: String
     let selectedUF: UFModel?
     let onSelect: (UFModel) -> Void
-
+    
     @Environment(\.dismiss) private var dismiss
-
+    
     var body: some View {
         VStack(spacing: 0) {
             HStack {
                 Text(title)
                     .font(.jakarta(17, weight: .bold))
                     .foregroundStyle(MallaTheme.titleNormal.opacity(0.8))
-
                 Spacer()
-
-                Button("Fechar") {
-                    dismiss()
-                }
-                .font(.jakarta(15, weight: .medium))
-                .foregroundStyle(MallaTheme.titleNormal.opacity(0.8))
+                Button("Fechar") { dismiss() }
+                    .font(.jakarta(15, weight: .medium))
+                    .foregroundStyle(MallaTheme.titleNormal.opacity(0.8))
             }
             .padding(.horizontal, MallaTheme.margin)
             .padding(.top, 16)
             .padding(.bottom, 12)
-
+            
             Divider()
-
+            
             ScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(PlanTripViewModel.ufOptions) { uf in
@@ -676,13 +507,13 @@ private struct UFPickerSheet: View {
                                     .font(.jakarta(14, weight: .bold))
                                     .foregroundStyle(MallaTheme.titleNormal)
                                     .frame(width: 32, alignment: .leading)
-
+                                
                                 Text(uf.rawValue)
                                     .font(.jakarta(15))
                                     .foregroundStyle(MallaTheme.titleNormal.opacity(0.6))
-
+                                
                                 Spacer()
-
+                                
                                 if selectedUF == uf {
                                     Image(systemName: "checkmark")
                                         .font(.system(size: 13, weight: .semibold))
@@ -694,7 +525,7 @@ private struct UFPickerSheet: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-
+                        
                         Divider()
                             .padding(.leading, MallaTheme.margin)
                     }

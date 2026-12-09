@@ -7,10 +7,16 @@
 
 import Foundation
 
-struct DeleteTripUseCase: DeleteTripInputBoudary {
+/// Deletes a persisted trip and cancels all local notifications associated with it.
+struct DeleteTripUseCase: DeleteTripInputBoundary {
     private let repository: any TripRepository
     private let notificationScheduler: (any NotificationSchedulerProtocol)?
     
+    /// Creates the delete trip use case.
+    ///
+    /// - Parameters:
+    ///   - repository: Trip persistence boundary.
+    ///   - notificationScheduler: Optional notification scheduler for cancelling trip alerts.
     init(
         repository: any TripRepository,
         notificationScheduler: (any NotificationSchedulerProtocol)? = nil
@@ -19,6 +25,9 @@ struct DeleteTripUseCase: DeleteTripInputBoudary {
         self.notificationScheduler = notificationScheduler
     }
     
+    /// Deletes the trip matching `tripID` and cancels both reminder-level and trip-level alerts.
+    ///
+    /// - Parameter tripID: Unique identifier of the trip to delete.
     func deleteTrip(tripID: UUID) async throws {
         let existingTrip = try? await repository.get().first(where: { $0.id == tripID })
         try await repository.delete(tripID: tripID)

@@ -8,6 +8,7 @@ import Testing
 import Foundation
 @testable import Malla
 
+/// Unit tests for ``SaveLuggageViewModel`` covering creation, editing, validation, and alerts.
 @MainActor
 struct SaveLuggageViewModelTests {
     private let repository = MockLuggageRepository()
@@ -65,8 +66,8 @@ struct SaveLuggageViewModelTests {
         let saved = await viewModel.save()
 
         #expect(saved)
-        #expect(viewModel.showSucess)
-        #expect(viewModel.sucessMessage == "Bagagem criada com sucesso")
+        #expect(viewModel.showSuccess)
+        #expect(viewModel.successMessage == "Bagagem criada com sucesso")
 
         let result = try #require(repository.addedLuggages.first)
         #expect(result.name == "Small Luggage")
@@ -86,8 +87,8 @@ struct SaveLuggageViewModelTests {
         let saved = await viewModel.save()
 
         #expect(saved)
-        #expect(viewModel.showSucess)
-        #expect(viewModel.sucessMessage == "Bagagem atualizada com sucesso")
+        #expect(viewModel.showSuccess)
+        #expect(viewModel.successMessage == "Bagagem atualizada com sucesso")
 
         let updated = try #require(await repository.getLuggage(id: original.id))
         #expect(updated.id == original.id)
@@ -126,7 +127,7 @@ struct SaveLuggageViewModelTests {
         #expect(saved == false)
         #expect(viewModel.showError)
         #expect(viewModel.errorMessage == "Preencha o nome da sua bagagem")
-        #expect(viewModel.showSucess == false)
+        #expect(viewModel.showSuccess == false)
         #expect(repository.addedLuggages.isEmpty)
     }
 
@@ -141,7 +142,7 @@ struct SaveLuggageViewModelTests {
         #expect(saved == false)
         #expect(viewModel.showError)
         #expect(viewModel.errorMessage == "Preencha uma ocupação válida para a sua bagagem")
-        #expect(viewModel.showSucess == false)
+        #expect(viewModel.showSuccess == false)
         #expect(repository.addedLuggages.isEmpty)
     }
 
