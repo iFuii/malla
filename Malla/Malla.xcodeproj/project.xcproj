@@ -14,34 +14,8 @@
   "files": [
     { "kind": "folder", "path": "MallaTests", "target-membership": [ "MallaTests" ] },
     { "kind": "folder", "path": "Malla", "target-membership": [ "Malla" ] },
+    { "kind": "folder", "path": "MallaUITests", "target-membership": [ "MallaUITests" ] },
     {
-      "kind": "folder",
-      "path": "MallaUITests",
-      "target-membership": [
-        "MallaUITests",
-      ],
-      "membership-exceptions": [
-        {
-          "target": "MallaTests",
-          "inclusions": [
-            "ViewsTests/HostedView.swift",
-            "ViewsTests/LuggageViewTests.swift",
-            "ViewsTests/TripLuggageViewTests.swift",
-            "ViewsTests/TripViewTests.swift",
-            "ViewsTests/ViewAssetTests.swift",
-          ],
-        }, {
-          "target": "MallaUITests",
-          "exclusions": [
-            "ViewsTests/HostedView.swift",
-            "ViewsTests/LuggageViewTests.swift",
-            "ViewsTests/TripLuggageViewTests.swift",
-            "ViewsTests/TripViewTests.swift",
-            "ViewsTests/ViewAssetTests.swift",
-          ],
-        },
-      ],
-    }, {
       "kind": "group",
       "name": "Products",
       "children": [

@@ -58,16 +58,11 @@ enum MallaTheme {
     /// Use it for text drawn on a surface filled with ``titleNormal``.
     static let titleInvert = Color("TitleInvert")
 
-    /// Dark green used for emphasis.
-    ///
-    /// - Important: The `DarkGreen` color set was not found in the project's asset catalog.
-    ///   Without it, this color fails silently at runtime instead of at build time.
+    /// Dark petrol green (`#002B34`) used for high-contrast text on light green surfaces
+    /// across both light and dark modes.
     static let DarkGreen = Color("DarkGreen")
 
-    /// Green used for screen header actions, such as the "new luggage" button in "My Luggage".
-    ///
-    /// - Important: The `TitleGreen` color set was not found in the project's asset catalog.
-    ///   Without it, this color fails silently at runtime instead of at build time.
+    /// Brand green used for screen headers and actions (`#002B34` in light mode, `#B6CBB1` in dark mode).
     static let TitleGreen = Color("TitleGreen")
 
     /// Light green for fields, pills and the trip period.
@@ -91,8 +86,6 @@ enum MallaTheme {
     ///
     /// Light mode `#F9F8F4` (off-white), dark mode `#002B34` (petrol).
     static let background = Color("BackgroundColor")
-
-    // [NOVO] Tokens used by the checklist and form screens.
 
     /// Highlight color from the color catalog, used by the "My Luggage" banner.
     ///
