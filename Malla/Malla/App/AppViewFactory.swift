@@ -129,6 +129,22 @@ struct AppViewFactory {
         )
     }
 
+    /// Creates a ``TripItemListViewModel`` wired with all trip item input boundaries for a luggage id.
+    ///
+    /// - Parameter luggageID: Identifier of the luggage whose items are managed.
+    /// - Returns: A configured ``TripItemListViewModel`` instance.
+    func makeTripItemListViewModel(luggageID: UUID) -> TripItemListViewModel {
+        TripItemListViewModel(
+            luggageID: luggageID,
+            getLuggage: getLuggage,
+            get: getTripItems,
+            create: createTripItem,
+            delete: deleteTripItem,
+            updateQuantity: updateTripItemQuantity,
+            updateChecked: updateTripItemChecked
+        )
+    }
+
     // MARK: Views
 
     @ViewBuilder
@@ -165,6 +181,9 @@ struct AppViewFactory {
 
         case .createTripLuggage(let tripID):
             TripLuggageFormView(viewModel: makeTripLuggageViewModel(tripID: tripID))
+
+        case .tripItems(let luggageID):
+            TripItemListView(viewModel: makeTripItemListViewModel(luggageID: luggageID))
 
         case .search:
             SearchTripsView(viewModel: makeSearchViewModel())

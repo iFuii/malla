@@ -36,9 +36,11 @@ final class TripItemListViewModel {
     private let deleteUseCase: any DeleteTripItemBoundary
     private let updateQuantityUseCase: (any UpdateTripItemQuantityInputBoundary)?
     private let updateCheckedUseCase: (any UpdateTripItemCheckedInputBoundary)?
+    private let getLuggageUseCase: (any GetLuggageInputBoundary)?
+    private let targetLuggageID: UUID
 
-    /// The luggage that owns the items. Also the target of create and delete requests.
-    let luggage: Luggage
+    /// The luggage that owns the items, or `nil` while loading lazily by identifier.
+    private(set) var luggage: Luggage?
 
     // MARK: - State
 
@@ -93,6 +95,39 @@ final class TripItemListViewModel {
         updateChecked: (any UpdateTripItemCheckedInputBoundary)? = nil
     ) {
         self.luggage = luggage
+        self.targetLuggageID = luggage.id
+        self.getUseCase = get
+        self.createUseCase = create
+        self.deleteUseCase = delete
+        self.updateQuantityUseCase = updateQuantity
+        self.updateCheckedUseCase = updateChecked
+        self.getLuggageUseCase = nil
+    }
+
+    /// Creates the view model when only the luggage identifier is known at navigation time.
+    ///
+    /// ``load()`` resolves ``luggage`` through `getLuggage` before fetching its items.
+    ///
+    /// - Parameters:
+    ///   - luggageID: Identifier of the luggage whose items are managed.
+    ///   - getLuggage: Use case that loads the luggage metadata by identifier.
+    ///   - get: The use case that reads the stored items.
+    ///   - create: Optional use case that creates new items in the luggage.
+    ///   - delete: The use case that deletes items (one or many).
+    ///   - updateQuantity: Optional use case that updates an item's quantity.
+    ///   - updateChecked: Optional use case that checks or unchecks an item.
+    init(
+        luggageID: UUID,
+        getLuggage: any GetLuggageInputBoundary,
+        get: any GetTripItenBoundary,
+        create: (any CreateItemInputBoundary)? = nil,
+        delete: any DeleteTripItemBoundary,
+        updateQuantity: (any UpdateTripItemQuantityInputBoundary)? = nil,
+        updateChecked: (any UpdateTripItemCheckedInputBoundary)? = nil
+    ) {
+        self.luggage = nil
+        self.targetLuggageID = luggageID
+        self.getLuggageUseCase = getLuggage
         self.getUseCase = get
         self.createUseCase = create
         self.deleteUseCase = delete
@@ -109,10 +144,10 @@ final class TripItemListViewModel {
     var isEmpty: Bool { (items ?? []).isEmpty }
 
     /// The luggage name, ready for the screen header.
-    var luggageName: String { luggage.name }
+    var luggageName: String { luggage?.name ?? "Itens da bagagem" }
 
     /// Formatted capacity label of ``luggage`` (for example, `"G - 70L"`).
-    var luggageCapacityText: String { luggage.liters.formattedLabel }
+    var luggageCapacityText: String { luggage?.liters.formattedLabel ?? "" }
 
     /// Items marked as essential, kept in the loaded order.
     var essentials: [Items] { (items ?? []).filter(\.isEssencial) }
@@ -177,7 +212,10 @@ final class TripItemListViewModel {
     /// successful load.
     func load() async {
         do {
-            let fetched = try await getUseCase.get(luggages: [luggage.id], isReturn: false)
+            if luggage == nil, let getLuggageUseCase {
+                luggage = try await getLuggageUseCase.getLuggage(id: targetLuggageID)
+            }
+            let fetched = try await getUseCase.get(luggages: [targetLuggageID], isReturn: false)
             items = sorted(fetched)
             // Drops selections of items that no longer exist.
             selection.formIntersection(Set(fetched.map(\.id)))
@@ -216,7 +254,7 @@ final class TripItemListViewModel {
             isEssencial: newItemIsEssential,
             isReturn: false,
             isCustom: true,
-            luggageID: luggage.id
+            luggageID: targetLuggageID
         )
 
         do {
@@ -230,7 +268,7 @@ final class TripItemListViewModel {
                 isChecked: false,
                 isReturn: false,
                 isCustom: true,
-                luggageID: luggage.id
+                luggageID: targetLuggageID
             )
             items = sorted((items ?? []) + [created])
             newItemName = ""
@@ -357,7 +395,7 @@ final class TripItemListViewModel {
 
         resetAlerts()
         do {
-            try await deleteUseCase.deleteTripItem(itemIds: ids, luggege: luggage.id)
+            try await deleteUseCase.deleteTripItem(itemIds: ids, luggege: targetLuggageID)
             items = (items ?? []).filter { !ids.contains($0.id) }
             selection.subtract(ids)
             successMessage = ids.count > 1
