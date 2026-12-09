@@ -301,9 +301,27 @@ final class PlanTripViewModel {
     func filteredOriginCities(query: String) -> [Municipality] {
         Self.filterIndexed(indexedOriginCities, with: query)
     }
-    
+
     func filteredDestinationCities(query: String) -> [Municipality] {
         Self.filterIndexed(indexedDestinationCities, with: query)
+    }
+
+    /// Creates a ``CitySearchViewModel`` preloaded with the currently fetched origin cities.
+    func makeOriginCitySearchViewModel() -> CitySearchViewModel {
+        CitySearchViewModel(
+            getCities: getCities,
+            preloadedCities: originCities,
+            errorMessage: originCitiesError
+        )
+    }
+
+    /// Creates a ``CitySearchViewModel`` preloaded with the currently fetched destination cities.
+    func makeDestinationCitySearchViewModel() -> CitySearchViewModel {
+        CitySearchViewModel(
+            getCities: getCities,
+            preloadedCities: destinationCities,
+            errorMessage: destinationCitiesError
+        )
     }
     
     private static func filterIndexed(

@@ -428,9 +428,7 @@ private struct RouteCardView: View {
                         title: "Cidade de Origem",
                         uf: viewModel.originUF,
                         selectedCity: $viewModel.origin,
-                        isLoading: viewModel.isLoadingOriginCities,
-                        errorMessage: viewModel.originCitiesError,
-                        filter: viewModel.filteredOriginCities(query:)
+                        viewModel: viewModel.makeOriginCitySearchViewModel()
                     )
                     
                 case .destinationCity:
@@ -438,9 +436,7 @@ private struct RouteCardView: View {
                         title: "Cidade de Destino",
                         uf: viewModel.destinationUF,
                         selectedCity: $viewModel.destination,
-                        isLoading: viewModel.isLoadingDestinationCities,
-                        errorMessage: viewModel.destinationCitiesError,
-                        filter: viewModel.filteredDestinationCities(query:)
+                        viewModel: viewModel.makeDestinationCitySearchViewModel()
                     )
             }
         }

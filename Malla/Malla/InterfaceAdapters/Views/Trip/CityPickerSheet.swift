@@ -7,37 +7,51 @@
 
 import SwiftUI
 
+/// Modal sheet allowing the user to search and select a Brazilian municipality.
+///
+/// Debouncing, loading, and accent-insensitive filtering are delegated to ``CitySearchViewModel``;
+/// this view only renders ready state and returns the chosen city name via ``selectedCity``.
 struct CityPickerSheet: View {
     let title: String
     let uf: UFModel?
     @Binding var selectedCity: String
-    let isLoading: Bool
-    let errorMessage: String?
-    let filter: (String) -> [Municipality]
-    
+    @State private var viewModel: CitySearchViewModel
+
     @Environment(\.dismiss) private var dismiss
-    @State private var searchText = ""
-    @State private var appliedQuery = ""
-    @State private var debounceTask: Task<Void, Never>?
     @FocusState private var isSearchFocused: Bool
-    
-    private var displayedCities: [Municipality] {
-        filter(appliedQuery)
+
+    /// Creates the city picker sheet.
+    ///
+    /// - Parameters:
+    ///   - title: Header title shown at the top of the sheet.
+    ///   - uf: Selected Brazilian state whose municipalities should be listed.
+    ///   - selectedCity: Binding updated when the user chooses a city.
+    ///   - viewModel: View model handling city loading and debounced filtering.
+    init(
+        title: String,
+        uf: UFModel?,
+        selectedCity: Binding<String>,
+        viewModel: CitySearchViewModel
+    ) {
+        self.title = title
+        self.uf = uf
+        self._selectedCity = selectedCity
+        self._viewModel = State(initialValue: viewModel)
     }
-    
+
     var body: some View {
         VStack(spacing: 0) {
             header
                 .padding(.horizontal, MallaTheme.margin)
                 .padding(.top, 16)
                 .padding(.bottom, 10)
-            
+
             searchBar
                 .padding(.horizontal, MallaTheme.margin)
                 .padding(.bottom, 10)
-            
+
             Divider()
-            
+
             resultsContent
                 .transaction { $0.animation = nil }
         }
@@ -46,32 +60,23 @@ struct CityPickerSheet: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .task {
+            if !viewModel.hasLoadedCities {
+                await viewModel.loadCities(for: uf)
+            }
+        }
+        .task {
             try? await Task.sleep(for: .milliseconds(120))
             guard !Task.isCancelled else { return }
             isSearchFocused = true
         }
-        .onChange(of: searchText) { _, newValue in
-            debounceTask?.cancel()
-            
-            if newValue.isEmpty {
-                appliedQuery = ""
-                return
-            }
-            
-            debounceTask = Task {
-                try? await Task.sleep(for: .milliseconds(150))
-                guard !Task.isCancelled else { return }
-                appliedQuery = newValue
-            }
-        }
         .onDisappear {
-            debounceTask?.cancel()
+            viewModel.cancelPendingTasks()
         }
     }
-    
+
     @ViewBuilder
     private var resultsContent: some View {
-        if isLoading {
+        if viewModel.isLoading {
             VStack(spacing: 12) {
                 ProgressView()
                 Text("Carregando cidades...")
@@ -79,17 +84,16 @@ struct CityPickerSheet: View {
                     .foregroundStyle(MallaTheme.textSecondary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if let errorMessage {
+        } else if let errorMessage = viewModel.errorMessage {
             VStack(spacing: 16) {
                 Text(errorMessage)
                     .font(.jakarta(14))
                     .foregroundStyle(MallaTheme.textSecondary)
                     .multilineTextAlignment(.center)
-                
-                let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !trimmed.isEmpty {
-                    Button("Usar \"\(trimmed)\"") {
-                        selectedCity = trimmed
+
+                if !viewModel.trimmedQuery.isEmpty {
+                    Button("Usar \"\(viewModel.trimmedQuery)\"") {
+                        selectedCity = viewModel.trimmedQuery
                         dismiss()
                     }
                     .buttonStyle(.borderedProminent)
@@ -97,12 +101,12 @@ struct CityPickerSheet: View {
             }
             .padding()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if displayedCities.isEmpty {
+        } else if viewModel.results.isEmpty {
             VStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 28))
                     .foregroundStyle(MallaTheme.textSecondary)
-                Text("Nenhuma cidade encontrada para \"\(appliedQuery)\"")
+                Text("Nenhuma cidade encontrada para \"\(viewModel.trimmedQuery)\"")
                     .font(.jakarta(14))
                     .foregroundStyle(MallaTheme.textSecondary)
                     .multilineTextAlignment(.center)
@@ -112,7 +116,7 @@ struct CityPickerSheet: View {
         } else {
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    ForEach(displayedCities) { city in
+                    ForEach(viewModel.results) { city in
                         Button {
                             selectedCity = city.name
                             dismiss()
@@ -133,7 +137,7 @@ struct CityPickerSheet: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        
+
                         Divider()
                             .padding(.leading, MallaTheme.margin)
                     }
@@ -142,7 +146,7 @@ struct CityPickerSheet: View {
             .scrollDismissesKeyboard(.immediately)
         }
     }
-    
+
     private var header: some View {
         HStack {
             Text(uf.map { "\(title) (\($0.abbreviation))" } ?? title)
@@ -154,26 +158,27 @@ struct CityPickerSheet: View {
                 .foregroundStyle(MallaTheme.primary)
         }
     }
-    
+
+    @ViewBuilder
     private var searchBar: some View {
+        @Bindable var state = viewModel
+
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(MallaTheme.textSecondary)
-            
-            TextField("Buscar cidade...", text: $searchText)
+
+            TextField("Buscar cidade...", text: $state.query)
                 .font(.jakarta(15))
                 .textInputAutocapitalization(.words)
                 .autocorrectionDisabled(true)
                 .textContentType(.none)
                 .submitLabel(.search)
                 .focused($isSearchFocused)
-            
-            if !searchText.isEmpty {
+
+            if viewModel.hasQuery {
                 Button {
-                    debounceTask?.cancel()
-                    searchText = ""
-                    appliedQuery = ""
+                    viewModel.clearQuery()
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 15))
