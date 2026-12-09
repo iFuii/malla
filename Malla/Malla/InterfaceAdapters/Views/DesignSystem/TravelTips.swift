@@ -39,7 +39,7 @@ nonisolated struct AppTipStyle: TipViewStyle {
                     .font(.system(size: 30, weight: .light))
                     .foregroundStyle(MallaTheme.secondary)
                 VStack(alignment: .leading, spacing: 4) {
-                    configuration.title?.font(.system(size: 15, weight: .semibold)).foregroundStyle(.black)
+                    configuration.title?.font(.system(size: 15, weight: .semibold)).foregroundStyle(MallaTheme.titleNormal)
                     configuration.message?.font(.system(size: 13)).foregroundStyle(.gray)
                 }
                 .fixedSize(horizontal: false, vertical: true)

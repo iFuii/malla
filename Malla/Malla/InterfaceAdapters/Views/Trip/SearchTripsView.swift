@@ -93,7 +93,7 @@ struct SearchTripsView: View {
             HStack(spacing: 12) {
                 Image(systemName: icon).foregroundStyle(MallaTheme.secondary).frame(width: 24)
                 AdaptiveStack(spacing: 2) {
-                    Text(title).font(.jakarta(14)).foregroundStyle(MallaTheme.primary).lineLimit(1)
+                    Text(title).font(.jakarta(14)).foregroundStyle(MallaTheme.TitleGreen).lineLimit(1)
                     Spacer(minLength: 8)
                     Text(detail).font(.jakarta(12)).foregroundStyle(MallaTheme.textSecondary).lineLimit(1)
                 }
