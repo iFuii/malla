@@ -25,11 +25,11 @@ class LuggageListViewModel {
     private let getUseCase: any GetLuggageInputBoundary
 
     /// Message shown by the success alert after a luggage is deleted.
-    let sucessAlertMessage: String = "Bagagem deletada com sucesso"
+    let successAlertMessage: String = "Bagagem deletada com sucesso"
     /// Message shown by the error alert. Empty when there is no error.
     var errorMessage = ""
     /// Whether the success alert is visible.
-    var showSucessAlert: Bool = false
+    var showSuccessAlert: Bool = false
     /// Whether the error alert is visible.
     var showErrorAlert: Bool = false
 
@@ -65,17 +65,17 @@ class LuggageListViewModel {
     /// Deletes the luggage with the given identifier, updates the alert state, and reloads ``luggages``.
     ///
     /// All errors are handled internally: ``LuggageError/notFound`` and any other failure set
-    /// ``errorMessage`` and ``showErrorAlert``; success sets ``showSucessAlert`` and triggers
+    /// ``errorMessage`` and ``showErrorAlert``; success sets ``showSuccessAlert`` and triggers
     /// ``load()`` so the list stays synchronized.
     ///
     /// - Parameter id: The identifier of the luggage to delete.
     func delete(_ id: UUID) async {
         errorMessage = ""
-        showSucessAlert = false
+        showSuccessAlert = false
         showErrorAlert = false
         do {
             try await deleteUseCase.deleteLuggage(id)
-            showSucessAlert = true
+            showSuccessAlert = true
             await load()
         } catch LuggageError.notFound {
             errorMessage = "Não foi possível deletar a sua bagagem."
@@ -101,7 +101,7 @@ class LuggageListViewModel {
                 luggages = []
             }
             errorMessage = "Não foi possível carregar as bagagens."
-            showSucessAlert = false
+            showSuccessAlert = false
             showErrorAlert = true
         }
     }

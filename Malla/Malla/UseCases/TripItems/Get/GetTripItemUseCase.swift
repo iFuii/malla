@@ -1,5 +1,5 @@
 //
-//  GetTripItenUseCase.swift
+//  GetTripItemUseCase.swift
 //  Malla
 //
 //  Created by Pedro Monge Silveira on 07/12/26.
@@ -12,7 +12,7 @@ import Foundation
 /// [CHANGED] It takes every luggage of the trip plus the leg instead of a single luggage, and
 /// simply forwards to ``TripItemsRepository``. The leg filter is applied by the repository, so the
 /// checklist asks once for the whole trip instead of once per luggage.
-struct GetTripItenUseCase: GetTripItenBoundary {
+struct GetTripItemUseCase: GetTripItemInputBoundary {
 
     private let tripItemsRepository: any TripItemsRepository
 

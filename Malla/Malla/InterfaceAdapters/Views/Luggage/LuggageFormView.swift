@@ -55,10 +55,10 @@ struct LuggageFormView: View {
         .environment(\.colorScheme, .light)
         .task { await viewModel.load() }
         // A tela só fecha depois que o usuário confirma o alerta de sucesso.
-        .alert("Tudo certo", isPresented: $state.showSucess) {
+        .alert("Tudo certo", isPresented: $state.showSuccess) {
             Button("OK") { close() }
         } message: {
-            Text(viewModel.sucessMessage)
+            Text(viewModel.successMessage)
         }
         .alert("Algo deu errado", isPresented: $state.showError) {
             Button("OK", role: .cancel) { }

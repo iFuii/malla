@@ -12,7 +12,7 @@ struct PlanTripViewModelTests {
 
     // MARK: - Mocks
 
-    private final class MockGetTripUseCase: GetTripInputBoudary {
+    private final class MockGetTripUseCase: GetTripInputBoundary {
         var trips: [Trip]
 
         init(trips: [Trip] = []) {

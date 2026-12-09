@@ -64,14 +64,14 @@ final class PlanTripViewModel {
     
     private let tripID: UUID?
     private var existing: Trip?
-    private let getTrips: any GetTripInputBoudary
+    private let getTrips: any GetTripInputBoundary
     private let createTrip: any CreateTripInputBoundary
     private let updateTrip: any UpdateTripInputBoundary
     private let getLuggage: any GetLuggageInputBoundary
     private let getCities: any GetCitiesInputBoundary
     private let createTripItem: (any CreateItemInputBoundary)?
-    private let getTripItems: (any GetTripItenBoundary)?
-    private let deleteTripItem: (any DeleteTripItemBoundary)?
+    private let getTripItems: (any GetTripItemInputBoundary)?
+    private let deleteTripItem: (any DeleteTripItemInputBoundary)?
     private let generateChecklist: GenerateChecklistUseCase
     private let estimateLuggage: EstimateLuggageUseCase
     
@@ -96,14 +96,14 @@ final class PlanTripViewModel {
     ///   - estimateLuggage: Pure use case estimating luggage capacity fit.
     init(
         tripID: UUID?,
-        getTrips: any GetTripInputBoudary,
+        getTrips: any GetTripInputBoundary,
         createTrip: any CreateTripInputBoundary,
         updateTrip: any UpdateTripInputBoundary,
         getLuggage: any GetLuggageInputBoundary,
         getCities: any GetCitiesInputBoundary,
         createTripItem: (any CreateItemInputBoundary)? = nil,
-        getTripItems: (any GetTripItenBoundary)? = nil,
-        deleteTripItem: (any DeleteTripItemBoundary)? = nil,
+        getTripItems: (any GetTripItemInputBoundary)? = nil,
+        deleteTripItem: (any DeleteTripItemInputBoundary)? = nil,
         generateChecklist: GenerateChecklistUseCase = GenerateChecklistUseCase(),
         estimateLuggage: EstimateLuggageUseCase = EstimateLuggageUseCase()
     ) {
@@ -544,7 +544,7 @@ final class PlanTripViewModel {
             for (luggageID, itemsToRemove) in defaultItemsByLuggage {
                 try await deleteTripItem.deleteTripItem(
                     itemIds: itemsToRemove.map(\.id),
-                    luggege: luggageID
+                    luggage: luggageID
                 )
             }
         }

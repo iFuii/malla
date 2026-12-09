@@ -1,12 +1,12 @@
 //
-//  DeleteTripLugageRequeste.swift
+//  DeleteTripLuggageRequest.swift
 //  Malla
 //
 
 import Foundation
 
 /// Request payload carrying the identifiers of trip luggages to delete.
-struct DeleteTripLugageRequeste: Sendable {
+struct DeleteTripLuggageRequest: Sendable {
     /// Identifiers of the trip luggages that should be removed.
     var ids: [UUID]
 

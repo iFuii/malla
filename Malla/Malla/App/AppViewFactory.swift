@@ -15,8 +15,8 @@ struct AppViewFactory {
 
     // MARK: Use Cases
 
-    private var getTrips: any GetTripInputBoudary { GetTripsUseCase(repository: dependencies.tripRepository) }
-    private var deleteTrip: any DeleteTripInputBoudary {
+    private var getTrips: any GetTripInputBoundary { GetTripsUseCase(repository: dependencies.tripRepository) }
+    private var deleteTrip: any DeleteTripInputBoundary {
         DeleteTripUseCase(repository: dependencies.tripRepository,
                           notificationScheduler: dependencies.notificationScheduler)
     }
@@ -35,21 +35,21 @@ struct AppViewFactory {
     private var deleteLuggage: any DeleteLuggageInputBoundary { DeleteLuggageUseCase(luggageRepository: dependencies.luggageRepository) }
     private var createLuggage: any CreateLuggageInputBoundary { CreateLuggageUseCase(luggageRepository: dependencies.luggageRepository) }
     private var updateLuggage: any UpdateLuggageInputBoundary { UpdateLuggageUseCase(luggageRepository: dependencies.luggageRepository) }
-    private var createTripLuggage: any CreateTripLuggageBoundary { CreateTripItemUseCase(repository: dependencies.tripLuggageRepository) }
+    private var createTripLuggage: any CreateTripLuggageInputBoundary { CreateTripLuggageUseCase(repository: dependencies.tripLuggageRepository) }
     private var updateTripLuggage: any UpdateTripLuggageInputBoundary { UpdateTripLuggageUseCase(repository: dependencies.tripLuggageRepository) }
-    private var deleteTripLuggage: any DeleteTripLuggageBoundary { DeleteTripLuggageUseCase(repository: dependencies.tripLuggageRepository) }
+    private var deleteTripLuggage: any DeleteTripLuggageInputBoundary { DeleteTripLuggageUseCase(repository: dependencies.tripLuggageRepository) }
     private var getTripLuggage: any GetTripLuggageInputBoundary { GetTripLuggageUseCase(repository: dependencies.tripLuggageRepository) }
     private var getCities: any GetCitiesInputBoundary { GetCitiesUseCase(service: dependencies.cityService) }
 
     // MARK: Trip items (checklist)
 
-    private var getTripItems: any GetTripItenBoundary {
-        GetTripItenUseCase(tripItemsRepository: dependencies.tripItemsRepository)
+    private var getTripItems: any GetTripItemInputBoundary {
+        GetTripItemUseCase(tripItemsRepository: dependencies.tripItemsRepository)
     }
     private var createTripItem: any CreateItemInputBoundary {
         CreateItemUseCase(repository: dependencies.tripItemsRepository)
     }
-    private var deleteTripItem: any DeleteTripItemBoundary {
+    private var deleteTripItem: any DeleteTripItemInputBoundary {
         DeleteTripItemUseCase(repository: dependencies.tripItemsRepository)
     }
     private var updateTripItemQuantity: any UpdateTripItemQuantityInputBoundary {

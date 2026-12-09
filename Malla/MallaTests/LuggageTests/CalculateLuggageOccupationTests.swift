@@ -13,7 +13,7 @@ struct CalculateLuggageOccupationTests {
 
     // MARK: - Mocks
 
-    private final class MockGetTrips: GetTripInputBoudary {
+    private final class MockGetTrips: GetTripInputBoundary {
         var trips: [Trip]
         init(trips: [Trip]) { self.trips = trips }
         func getTrip() async throws -> [Trip] { trips }

@@ -11,8 +11,8 @@ import Testing
 @Suite(.serialized)
 struct TripLuggageViewTests {
 
-    private final class StubCreateTripLuggage: CreateTripLuggageBoundary, @unchecked Sendable {
-        func create(_ request: CreateTripLugageRequeste) async throws -> CreateTripLuggageResponse {
+    private final class StubCreateTripLuggage: CreateTripLuggageInputBoundary, @unchecked Sendable {
+        func create(_ request: CreateTripLuggageRequest) async throws -> CreateTripLuggageResponse {
             CreateTripLuggageResponse(
                 name: request.name,
                 litersTotal: request.litersTotal,
@@ -34,8 +34,8 @@ struct TripLuggageViewTests {
         }
     }
 
-    private final class StubDeleteTripLuggage: DeleteTripLuggageBoundary, @unchecked Sendable {
-        func delete(_ request: DeleteTripLugageRequeste) async throws {}
+    private final class StubDeleteTripLuggage: DeleteTripLuggageInputBoundary, @unchecked Sendable {
+        func delete(_ request: DeleteTripLuggageRequest) async throws {}
     }
 
     private final class SpyGetTripLuggage: GetTripLuggageInputBoundary, @unchecked Sendable {

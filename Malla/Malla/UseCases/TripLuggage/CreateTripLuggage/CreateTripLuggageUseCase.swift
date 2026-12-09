@@ -1,5 +1,5 @@
 //
-//  CreateTripItemUseCase.swift
+//  CreateTripLuggageUseCase.swift
 //  Malla
 //
 //  Created by Pedro Monge Silveira on 08/12/26.
@@ -7,12 +7,12 @@
 
 import Foundation
 
-struct CreateTripItemUseCase: CreateTripLuggageBoundary{
+struct CreateTripLuggageUseCase: CreateTripLuggageInputBoundary{
     
     let repository: TripLuggageRepository
     
     
-    func create(_ request: CreateTripLugageRequeste) async throws -> CreateTripLuggageResponse {
+    func create(_ request: CreateTripLuggageRequest) async throws -> CreateTripLuggageResponse {
         let trimmedName = request.name.trimmingCharacters(in: .whitespacesAndNewlines)
         
             guard !trimmedName.isEmpty else {

@@ -13,9 +13,9 @@ import Observation
 ///
 /// [ALTERADO] Antes `TripListPresenter`. Mudanças:
 /// - CORREÇÃO DO ERRO DE COMPILAÇÃO `Value of type 'GetTripsUseCase' has no member 'execute'`:
-///   o Júlio renomeou o método do caso de uso para `getTrip()` (protocolo `GetTripInputBoudary`)
+///   o Júlio renomeou o método do caso de uso para `getTrip()` (protocolo `GetTripInputBoundary`)
 ///   e este arquivo ainda chamava `execute()`.
-/// - Passou a depender dos PROTOCOLOS (`GetTripInputBoudary`, `DeleteTripInputBoudary`) e não das
+/// - Passou a depender dos PROTOCOLOS (`GetTripInputBoundary`, `DeleteTripInputBoundary`) e não das
 ///   structs concretas — é o que a Clean Architecture pede (a regra de dependência aponta para
 ///   as portas de entrada dos Use Cases) e permite testar o ViewModel com dublês.
 /// - Renomeado para `ViewModel` para ficar igual aos do Leonardo (`LuggageListViewModel`...).
@@ -35,10 +35,10 @@ final class TripListViewModel {
     /// `false` = viagens em andamento; `true` = concluídas (aba do `StatusSegmentedControl`).
     var showsDone = false
 
-    private let getTrips: any GetTripInputBoudary
-    private let deleteTrip: any DeleteTripInputBoudary
+    private let getTrips: any GetTripInputBoundary
+    private let deleteTrip: any DeleteTripInputBoundary
 
-    init(getTrips: any GetTripInputBoudary, deleteTrip: any DeleteTripInputBoudary) {
+    init(getTrips: any GetTripInputBoundary, deleteTrip: any DeleteTripInputBoundary) {
         self.getTrips = getTrips
         self.deleteTrip = deleteTrip
     }

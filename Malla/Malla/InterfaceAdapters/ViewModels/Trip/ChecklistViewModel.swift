@@ -14,7 +14,7 @@ import Observation
 /// View model for the trip checklist screen.
 ///
 /// [CHANGED] The checklist no longer comes from `Trip`. The items are read from
-/// ``GetTripItenBoundary`` and written through the item boundaries, so checking a box updates one
+/// ``GetTripItemInputBoundary`` and written through the item boundaries, so checking a box updates one
 /// row instead of rewriting the whole trip.
 ///
 /// [CHANGED] `isReturnLeg` is derived from the data: the trip is on the return leg once it has
@@ -43,12 +43,12 @@ final class ChecklistViewModel {
     private(set) var returnItems: [Items] = []
 
     private let tripID: UUID
-    private let getTrips: any GetTripInputBoudary
+    private let getTrips: any GetTripInputBoundary
     private let updateTrip: any UpdateTripInputBoundary
     private let getLuggage: any GetLuggageInputBoundary
-    private let getTripItems: any GetTripItenBoundary
+    private let getTripItems: any GetTripItemInputBoundary
     private let createTripItem: any CreateItemInputBoundary
-    private let deleteTripItem: any DeleteTripItemBoundary
+    private let deleteTripItem: any DeleteTripItemInputBoundary
     private let updateQuantity: any UpdateTripItemQuantityInputBoundary
     private let updateChecked: any UpdateTripItemCheckedInputBoundary
     private let closeOutboundItems: any CloseOutboundItemsInputBoundary
@@ -57,12 +57,12 @@ final class ChecklistViewModel {
 
     init(
         tripID: UUID,
-        getTrips: any GetTripInputBoudary,
+        getTrips: any GetTripInputBoundary,
         updateTrip: any UpdateTripInputBoundary,
         getLuggage: any GetLuggageInputBoundary,
-        getTripItems: any GetTripItenBoundary,
+        getTripItems: any GetTripItemInputBoundary,
         createTripItem: any CreateItemInputBoundary,
-        deleteTripItem: any DeleteTripItemBoundary,
+        deleteTripItem: any DeleteTripItemInputBoundary,
         updateQuantity: any UpdateTripItemQuantityInputBoundary,
         updateChecked: any UpdateTripItemCheckedInputBoundary,
         closeOutboundItems: any CloseOutboundItemsInputBoundary,
@@ -317,7 +317,7 @@ final class ChecklistViewModel {
               let luggageID = item.luggageID else { return }
 
         do {
-            try await deleteTripItem.deleteTripItem(itemIds: [id], luggege: luggageID)
+            try await deleteTripItem.deleteTripItem(itemIds: [id], luggage: luggageID)
             outboundItems.removeAll { $0.id == id }
             returnItems.removeAll { $0.id == id }
             errorMessage = nil

@@ -1,12 +1,12 @@
 //
-//  CreateTripLugageRequeste.swift
+//  CreateTripLuggageRequest.swift
 //  Malla
 //
 //  Created by Pedro Monge Silveira on 08/12/26.
 //
 import Foundation
 
-struct CreateTripLugageRequeste: Sendable{
+struct CreateTripLuggageRequest: Sendable{
     var id: UUID
     var name: String
     var litersTotal: LitersModel

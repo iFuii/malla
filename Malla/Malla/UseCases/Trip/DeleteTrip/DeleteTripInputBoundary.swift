@@ -1,5 +1,5 @@
 //
-//  DeleteTripInputBoudary.swift
+//  DeleteTripInputBoundary.swift
 //  Malla
 //
 //  Created by Julio Sampaio on 03/12/26.
@@ -7,6 +7,6 @@
 
 import Foundation
 
-protocol DeleteTripInputBoudary: Sendable {
+protocol DeleteTripInputBoundary: Sendable {
     func deleteTrip(tripID: UUID) async throws
 }

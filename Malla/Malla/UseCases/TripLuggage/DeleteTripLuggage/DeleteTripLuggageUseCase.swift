@@ -6,7 +6,7 @@
 import Foundation
 
 /// Deletes one or more trip luggages through ``TripLuggageRepository``.
-struct DeleteTripLuggageUseCase: DeleteTripLuggageBoundary {
+struct DeleteTripLuggageUseCase: DeleteTripLuggageInputBoundary {
 
     private let repository: any TripLuggageRepository
 
@@ -21,7 +21,7 @@ struct DeleteTripLuggageUseCase: DeleteTripLuggageBoundary {
     ///
     /// - Parameter request: Payload containing the identifiers to remove.
     /// - Throws: ``TripLuggageUseCaseError/emptyIds`` when `request.ids` is empty.
-    func delete(_ request: DeleteTripLugageRequeste) async throws {
+    func delete(_ request: DeleteTripLuggageRequest) async throws {
         guard !request.ids.isEmpty else {
             throw TripLuggageUseCaseError.emptyIds
         }

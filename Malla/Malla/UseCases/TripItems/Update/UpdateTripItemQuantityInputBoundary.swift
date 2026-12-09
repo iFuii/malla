@@ -10,7 +10,7 @@ import Foundation
 /// Input boundary for changing the quantity of an item.
 ///
 /// Kept separate from the use case so the presentation layer depends only on this contract,
-/// following the same pattern as ``CreateItemInputBoundary`` and ``DeleteTripItemBoundary``.
+/// following the same pattern as ``CreateItemInputBoundary`` and ``DeleteTripItemInputBoundary``.
 protocol UpdateTripItemQuantityInputBoundary: Sendable {
 
     /// Sets the item quantity.

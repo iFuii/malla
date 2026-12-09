@@ -17,11 +17,11 @@ struct TripLuggageViewModelTests {
         case failed
     }
 
-    private final class SpyCreateTripLuggage: CreateTripLuggageBoundary, @unchecked Sendable {
-        private(set) var receivedRequests: [CreateTripLugageRequeste] = []
+    private final class SpyCreateTripLuggage: CreateTripLuggageInputBoundary, @unchecked Sendable {
+        private(set) var receivedRequests: [CreateTripLuggageRequest] = []
         var errorToThrow: (any Error)?
 
-        func create(_ request: CreateTripLugageRequeste) async throws -> CreateTripLuggageResponse {
+        func create(_ request: CreateTripLuggageRequest) async throws -> CreateTripLuggageResponse {
             receivedRequests.append(request)
             if let errorToThrow { throw errorToThrow }
             return CreateTripLuggageResponse(
@@ -50,11 +50,11 @@ struct TripLuggageViewModelTests {
         }
     }
 
-    private final class SpyDeleteTripLuggage: DeleteTripLuggageBoundary, @unchecked Sendable {
-        private(set) var receivedRequests: [DeleteTripLugageRequeste] = []
+    private final class SpyDeleteTripLuggage: DeleteTripLuggageInputBoundary, @unchecked Sendable {
+        private(set) var receivedRequests: [DeleteTripLuggageRequest] = []
         var errorToThrow: (any Error)?
 
-        func delete(_ request: DeleteTripLugageRequeste) async throws {
+        func delete(_ request: DeleteTripLuggageRequest) async throws {
             receivedRequests.append(request)
             if let errorToThrow { throw errorToThrow }
         }
@@ -508,10 +508,10 @@ struct TripLuggageViewModelTests {
         try await repository.add(luggage)
 
         await #expect(throws: TripLuggageUseCaseError.emptyIds) {
-            try await useCase.delete(DeleteTripLugageRequeste(ids: []))
+            try await useCase.delete(DeleteTripLuggageRequest(ids: []))
         }
 
-        try await useCase.delete(DeleteTripLugageRequeste(ids: [luggage.id]))
+        try await useCase.delete(DeleteTripLuggageRequest(ids: [luggage.id]))
         #expect(repository.deletedIDBatches == [[luggage.id]])
         #expect(try await repository.get(luggageIDs: luggage.id) == nil)
     }
