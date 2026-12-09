@@ -584,7 +584,11 @@ final class PlanTripViewModel {
                 try await updateTrip.updateTrip(trip)
                 if needsRegeneration {
                     let affectedLuggages = Array(Set(oldLuggage + trip.luggageIDs))
-                    let existingReturn = try await getTripItems?.get(luggages: affectedLuggages, isReturn: true) ?? []
+                    let existingReturn = try await getTripItems?.get(
+                        luggages: affectedLuggages,
+                        tripID: trip.id,
+                        isReturn: true
+                    ) ?? []
                     if existingReturn.isEmpty {
                         try await persistGeneratedChecklist(for: trip, replacingItemsIn: affectedLuggages)
                     }
@@ -597,13 +601,18 @@ final class PlanTripViewModel {
         }
     }
 
-    /// Persists the default checklist generated for `trip`, replacing any existing non-custom
-    /// outbound catalog items in `luggageIDs` so luggage reuse and trip edits never duplicate items.
+    /// Persists the default checklist generated for `trip`, replacing only this trip's existing
+    /// non-custom outbound catalog items in `luggageIDs` so edits never duplicate items and never
+    /// affect other trips sharing the same registered luggages.
     private func persistGeneratedChecklist(for trip: Trip, replacingItemsIn luggageIDs: [UUID]) async throws {
         guard let createTripItem else { return }
 
         if let getTripItems, let deleteTripItem, !luggageIDs.isEmpty {
-            let existingOutbound = try await getTripItems.get(luggages: luggageIDs, isReturn: false)
+            let existingOutbound = try await getTripItems.get(
+                luggages: luggageIDs,
+                tripID: trip.id,
+                isReturn: false
+            )
             let defaultItemsByLuggage = Dictionary(
                 grouping: existingOutbound.filter { !$0.isCustom && $0.luggageID != nil },
                 by: { $0.luggageID! }
@@ -611,7 +620,8 @@ final class PlanTripViewModel {
             for (luggageID, itemsToRemove) in defaultItemsByLuggage {
                 try await deleteTripItem.deleteTripItem(
                     itemIds: itemsToRemove.map(\.id),
-                    luggage: luggageID
+                    luggage: luggageID,
+                    tripID: trip.id
                 )
             }
         }
@@ -627,7 +637,8 @@ final class PlanTripViewModel {
                     isEssencial: generated.isEssential,
                     isReturn: false,
                     isCustom: false,
-                    luggageID: luggageID
+                    luggageID: luggageID,
+                    tripID: trip.id
                 )
             )
         }

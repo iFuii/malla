@@ -24,7 +24,7 @@ struct SwiftDataReminderRepositoryTests {
         
         let createdReminder = try await repository.create(reminder: reminder)
         
-        let verificationContext = ModelContext(container)
+        let verificationContext = container.mainContext
         
         let reminderID = createdReminder.id
         let descriptor = FetchDescriptor<ReminderModel>(
@@ -65,7 +65,7 @@ struct SwiftDataReminderRepositoryTests {
         
         try await repository.delete(id: createdReminder.id)
         
-        let verificationContext = ModelContext(container)
+        let verificationContext = container.mainContext
         let reminderID = createdReminder.id
         let descriptor = FetchDescriptor<ReminderModel>(
             predicate: #Predicate { $0.id == reminderID }

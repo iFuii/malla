@@ -49,9 +49,10 @@ struct SwiftDataMappersTests {
         #expect(LuggageMapper.toEntity(model).type == .rodinhas)
     }
 
-    @Test("TripItemMapper preserves all domain flags including isCustom, isReturn, and luggageID")
+    @Test("TripItemMapper preserves all domain flags including isCustom, isReturn, luggageID, and tripID")
     func tripItemMapperRoundTrip() {
         let luggageID = UUID()
+        let tripID = UUID()
         let item = Items(
             id: UUID(),
             name: "Camisetas",
@@ -61,7 +62,8 @@ struct SwiftDataMappersTests {
             isChecked: true,
             isReturn: true,
             isCustom: true,
-            luggageID: luggageID
+            luggageID: luggageID,
+            tripID: tripID
         )
 
         let model = TripItemMapper.toModel(item)
@@ -74,6 +76,7 @@ struct SwiftDataMappersTests {
         )
         model.luggage = luggageModel
 
+        #expect(model.tripID == tripID)
         #expect(TripItemMapper.toEntity(model) == item)
     }
 

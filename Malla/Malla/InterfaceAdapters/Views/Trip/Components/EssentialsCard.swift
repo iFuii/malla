@@ -31,7 +31,7 @@ struct EssentialsCard<Content: View>: View {
                     .padding(.bottom, 12)
             }
         }
-        .background(RoundedRectangle(cornerRadius: MallaTheme.cardRadius).fill(Color(.greenAny)))
+        .background(RoundedRectangle(cornerRadius: MallaTheme.cardRadius).fill(MallaTheme.greenAny))
     }
 
     private var header: some View {

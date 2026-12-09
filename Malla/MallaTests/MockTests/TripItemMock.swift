@@ -21,7 +21,11 @@ final class TripItemMock {
             TripModel.self,
             ReminderModel.self
         ])
-        let configuration = ModelConfiguration(isStoredInMemoryOnly: true)
+        let configuration = ModelConfiguration(
+            "TripItemMock-\(UUID().uuidString)",
+            schema: schema,
+            isStoredInMemoryOnly: true
+        )
         let container = try ModelContainer(for: schema, configurations: [configuration])
         let repository = SwiftDataTripItemsRepository(modelContainer: container)
         return (repository, container)
@@ -96,9 +100,11 @@ final class TripItemMock {
         isEssencial: Bool = false,
         isChecked: Bool = false,
         isReturn: Bool = false,
-        isCustom: Bool = false
+        isCustom: Bool = false,
+        tripID: UUID? = nil
     ) throws -> Items {
         let luggage = try fetchLuggage(id: luggageID, in: container)
+        let resolvedTripID = tripID ?? luggage.trip?.id
 
         let model = TripItemModel(
             id: UUID(),
@@ -108,7 +114,8 @@ final class TripItemMock {
             isEssencial: isEssencial,
             isChecked: isChecked,
             isReturn: isReturn,
-            isCustom: isCustom
+            isCustom: isCustom,
+            tripID: resolvedTripID
         )
         model.luggage = luggage
         model.trip = luggage.trip
@@ -125,7 +132,8 @@ final class TripItemMock {
             isChecked: model.isChecked,
             isReturn: model.isReturn,
             isCustom: model.isCustom,
-            luggageID: luggageID
+            luggageID: luggageID,
+            tripID: resolvedTripID
         )
     }
 
@@ -177,7 +185,8 @@ final class TripItemMock {
         isChecked: Bool = false,
         isReturn: Bool = false,
         isCustom: Bool = false,
-        luggageID: UUID? = nil
+        luggageID: UUID? = nil,
+        tripID: UUID? = nil
     ) -> Items {
         Items(
             id: id,
@@ -188,7 +197,8 @@ final class TripItemMock {
             isChecked: isChecked,
             isReturn: isReturn,
             isCustom: isCustom,
-            luggageID: luggageID
+            luggageID: luggageID,
+            tripID: tripID
         )
     }
 }

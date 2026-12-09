@@ -10,11 +10,8 @@ import SwiftData
 
 /// SwiftData implementation of ``TripItemsRepository``.
 ///
-/// [CHANGED] `getItems(luggage:)` was replaced by `getItems(luggages:isReturn:)`, which answers the
-/// checklist: every item of the trip's luggages, from a single leg (outbound or return).
-///
-///  `updateChecked` persists the checklist state, and `closeOutbound` creates the return list
-/// by copying the outbound items unchecked. Both used to live in `TripModel` as JSON.
+/// Scopes item reads, deletions, and outbound-to-return copies by `tripID` so multiple trips
+/// sharing the same registered ``LuggageModel`` keep completely independent checklists.
 @ModelActor
 actor SwiftDataTripItemsRepository: TripItemsRepository {
 
@@ -36,6 +33,21 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
         )
         descriptor.fetchLimit = 1
         return try modelContext.fetch(descriptor).first
+    }
+
+    /// Fetches an existing ``TripModel`` by identifier, or `nil` when no trip matches.
+    private func fetchTrip(by id: UUID) throws -> TripModel? {
+        var descriptor = FetchDescriptor<TripModel>(
+            predicate: #Predicate { $0.id == id }
+        )
+        descriptor.fetchLimit = 1
+        return try modelContext.fetch(descriptor).first
+    }
+
+    /// Resolves the effective owning trip identifier of a persisted item, falling back to its
+    /// `trip` relationship for records persisted prior to the `tripID` column.
+    private func effectiveTripID(of item: TripItemModel) -> UUID? {
+        item.tripID ?? item.trip?.id
     }
 
     /// Resolves the ``TripLuggageModel`` for `id`, materializing a bridge record when `id`
@@ -74,27 +86,38 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
 
     // MARK: - Create / update / delete
 
-    /// Persists a new item linked to the given luggage identifier.
+    /// Persists a new item linked to the given luggage identifier and owning trip scope.
     ///
     /// - Parameters:
-    ///   - item: Domain item value to persist.
+    ///   - item: Domain item value to persist (carrying optional ``Items/tripID``).
     ///   - id: Identifier of an existing ``TripLuggageModel`` or registered ``LuggageModel``.
     func create(_ item: Items, luggage id: UUID) async throws {
         let luggage = try resolveOrCreateLuggage(by: id)
         let model = TripItemMapper.toModel(item)
+        let resolvedTripID = item.tripID ?? luggage.trip?.id
 
+        model.tripID = resolvedTripID
         modelContext.insert(model)
         model.luggage = luggage
-        model.trip = luggage.trip
+        if let resolvedTripID {
+            if luggage.trip?.id == resolvedTripID {
+                model.trip = luggage.trip
+            } else {
+                model.trip = try fetchTrip(by: resolvedTripID)
+            }
+        } else {
+            model.trip = nil
+        }
         try modelContext.save()
     }
 
-    /// Deletes the items with the given identifiers from the specified luggage.
+    /// Deletes the items with the given identifiers from the specified luggage within `tripID`.
     ///
     /// - Parameters:
     ///   - ids: Identifiers of the items to delete.
     ///   - id: Identifier of the owning luggage.
-    func delete(item ids: [UUID], luggage id: UUID) async throws {
+    ///   - tripID: Optional owning trip identifier to prevent cross-trip deletions.
+    func delete(item ids: [UUID], luggage id: UUID, tripID: UUID?) async throws {
         guard !ids.isEmpty else { throw ItemsUseCaseError.emptyIds }
 
         guard let luggage = try fetchTripLuggage(by: id) else {
@@ -104,12 +127,17 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
             throw ItemsUseCaseError.notFound
         }
 
-        guard let items = luggage.items, !items.isEmpty else {
+        let expectedTripID = tripID ?? luggage.trip?.id
+        let scopedItems = (luggage.items ?? []).filter {
+            effectiveTripID(of: $0) == expectedTripID
+        }
+
+        guard !scopedItems.isEmpty else {
             throw ItemsUseCaseError.emptyLuggage
         }
 
         let target = Set(ids)
-        for item in items where target.contains(item.id) {
+        for item in scopedItems where target.contains(item.id) {
             modelContext.delete(item)
         }
 
@@ -156,22 +184,33 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
         return try modelContext.fetch(descriptor).map(TripItemMapper.toEntity)
     }
 
-    func getItems(luggages ids: [UUID], isReturn: Bool) async throws -> [Items] {
+    func getItems(luggages ids: [UUID], tripID: UUID?, isReturn: Bool) async throws -> [Items] {
+        guard !ids.isEmpty else { return [] }
         let luggages = try getLuggages(by: ids)
 
         return luggages
-            .flatMap { $0.items ?? [] }
-            .filter { $0.isReturn == isReturn }
+            .flatMap { luggage -> [TripItemModel] in
+                let expectedTripID = tripID ?? luggage.trip?.id
+                return (luggage.items ?? []).filter { item in
+                    item.isReturn == isReturn
+                        && effectiveTripID(of: item) == expectedTripID
+                }
+            }
             .map(TripItemMapper.toEntity)
     }
 
     // MARK: - Outbound → return
 
-    func closeOutbound(luggages ids: [UUID]) async throws {
+    func closeOutbound(luggages ids: [UUID], tripID: UUID?) async throws {
         let luggages = try getLuggages(by: ids)
-        let items = luggages.flatMap { $0.items ?? [] }
+        let items = luggages.flatMap { luggage -> [TripItemModel] in
+            let expectedTripID = tripID ?? luggage.trip?.id
+            return (luggage.items ?? []).filter {
+                effectiveTripID(of: $0) == expectedTripID
+            }
+        }
 
-        // Idempotent: the return list already exists, nothing to copy.
+        // Idempotent: the return list already exists for this trip scope, nothing to copy.
         guard !items.contains(where: { $0.isReturn }) else { return }
 
         for item in items where !item.isReturn {
@@ -183,7 +222,8 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
                 isEssencial: item.isEssencial,
                 isChecked: false,
                 isReturn: true,
-                isCustom: item.isCustom
+                isCustom: item.isCustom,
+                tripID: effectiveTripID(of: item) ?? tripID
             )
             copy.luggage = item.luggage
             copy.trip = item.trip
