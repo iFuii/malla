@@ -28,7 +28,7 @@ final class UpdateReminderUseCase: UpdateReminderInputBoundary, Sendable {
             throw ReminderError.emptyTitle
         }
         
-        let scheduledDate = combine(date: request.date, time: request.time)
+        let scheduledDate = ReminderDateComposer.combine(date: request.date, time: request.time)
         let isPast = Calendar.current.compare(
             scheduledDate,
             to: .now,
@@ -76,21 +76,5 @@ final class UpdateReminderUseCase: UpdateReminderInputBoundary, Sendable {
             reminderDescription: updatedReminder.reminderDescription,
             tripID: updatedReminder.tripID
         )
-    }
-    
-    // TODO: faz isso ser uma função global
-    private func combine(date: Date, time: Date) -> Date {
-        let calendar = Calendar.current
-        let dateComponents = calendar.dateComponents([.year, .month, .day], from: date)
-        let timeComponents = calendar.dateComponents([.hour, .minute], from: time)
-        
-        var combined = DateComponents()
-        combined.year = dateComponents.year
-        combined.month = dateComponents.month
-        combined.day = dateComponents.day
-        combined.hour = timeComponents.hour
-        combined.minute = timeComponents.minute
-        
-        return calendar.date(from: combined) ?? date
     }
 }

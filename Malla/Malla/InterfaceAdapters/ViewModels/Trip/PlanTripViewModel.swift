@@ -125,12 +125,19 @@ final class PlanTripViewModel {
     
     func load() async {
         if let tripID, existing == nil {
-            let trips = (try? await getTrips.getTrip()) ?? []
-            guard let found = trips.first(where: { $0.id == tripID }) else {
+            do {
+                let trips = try await getTrips.getTrip()
+                guard let found = trips.first(where: { $0.id == tripID }) else {
+                    state = .notFound
+                    return
+                }
+                fill(from: found)
+                errorMessage = nil
+            } catch {
+                errorMessage = "Não foi possível carregar a viagem."
                 state = .notFound
                 return
             }
-            fill(from: found)
             async let loadOrigin: Void = fetchOriginCities()
             async let loadDestination: Void = fetchDestinationCities()
             _ = await (loadOrigin, loadDestination)
@@ -141,7 +148,12 @@ final class PlanTripViewModel {
     
     func loadLuggage() async {
         let previousIDs = Set(availableLuggage.map(\.id))
-        availableLuggage = (try? await getLuggage.getAllLuggages()) ?? []
+        do {
+            availableLuggage = try await getLuggage.getAllLuggages() ?? []
+        } catch {
+            errorMessage = "Não foi possível carregar as bagagens."
+            return
+        }
         selectedLuggageIDs.removeAll { id in !availableLuggage.contains { $0.id == id } }
         if !isEditing, selectedLuggageIDs.isEmpty,
            let newlyCreated = availableLuggage.first(where: { !previousIDs.contains($0.id) }) {

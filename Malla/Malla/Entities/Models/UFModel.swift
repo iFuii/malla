@@ -55,13 +55,6 @@ nonisolated enum UFModel: String, Codable, CaseIterable, Identifiable, Sendable 
             .replacingOccurrences(of: " ", with: "-")
     }
 
-    /// Nome do imageset da foto do estado em `Assets.xcassets/Images/Photos`.
-    /// CORREÇÃO: o catálogo tem `goiais.imageset` (typo) enquanto `assetName` gera "goias".
-    /// Se um dia o imageset for renomeado para "goias", basta remover este `switch`.
-    var photoAssetName: String {
-        switch self {
-        case .go: return "goiais"
-        default: return assetName
-        }
-    }
+    /// Image set name for the state's photo in `Assets.xcassets/Images/Photos`.
+    var photoAssetName: String { assetName }
 }

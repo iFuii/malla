@@ -19,8 +19,9 @@ import Observation
 /// ``luggages`` is `nil` until the first call to ``load()`` finishes. The view reads
 /// ``isLoading``, ``isEmpty``, and ``emptyStateMessage`` to render the loading indicator,
 /// empty state, or luggage grid without duplicating presentation logic.
+@MainActor
 @Observable
-class LuggageListViewModel {
+final class LuggageListViewModel {
     private let deleteUseCase: any DeleteLuggageInputBoundary
     private let getUseCase: any GetLuggageInputBoundary
 

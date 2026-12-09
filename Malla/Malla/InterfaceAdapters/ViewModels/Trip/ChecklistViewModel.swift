@@ -92,13 +92,20 @@ final class ChecklistViewModel {
     /// Sets ``state`` to `.notFound` if the trip does not exist.
     func load() async {
         if trip == nil {
-            let trips = (try? await getTrips.getTrip()) ?? []
-            guard let found = trips.first(where: { $0.id == tripID }) else {
+            do {
+                let trips = try await getTrips.getTrip()
+                guard let found = trips.first(where: { $0.id == tripID }) else {
+                    state = .notFound
+                    return
+                }
+                trip = found
+                selectedLuggageID = found.luggageIDs.first
+                errorMessage = nil
+            } catch {
+                errorMessage = "Não foi possível carregar a viagem."
                 state = .notFound
                 return
             }
-            trip = found
-            selectedLuggageID = found.luggageIDs.first
         }
         await loadLuggage()
         await loadItems()

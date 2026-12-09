@@ -39,21 +39,16 @@ nonisolated final class IBGEService: CityServiceProtocol, Sendable {
             throw URLError(.badURL)
         }
         
-        do {
-            let (data, response) = try await session.data(from: url)
-            
-            guard let httpResponse = response as? HTTPURLResponse,
-                  (200...299).contains(httpResponse.statusCode) else {
-                throw URLError(.badServerResponse)
-            }
-            
-            let dtos = try JSONDecoder().decode([IBGEMunicipalityDTO].self, from: data)
-            let cities = dtos.map { Municipality(id: $0.id, name: $0.nome) }
-            await cache.set(cities, for: uf)
-            return cities
-        } catch {
-            print("❌ [IBGEService] Erro ao buscar cidades de \(ufCode):", error)
-            throw error
+        let (data, response) = try await session.data(from: url)
+
+        guard let httpResponse = response as? HTTPURLResponse,
+              (200...299).contains(httpResponse.statusCode) else {
+            throw URLError(.badServerResponse)
         }
+
+        let dtos = try JSONDecoder().decode([IBGEMunicipalityDTO].self, from: data)
+        let cities = dtos.map { Municipality(id: $0.id, name: $0.nome) }
+        await cache.set(cities, for: uf)
+        return cities
     }
 }

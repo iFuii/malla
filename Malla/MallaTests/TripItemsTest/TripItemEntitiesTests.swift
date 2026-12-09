@@ -104,9 +104,9 @@ struct TripItemEntitiesTests {
     func itemsUseCaseErrorDescriptions() {
         #expect(ItemsUseCaseError.emptyName.errorDescription == "O nome do item não pode ficar vazio.")
         #expect(ItemsUseCaseError.invalidQuantity.errorDescription == "A quantidade deve ser maior que zero.")
-        #expect(ItemsUseCaseError.emptyLuggage.errorDescription == "bagagem não encontrada")
-        #expect(ItemsUseCaseError.emptyTrip.errorDescription == "viagem não encontra")
-        #expect(ItemsUseCaseError.notFound.errorDescription != nil)
-        #expect(ItemsUseCaseError.emptyIds.errorDescription == "espero reseber um id")
+        #expect(ItemsUseCaseError.emptyLuggage.errorDescription == "Bagagem não encontrada.")
+        #expect(ItemsUseCaseError.emptyTrip.errorDescription == "Viagem não encontrada.")
+        #expect(ItemsUseCaseError.notFound.errorDescription == "Item ou bagagem não encontrado.")
+        #expect(ItemsUseCaseError.emptyIds.errorDescription == "Selecione ao menos um item.")
     }
 }

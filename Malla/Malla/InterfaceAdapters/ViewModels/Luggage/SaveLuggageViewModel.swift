@@ -24,8 +24,9 @@ import Observation
 /// While a save is in progress ``isSaving`` is `true`, ``canSubmit`` becomes `false` so the
 /// view disables the submit button, and a second call is ignored. This prevents repeated taps
 /// from creating duplicate luggage.
+@MainActor
 @Observable
-class SaveLuggageViewModel {
+final class SaveLuggageViewModel {
 
     private let update: any UpdateLuggageInputBoundary
     private let create: any CreateLuggageInputBoundary

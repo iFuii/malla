@@ -13,21 +13,6 @@ final class CreateReminderUseCase: CreateReminderInputBoundary, Sendable {
     private let tripRepository: any TripRepository
     private let notificationScheduler: (any NotificationSchedulerProtocol)?
     
-    private func combine(date: Date, time: Date) -> Date {
-        let calendar = Calendar.current
-        let dateComponents = calendar.dateComponents([.year, .month, .day], from: date)
-        let timeComponents = calendar.dateComponents([.hour, .minute], from: time)
-        
-        var combined = DateComponents()
-        combined.year = dateComponents.year
-        combined.month = dateComponents.month
-        combined.day = dateComponents.day
-        combined.hour = timeComponents.hour
-        combined.minute = timeComponents.minute
-        
-        return calendar.date(from: combined) ?? date
-    }
-    
     init(
         reminderRepository: any ReminderRepository,
         tripRepository: any TripRepository,
@@ -45,7 +30,7 @@ final class CreateReminderUseCase: CreateReminderInputBoundary, Sendable {
             throw ReminderError.emptyTitle
         }
         
-        let scheduledDate = combine(date: reminder.date, time: reminder.time)
+        let scheduledDate = ReminderDateComposer.combine(date: reminder.date, time: reminder.time)
         guard scheduledDate >= Date.now else {
             throw ReminderError.dateNotAllowed
         }
