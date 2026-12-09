@@ -92,6 +92,17 @@ final class LuggageListViewModel {
     /// Does nothing when ``luggageToDelete`` is `nil`.
     func confirmDelete() async {
         guard let luggage = luggageToDelete else { return }
+        await confirmDelete(luggage)
+    }
+
+    /// Confirms deletion of `luggage`, clears ``luggageToDelete``, and deletes the item.
+    ///
+    /// Passing the presented ``Luggage`` explicitly ensures the deletion executes even when
+    /// SwiftUI clears ``isShowingDeleteConfirmation`` (and ``luggageToDelete``) before the
+    /// asynchronous alert button `Task` begins running.
+    ///
+    /// - Parameter luggage: The luggage item confirmed for deletion.
+    func confirmDelete(_ luggage: Luggage) async {
         luggageToDelete = nil
         await delete(luggage.id)
     }
@@ -99,8 +110,9 @@ final class LuggageListViewModel {
     /// Deletes the luggage with the given identifier, updates the alert state, and reloads ``luggages``.
     ///
     /// All errors are handled internally: ``LuggageError/notFound`` and any other failure set
-    /// ``errorMessage`` and ``showErrorAlert``; success sets ``showSuccessAlert`` and triggers
-    /// ``load()`` so the list stays synchronized.
+    /// ``errorMessage`` and ``showErrorAlert``; success removes the item immediately from
+    /// ``luggages``, sets ``showSuccessAlert``, and triggers ``load()`` so the list stays
+    /// synchronized.
     ///
     /// - Parameter id: The identifier of the luggage to delete.
     func delete(_ id: UUID) async {
@@ -109,6 +121,7 @@ final class LuggageListViewModel {
         showErrorAlert = false
         do {
             try await deleteUseCase.deleteLuggage(id)
+            luggages?.removeAll { $0.id == id }
             showSuccessAlert = true
             await load()
         } catch LuggageError.notFound {

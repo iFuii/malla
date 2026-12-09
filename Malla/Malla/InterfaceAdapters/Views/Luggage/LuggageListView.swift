@@ -114,9 +114,9 @@ struct LuggageListView: View {
             "Excluir bagagem?",
             isPresented: $state.isShowingDeleteConfirmation,
             presenting: viewModel.luggageToDelete
-        ) { _ in
+        ) { bag in
             Button("Excluir", role: .destructive) {
-                Task { await viewModel.confirmDelete() }
+                Task { await viewModel.confirmDelete(bag) }
             }
             Button("Cancelar", role: .cancel) {
                 viewModel.cancelDelete()
