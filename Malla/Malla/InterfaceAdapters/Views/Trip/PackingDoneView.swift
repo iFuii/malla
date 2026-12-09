@@ -33,25 +33,25 @@ struct PackingDoneView: View {
     var body: some View {
         VStack(spacing: 0) {
             Spacer()
-
+            Spacer()
             FinalGIFView(name: finalGIFName)
                 .id(finalGIFName)
                 .frame(width: 340, height: 340)
                 .accessibilityHidden(true)
+                .padding(.bottom, -82)
             
             
             Text("Boa Viagem!")
                 .font(.serif(30))
                 .foregroundStyle(MallaTheme.TitleGreen)
-                .padding(.top, 28)
+                .padding(.bottom, 15)
 
             Text("Quando chegar a hora de voltar, vamos lembrar você dos itens que precisa levar para não deixar nada para trás!")
                 .font(.jakarta(14))
                 .foregroundStyle(MallaTheme.TitleGreen)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 40)
-                .padding(.top, 12)
-            
+                .padding(.bottom, 80)
             
             Spacer()
             Spacer()
