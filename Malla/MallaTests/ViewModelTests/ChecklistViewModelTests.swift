@@ -156,23 +156,30 @@ struct ChecklistViewModelTests {
         #expect(blankResult == false)
         #expect(sut.createItem.requests.isEmpty)
 
-        let addedNonEssential = await sut.viewModel.addItem(name: "  Charger ", essential: false)
-        let addedEssential = await sut.viewModel.addItem(name: "  Passaporte ", essential: true)
+        let addedNonEssential = await sut.viewModel.addItem(name: "  Charger ", essential: false, quantity: 3)
+        let addedEssential = await sut.viewModel.addItem(name: "  Passaporte ", essential: true, quantity: 2)
+        let clampedQuantity = await sut.viewModel.addItem(name: "Meia", essential: false, quantity: 0)
 
         #expect(addedNonEssential)
         #expect(addedEssential)
+        #expect(clampedQuantity)
         #expect(sut.viewModel.errorMessage == nil)
 
         let regular = sut.viewModel.items(essential: false).first(where: { $0.name == "Charger" })
         #expect(regular?.luggageID == sut.first.id)
         #expect(regular?.isCustom == true)
         #expect(regular?.isEssencial == false)
+        #expect(regular?.quantity == 3)
 
         let essential = sut.viewModel.items(essential: true).first(where: { $0.name == "Passaporte" })
         #expect(essential?.luggageID == sut.first.id)
         #expect(essential?.isCustom == true)
         #expect(essential?.isEssencial == true)
-        #expect(sut.createItem.requests.count == 2)
+        #expect(essential?.quantity == 2)
+
+        let socks = sut.viewModel.items(essential: false).first(where: { $0.name == "Meia" })
+        #expect(socks?.quantity == 1)
+        #expect(sut.createItem.requests.count == 3)
     }
 
     @Test("It should surface an error when adding an item fails or when no luggage is available")

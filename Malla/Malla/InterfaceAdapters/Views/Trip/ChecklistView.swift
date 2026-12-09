@@ -30,6 +30,7 @@ struct ChecklistView: View {
     @State private var dragVisited: Set<UUID> = []
     @State private var draftEssential: Bool?
     @State private var newName = ""
+    @State private var newQuantity = 1
     @FocusState private var draftFocused: Bool
     private let organizeTip = OrganizeChecklistTip()
 
@@ -95,9 +96,6 @@ struct ChecklistView: View {
             .coordinateSpace(.named("checklist"))
         }
         .scrollDismissesKeyboard(.interactively)
-        .onChange(of: draftFocused) { wasFocused, focused in
-            if wasFocused && !focused { commitDraft() }
-        }
         .onPreferenceChange(ChecklistFramePreferenceKey.self) { checkmarkFrames = $0 }
         .toolbar {
             if !isEditing {
@@ -228,7 +226,15 @@ struct ChecklistView: View {
                         .font(.jakarta(14)).foregroundStyle(essential ? Color.white : MallaTheme.primary)
                         .focused($draftFocused).submitLabel(.done).onSubmit { commitDraft() }
                         .onAppear { draftFocused = true }
-                    Text("1x").font(.jakarta(12)).foregroundStyle(essential ? .white.opacity(0.6) : MallaTheme.textSecondary)
+                    Menu {
+                        Picker("Quantidade", selection: $newQuantity) {
+                            ForEach(1...30, id: \.self) { Text("\($0)x").tag($0) }
+                        }
+                    } label: {
+                        QuantityGlassButtonLabel(quantity: newQuantity, onDarkSurface: essential)
+                    }
+                    .accessibilityLabel("Quantidade do novo item")
+                    .accessibilityValue("\(newQuantity)x")
                 }
                 Label(viewModel.addCustomItemHelperCaption, systemImage: "info.circle")
                     .font(.jakarta(11))
@@ -240,13 +246,16 @@ struct ChecklistView: View {
             .frame(minHeight: MallaTheme.rowHeight)
         } else {
             Button {
-                commitDraft(); newName = ""; draftEssential = essential
+                commitDraft()
+                newName = ""
+                newQuantity = 1
+                draftEssential = essential
             } label: {
                 HStack(spacing: 12) {
                     Image(systemName: "plus.circle.fill").font(.system(size: 22)).foregroundStyle(MallaTheme.add)
                     Text(title).font(.jakarta(14)).foregroundStyle(essential ? Color.white : MallaTheme.primary)
                     Spacer()
-                    Text("1x").font(.jakarta(12)).foregroundStyle(essential ? .white.opacity(0.6) : MallaTheme.textSecondary)
+                    QuantityGlassButtonLabel(quantity: 1, onDarkSurface: essential)
                 }
                 .frame(minHeight: MallaTheme.rowHeight).contentShape(Rectangle())
             }
@@ -324,21 +333,34 @@ struct ChecklistView: View {
         }
     }
 
-    private func consumeDraft() -> (name: String, essential: Bool)? {
+    private func consumeDraft() -> (name: String, essential: Bool, quantity: Int)? {
         guard let essential = draftEssential else { return nil }
         let value = newName
+        let quantity = newQuantity
         newName = ""
+        newQuantity = 1
         draftEssential = nil
-        return (value, essential)
+        draftFocused = false
+        return (value, essential, quantity)
     }
 
     private func commitDraft() {
         guard let draft = consumeDraft() else { return }
-        Task { await viewModel.addItem(name: draft.name, essential: draft.essential) }
+        Task {
+            await viewModel.addItem(
+                name: draft.name,
+                essential: draft.essential,
+                quantity: draft.quantity
+            )
+        }
     }
 
     private func commitDraftAsync() async {
         guard let draft = consumeDraft() else { return }
-        await viewModel.addItem(name: draft.name, essential: draft.essential)
+        await viewModel.addItem(
+            name: draft.name,
+            essential: draft.essential,
+            quantity: draft.quantity
+        )
     }
 }

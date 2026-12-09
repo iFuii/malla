@@ -270,15 +270,17 @@ final class ChecklistViewModel {
 
     /// Adds a custom item manually entered by the user to the selected luggage and active leg.
     ///
-    /// Blank names are ignored. Reports a user-facing error in ``errorMessage`` when no luggage
-    /// is available or when persistence fails so failures never happen silently.
+    /// Blank names are ignored and quantities below `1` are clamped to `1`. Reports a user-facing
+    /// error in ``errorMessage`` when no luggage is available or when persistence fails so failures
+    /// never happen silently.
     ///
     /// - Parameters:
     ///   - name: Raw item name typed by the user.
     ///   - essential: Whether the item belongs to the essentials section.
+    ///   - quantity: Desired item quantity (minimum `1`).
     /// - Returns: `true` if the item was persisted successfully.
     @discardableResult
-    func addItem(name: String, essential: Bool) async -> Bool {
+    func addItem(name: String, essential: Bool, quantity: Int = 1) async -> Bool {
         let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanName.isEmpty else { return false }
 
@@ -287,12 +289,14 @@ final class ChecklistViewModel {
             return false
         }
 
+        let safeQuantity = max(1, quantity)
         errorMessage = nil
 
         do {
             _ = try await createTripItem.execute(
                 CreateItemRequest(
                     name: cleanName,
+                    quantity: safeQuantity,
                     isEssencial: essential,
                     isReturn: isReturnLeg,
                     isCustom: true,
