@@ -19,6 +19,6 @@ struct SectionLabel: View {
     var body: some View {
         Text(text)
             .font(.serif(20))
-            .foregroundStyle(MallaTheme.primary)
+            .foregroundStyle(MallaTheme.secondary)
     }
-}
+} 

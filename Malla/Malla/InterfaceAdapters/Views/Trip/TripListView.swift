@@ -49,7 +49,7 @@ struct TripListView: View {
             .plainRow(bottom: MallaTheme.sectionSpacing)
 
             Banner(title: "Só leve o que\nimporta!", subtitle: "A gente cuida da lista.\nVocê aproveita o caminho.",
-                   imageName: LitersModel.m.imageName, color: MallaTheme.sage)
+                   imageName: LitersModel.m.imageName, color: MallaTheme.tertiaryCard)
                 .plainRow(bottom: MallaTheme.sectionSpacing)
 
             StatusSegmentedControl(showsDone: $state.showsDone)
@@ -80,7 +80,7 @@ struct TripListView: View {
                         .tint(.clear)
 
                         Button { coordinator.push(.editTrip(trip.id)) } label: {
-                            Image.swipeIcon("pencil", color: .black)
+                            Image.swipeIcon("pencil", color: .titleNormal)
                         }
                         .tint(.clear)
                     }
@@ -143,3 +143,4 @@ private extension Image {
         return Image(uiImage: uiImage)
     }
 }
+ 

@@ -14,8 +14,34 @@
   "files": [
     { "kind": "folder", "path": "MallaTests", "target-membership": [ "MallaTests" ] },
     { "kind": "folder", "path": "Malla", "target-membership": [ "Malla" ] },
-    { "kind": "folder", "path": "MallaUITests", "target-membership": [ "MallaUITests" ] },
     {
+      "kind": "folder",
+      "path": "MallaUITests",
+      "target-membership": [
+        "MallaUITests",
+      ],
+      "membership-exceptions": [
+        {
+          "target": "MallaTests",
+          "inclusions": [
+            "ViewsTests/HostedView.swift",
+            "ViewsTests/LuggageViewTests.swift",
+            "ViewsTests/TripLuggageViewTests.swift",
+            "ViewsTests/TripViewTests.swift",
+            "ViewsTests/ViewAssetTests.swift",
+          ],
+        }, {
+          "target": "MallaUITests",
+          "exclusions": [
+            "ViewsTests/HostedView.swift",
+            "ViewsTests/LuggageViewTests.swift",
+            "ViewsTests/TripLuggageViewTests.swift",
+            "ViewsTests/TripViewTests.swift",
+            "ViewsTests/ViewAssetTests.swift",
+          ],
+        },
+      ],
+    }, {
       "kind": "group",
       "name": "Products",
       "children": [
@@ -42,7 +68,7 @@
         "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
         "CODE_SIGN_STYLE": "Automatic",
         "CURRENT_PROJECT_VERSION": "1",
-        "DEVELOPMENT_TEAM": "H35GUXPUPQ",
+        "DEVELOPMENT_TEAM": "8ZT26H9R3G",
         "ENABLE_PREVIEWS": "YES",
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",

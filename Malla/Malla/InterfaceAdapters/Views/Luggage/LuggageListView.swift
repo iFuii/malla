@@ -37,7 +37,7 @@ struct LuggageListView: View {
                     } label: {
                         Image(systemName: "plus")
                             .font(.system(size: 17, weight: .medium))
-                            .foregroundStyle(MallaTheme.primary)
+                            .foregroundStyle(MallaTheme.TitleGreen)
                             .frame(width: 44, height: 44)
                             .contentShape(Circle())
                             .glassSurface(in: Circle())
@@ -90,9 +90,7 @@ struct LuggageListView: View {
             .padding(.horizontal, MallaTheme.margin)
         }
         .background(MallaTheme.background.ignoresSafeArea())
-        .toolbar(.hidden, for: .navigationBar)
-        .preferredColorScheme(.light)
-        .environment(\.colorScheme, .light)
+        .toolbar(.hidden, for: .navigationBar) 
         .task { await viewModel.load() }
         .alert("Tudo certo", isPresented: $state.showSucessAlert) {
             Button("OK", role: .cancel) { }

@@ -35,8 +35,8 @@ struct Banner: View {
         AdaptiveStack(spacing: 20) {
             Image(imageName).resizable().scaledToFit().frame(width: 90, height: 90)
             VStack(alignment: .leading, spacing: 6) {
-                Text(title).font(.serif(24)).foregroundStyle(MallaTheme.primary)
-                Text(subtitle).font(.jakarta(14)).foregroundStyle(MallaTheme.secondary)
+                Text(title).font(.serif(24)).foregroundStyle(MallaTheme.secondaryText)
+                Text(subtitle).font(.jakarta(14)).foregroundStyle(MallaTheme.secondaryText)
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -54,7 +54,7 @@ struct AddRow: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 Image(systemName: "plus.circle.fill").foregroundStyle(MallaTheme.add).font(.system(size: 22))
-                Text(title).font(.jakarta(14)).foregroundStyle(MallaTheme.primary)
+                Text(title).font(.jakarta(14)).foregroundStyle(MallaTheme.titleNormal)
                 Spacer()
             }
             .padding(.horizontal, MallaTheme.margin)
@@ -94,7 +94,7 @@ struct BagChips: View {
             HStack(spacing: 8) {
                 if let onAdd {
                     Button(action: onAdd) {
-                        Image(systemName: "plus").font(.system(size: 18)).foregroundStyle(MallaTheme.secondary)
+                        Image(systemName: "plus").font(.system(size: 18)).foregroundStyle(MallaTheme.secondaryText)
                             .frame(width: MallaTheme.fieldHeight, height: MallaTheme.fieldHeight)
                             .background(Circle().fill(MallaTheme.tertiary))
                     }
@@ -139,7 +139,7 @@ struct EssentialsCard<Content: View>: View {
                     .padding(.horizontal, MallaTheme.margin).padding(.bottom, 12)
             }
         }
-        .background(RoundedRectangle(cornerRadius: MallaTheme.cardRadius).fill(MallaTheme.secondary))
+        .background(RoundedRectangle(cornerRadius: MallaTheme.cardRadius).fill(Color.greenAny))
     }
 }
 
@@ -156,7 +156,7 @@ struct ChecklistVisualRow: View {
             ZStack {
                 ZStack {
                     if item.isChecked {
-                        Circle().fill(dark ? MallaTheme.primary : MallaTheme.secondary)
+                        Circle().fill(dark ? MallaTheme.DarkGreen : MallaTheme.secondary)
                         Image(systemName: "checkmark").font(.system(size: 12, weight: .heavy)).foregroundStyle(.white)
                     } else {
                         Circle().strokeBorder(dark ? .white.opacity(0.9) : .gray.opacity(0.6), lineWidth: 1.5)

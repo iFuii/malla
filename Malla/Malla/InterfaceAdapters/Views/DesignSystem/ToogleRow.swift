@@ -17,18 +17,11 @@ struct ToggleRow: View {
         Toggle(isOn: $isOn) {
             Text(title)
                 .font(.jakarta(14))
-                .foregroundStyle(MallaTheme.primary)
+                .foregroundStyle(MallaTheme.secondary)
         }
         .tint(MallaTheme.add)
         .padding(.horizontal, MallaTheme.margin)
         .frame(minHeight: MallaTheme.rowHeight)
         .background(Capsule().fill(MallaTheme.card))
     }
-}
-
-#Preview {
-    @Previewable @State var roundTrip = true
-    return ToggleRow(title: "Ida e volta", isOn: $roundTrip)
-        .padding()
-        .background(MallaTheme.background)
 }

@@ -35,7 +35,7 @@ struct LuggageFormView: View {
             }
         }
         .background(MallaTheme.background.ignoresSafeArea())
-        .appNavigationTitle(viewModel.screenTitle)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if !viewModel.isEditing {
                 ToolbarItem(placement: .topBarLeading) {
@@ -50,9 +50,7 @@ struct LuggageFormView: View {
             }
         }
         .toolbarColorScheme(.light, for: .navigationBar)
-        .toolbar(.hidden, for: .tabBar)
-        .preferredColorScheme(.light)
-        .environment(\.colorScheme, .light)
+        .toolbar(.hidden, for: .tabBar) 
         .task { await viewModel.load() }
         // A tela só fecha depois que o usuário confirma o alerta de sucesso.
         .alert("Tudo certo", isPresented: $state.showSucess) {
@@ -72,7 +70,7 @@ struct LuggageFormView: View {
             VStack(alignment: .leading, spacing: MallaTheme.sectionSpacing) {
                 section("Nome da bagagem") {
                     TextField("", text: Bindable(viewModel).name,
-                              prompt: Text("Digite o nome da bagagem").foregroundColor(MallaTheme.textSecondary.opacity(0.7)))
+                              prompt: Text("Digite o nome da bagagem").foregroundColor(MallaTheme.secondaryText.opacity(0.7)))
                         .font(.jakarta(14)).foregroundStyle(MallaTheme.primary).modifier(FieldSurface())
                 }
                 section("Tipo") {

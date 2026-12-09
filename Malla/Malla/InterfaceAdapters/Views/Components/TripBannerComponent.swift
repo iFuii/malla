@@ -71,18 +71,18 @@ enum TripBannerType {
     var titleColor: Color {
         switch self {
         case .type1:
-            return Color(.greenAny)
+            return Color(.titleDark)
         case .type2:
-            return Color(.secondary)
+            return Color(.titleDark)
         }
     }
 
     var subtitleColor: Color {
         switch self {
         case .type1:
-            return Color(.greenAny)
+            return Color(.accentColorText)
         case .type2:
-            return Color(.secondaryLabel)
+            return Color(.accentColorText)
         }
     }
 }
@@ -136,22 +136,3 @@ struct TripBannerComponent: View {
         .padding(.horizontal, 16)
     }
 }
-
-#Preview {
-    VStack(spacing: 16) {
-        // Tipo 1 -> Usa automaticamente "MediumBaggage"
-        TripBannerComponent(
-            type: .type1,
-            title: "Só leve o que importa!",
-            subtitle: "A gente cuida da lista.\nVocê aproveita o caminho."
-        )
-
-        // Tipo 2 -> Usa automaticamente "LargeBaggage"
-        TripBannerComponent(
-            type: .type2,
-            title: "Viagem longa à vista?",
-            subtitle: "Organize sua mala grande sem esquecer nada."
-        )
-    }
-}
-
