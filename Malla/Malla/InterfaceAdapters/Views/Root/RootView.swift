@@ -7,118 +7,87 @@
 
 import SwiftUI
 
-// [ALTERADO] Base do Felipe com: splash inicial, aba Buscar real (antes placeholder), busca
-// (`searchable`) ligada ao `Coordinator`, sheet de criação de bagagem e fechar teclado ao tocar fora.
-/// The app's root container: splash screen, the three-tab `TabView` (trips, luggage, search),
-/// the creation sheet, and the keyboard-dismissal hook.
+/// The app's root container hosting the splash transition, the three-tab `TabView`
+/// (trips, luggage, search), per-tab `NavigationStack`s, and modal sheet presentation.
 ///
-/// Each tab owns a `NavigationStack` bound to a path in the ``Coordinator``. The view never
-/// decides where to go: it only renders the route the coordinator publishes, resolved by the
-/// `destination` closure supplied by the composition root (`AppViewFactory`).
-struct RootView<Destination: View>: View {
+/// `RootView` renders destinations supplied by the composition root (``AppViewFactory``) and
+/// reads launch state from ``AppLaunchState`` and navigation state from ``Coordinator``.
+struct RootView<RootContent: View, Destination: View, SheetContent: View>: View {
 
     @Environment(Coordinator.self)
     private var coordinator
 
-    private let destination: (AppRouter) -> Destination
+    private let launchState: AppLaunchState
+    private let rootContent: (TabModel) -> RootContent
+    private let destination: (AppRoute) -> Destination
+    private let sheetContent: (AppSheetRoute) -> SheetContent
 
-    init(@ViewBuilder destination: @escaping (AppRouter) -> Destination) {
+    /// Creates the root container view.
+    ///
+    /// - Parameters:
+    ///   - launchState: Launch lifecycle state controlling splash visibility.
+    ///   - rootContent: Builder for each tab's root view.
+    ///   - destination: Builder for stack-pushed ``AppRoute`` destinations.
+    ///   - sheetContent: Builder for modally presented ``AppSheetRoute`` destinations.
+    init(
+        launchState: AppLaunchState,
+        @ViewBuilder rootContent: @escaping (TabModel) -> RootContent,
+        @ViewBuilder destination: @escaping (AppRoute) -> Destination,
+        @ViewBuilder sheetContent: @escaping (AppSheetRoute) -> SheetContent
+    ) {
+        self.launchState = launchState
+        self.rootContent = rootContent
         self.destination = destination
+        self.sheetContent = sheetContent
     }
 
     var body: some View {
-
         @Bindable var navigation = coordinator
 
         ZStack {
-            if coordinator.isShowingSplash {
+            if launchState.isShowingSplash {
                 SplashView {
-                    coordinator.finishSplash()
+                    launchState.finishSplash()
                 }
                 .transition(.opacity)
             } else {
                 TabView(selection: $navigation.currentTab) {
-
-                    // MARK: Viagens
-
-            NavigationStack(
-                path: $navigation.tripPath
-            ) {
-
-                destination(.tripHome)
-
-                    .navigationDestination(
-                        for: AppRouter.self
-                    ) { route in
-
-                        destination(route)
+                    NavigationStack(path: $navigation.tripPath) {
+                        rootContent(.trip)
+                            .navigationDestination(for: AppRoute.self) { route in
+                                destination(route)
+                            }
                     }
-            }
-            .tabItem {
-                Label(
-                    "Viagens",
-                    systemImage: "airplane"
-                )
-            }
-            .tag(TabModel.trip)
-
-                    // MARK: Bagagens
-
-            NavigationStack(
-                path: $navigation.luggagePath
-            ) {
-
-                destination(.luggageHome)
-
-                    .navigationDestination(
-                        for: AppRouter.self
-                    ) { route in
-
-                        destination(route)
+                    .tabItem {
+                        Label("Viagens", systemImage: "airplane")
                     }
-            }
-            .tabItem {
-                Label(
-                    "Bagagens",
-                    systemImage: "suitcase.fill"
-                )
-            }
-            .tag(TabModel.luggage)
+                    .tag(TabModel.trip)
 
-                    // MARK: Busca
-
-            NavigationStack(
-                path: $navigation.searchPath
-            ) {
-
-                destination(.search)
-                    // [ALTERADO] A busca agora é da aba Buscar (antes estava no TabView inteiro).
-                    // Ligada ao TabView, a barra de busca era recriada a cada troca de aba e,
-                    // junto do `isSearchPresented` forçado, causava loop de layout e a tela
-                    // travada/distorcida.
-                    .searchable(text: $navigation.searchText,
-                                isPresented: $navigation.isSearchPresented,
-                                prompt: "Viagens e bagagens")
-                    // [AUDIT V1] The search stack had no destination, so pushing `.bagDetails`
-                    // from a search result did nothing. Same registration as the other tabs.
-                    .navigationDestination(
-                        for: AppRouter.self
-                    ) { route in
-
-                        destination(route)
+                    NavigationStack(path: $navigation.luggagePath) {
+                        rootContent(.luggage)
+                            .navigationDestination(for: AppRoute.self) { route in
+                                destination(route)
+                            }
                     }
-            }
-            .tabItem {
-                Label(
-                    "Buscar",
-                    systemImage: "magnifyingglass"
-                )
-            }
-            .tag(TabModel.search)
+                    .tabItem {
+                        Label("Bagagens", systemImage: "suitcase.fill")
+                    }
+                    .tag(TabModel.luggage)
+
+                    NavigationStack(path: $navigation.searchPath) {
+                        rootContent(.search)
+                            .navigationDestination(for: AppRoute.self) { route in
+                                destination(route)
+                            }
+                    }
+                    .tabItem {
+                        Label("Buscar", systemImage: "magnifyingglass")
+                    }
+                    .tag(TabModel.search)
                 }
                 .tint(.primary)
                 .sheet(item: $navigation.sheet) { route in
-                    NavigationStack { destination(route) }
+                    NavigationStack { sheetContent(route) }
                         .presentationDetents([.large])
                         .presentationDragIndicator(.visible)
                 }
@@ -127,6 +96,6 @@ struct RootView<Destination: View>: View {
                 }
             }
         }
-        .animation(.easeInOut(duration: 0.4), value: coordinator.isShowingSplash)
-        }
+        .animation(.easeInOut(duration: 0.4), value: launchState.isShowingSplash)
     }
+}

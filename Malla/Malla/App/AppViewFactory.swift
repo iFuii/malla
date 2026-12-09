@@ -167,46 +167,54 @@ struct AppViewFactory {
 
     // MARK: Views
 
+    /// Builds the root view for a given top-level ``TabModel``.
+    ///
+    /// - Parameter tab: The tab whose root screen should be constructed.
     @ViewBuilder
-    func makeView(for route: AppRouter) -> some View {
-
-        switch route {
-
-        case .tripHome:
+    func makeRootView(for tab: TabModel) -> some View {
+        switch tab {
+        case .trip:
             TripListView(viewModel: makeTripListViewModel())
-
-        case .luggageHome:
+        case .luggage:
             LuggageListView(viewModel: makeLuggageListViewModel())
-
-        case .createTrip:
-            PlanTripView(viewModel: makePlanTripViewModel(tripID: nil))
-
-        case .editTrip(let id):
-            PlanTripView(viewModel: makePlanTripViewModel(tripID: id))
-
-        case .tripDetails(let id):
-            ChecklistView(viewModel: makeChecklistViewModel(tripID: id))
-
-        case .packingDone:
-            PackingDoneView()
-
-        case .bagDetails(let id):
-            LuggageFormView(viewModel: makeSaveLuggageViewModel(luggageID: id))
-
-        case .createBag:
-            LuggageFormView(viewModel: makeSaveLuggageViewModel(luggageID: nil))
-
-        case .tripLuggageDetails(let id):
-            TripLuggageFormView(viewModel: makeTripLuggageViewModel(luggageID: id))
-
-        case .createTripLuggage(let tripID):
-            TripLuggageFormView(viewModel: makeTripLuggageViewModel(tripID: tripID))
-
-        case .tripItems(let luggageID):
-            TripItemListView(viewModel: makeTripItemListViewModel(luggageID: luggageID))
-
         case .search:
             SearchTripsView(viewModel: makeSearchViewModel())
+        }
+    }
+
+    /// Builds the pushed destination view for a given ``AppRoute``.
+    ///
+    /// - Parameter route: The stack destination to construct.
+    @ViewBuilder
+    func makeView(for route: AppRoute) -> some View {
+        switch route {
+        case .createTrip:
+            PlanTripView(viewModel: makePlanTripViewModel(tripID: nil))
+        case .editTrip(let id):
+            PlanTripView(viewModel: makePlanTripViewModel(tripID: id))
+        case .tripDetails(let id):
+            ChecklistView(viewModel: makeChecklistViewModel(tripID: id))
+        case .packingDone:
+            PackingDoneView()
+        case .bagDetails(let id):
+            LuggageFormView(viewModel: makeSaveLuggageViewModel(luggageID: id))
+        case .tripLuggageDetails(let id):
+            TripLuggageFormView(viewModel: makeTripLuggageViewModel(luggageID: id))
+        case .tripItems(let luggageID):
+            TripItemListView(viewModel: makeTripItemListViewModel(luggageID: luggageID))
+        }
+    }
+
+    /// Builds the modal sheet view for a given ``AppSheetRoute``.
+    ///
+    /// - Parameter route: The modal sheet route to construct.
+    @ViewBuilder
+    func makeSheetView(for route: AppSheetRoute) -> some View {
+        switch route {
+        case .createBag:
+            LuggageFormView(viewModel: makeSaveLuggageViewModel(luggageID: nil))
+        case .createTripLuggage(let tripID):
+            TripLuggageFormView(viewModel: makeTripLuggageViewModel(tripID: tripID))
         }
     }
 }

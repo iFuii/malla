@@ -163,6 +163,23 @@ struct ChecklistView: View {
         } message: {
             Text("A mala e os itens dela serão removidos desta viagem. Ela continuará cadastrada em Minhas Bagagens.")
         }
+        .alert(
+            "Terminou de arrumar suas malas?",
+            isPresented: Bindable(viewModel).isShowingFinishPackingAlert
+        ) {
+            Button("Voltar à lista", role: .cancel) {
+                viewModel.cancelFinishPacking()
+            }
+            Button("Finalizar") {
+                Task {
+                    if await viewModel.closeOutbound() {
+                        coordinator.push(.packingDone)
+                    }
+                }
+            }
+        } message: {
+            Text("Ao confirmar, sua lista de ida será fechada e não poderá mais ser editada. Você ainda poderá adicionar itens à lista de volta.")
+        }
         .onAppear { Task { await viewModel.loadLuggage() } }
         .onChange(of: coordinator.sheet) { oldValue, newValue in
             if case .createTripLuggage = oldValue, newValue == nil {
@@ -324,13 +341,7 @@ struct ChecklistView: View {
             Task { if await viewModel.finishReturn() { coordinator.popToRoot() } }
             return
         }
-        coordinator.confirmFinishPacking(onBackToList: {}) {
-            Task {
-                if await viewModel.closeOutbound() {
-                    coordinator.push(.packingDone)
-                }
-            }
-        }
+        viewModel.requestFinishPacking()
     }
 
     private func consumeDraft() -> (name: String, essential: Bool, quantity: Int)? {

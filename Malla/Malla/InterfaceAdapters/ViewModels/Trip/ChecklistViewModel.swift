@@ -32,6 +32,8 @@ final class ChecklistViewModel {
     private(set) var state: ScreenLoadState = .loading
     /// A user-facing message for the last failure, or `nil` when there is none.
     private(set) var errorMessage: String?
+    /// Whether the outbound finish-packing confirmation alert is visible.
+    var isShowingFinishPackingAlert = false
     /// All registered luggage.
     private(set) var luggage: [Luggage] = []
     /// The luggage (tab) selected in the chip selector.
@@ -384,6 +386,16 @@ final class ChecklistViewModel {
     }
 
     // MARK: Outbound → return cycle
+
+    /// Opens the confirmation alert before closing the outbound checklist.
+    func requestFinishPacking() {
+        isShowingFinishPackingAlert = true
+    }
+
+    /// Dismisses the confirmation alert and keeps the user on the outbound checklist.
+    func cancelFinishPacking() {
+        isShowingFinishPackingAlert = false
+    }
 
     /// Closes the outbound list by copying its items into the return list, all unchecked.
     ///

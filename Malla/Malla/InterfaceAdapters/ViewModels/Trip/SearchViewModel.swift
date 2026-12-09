@@ -2,28 +2,59 @@
 //  SearchViewModel.swift
 //  Malla
 //
-//  [NOVO] ViewModel da aba Buscar: pesquisa viagens (por `SearchTripsInputBoundary`) e
-//  bagagens (por `GetLuggageInputBoundary`, do Leonardo) com o mesmo termo digitado.
-//
 
 import Foundation
 import Observation
 
+/// View model for the Search tab, managing the search query, search bar focus state,
+/// and matching trip and luggage results.
 @MainActor
 @Observable
 final class SearchViewModel {
 
+    /// Text typed by the user in the search bar.
+    var searchText = ""
+
+    /// Whether the search bar is currently presented and focused.
+    var isSearchPresented = false
+
+    /// Trips matching the latest search query.
     private(set) var trips: [Trip] = []
+
+    /// Luggages matching the latest search query.
     private(set) var luggage: [Luggage] = []
 
     private let searchTrips: any SearchTripsInputBoundary
     private let getLuggage: any GetLuggageInputBoundary
 
+    /// Creates the search view model.
+    ///
+    /// - Parameters:
+    ///   - searchTrips: Use case boundary used to search trips.
+    ///   - getLuggage: Use case boundary used to load registered luggages.
     init(searchTrips: any SearchTripsInputBoundary, getLuggage: any GetLuggageInputBoundary) {
         self.searchTrips = searchTrips
         self.getLuggage = getLuggage
     }
 
+    /// Whether ``searchText`` contains only whitespace or is empty.
+    var isQueryEmpty: Bool {
+        searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Whether both ``trips`` and ``luggage`` results are currently empty.
+    var hasNoResults: Bool {
+        trips.isEmpty && luggage.isEmpty
+    }
+
+    /// Runs a search using the current ``searchText`` value.
+    func search() async {
+        await search(searchText)
+    }
+
+    /// Searches trips and luggages matching `query`.
+    ///
+    /// - Parameter query: Raw query string typed by the user.
     func search(_ query: String) async {
         do {
             trips = try await searchTrips.searchTrips(query: query)

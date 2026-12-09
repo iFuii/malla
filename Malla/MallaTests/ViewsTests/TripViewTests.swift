@@ -35,18 +35,18 @@ struct TripViewTests {
         let search = SpySearchTripsUseCase()
         let viewModel = SearchViewModel(searchTrips: search, getLuggage: SpyGetLuggageUseCase())
         let coordinator = Coordinator()
-        coordinator.searchText = "rio"
+        viewModel.searchText = "rio"
         let host = try HostedView(SearchTripsView(viewModel: viewModel), coordinator: coordinator)
         defer { host.close() }
 
         let first = try await waitUntil { search.queries.contains("rio") }
         #expect(first)
 
-        coordinator.searchText = "natal"
+        viewModel.searchText = "natal"
 
         let second = try await waitUntil { search.queries.contains("natal") }
         #expect(second)
-        let focused = try await waitUntil { coordinator.isSearchPresented }
+        let focused = try await waitUntil { viewModel.isSearchPresented }
         #expect(focused)
     }
 

@@ -20,6 +20,7 @@ import TipKit
 struct MallaApp: App {
 
     @State private var coordinator: Coordinator
+    @State private var launchState: AppLaunchState
 
     private let viewFactory: AppViewFactory
     private let sharedModelContainer: ModelContainer
@@ -27,9 +28,12 @@ struct MallaApp: App {
 
     init() {
         let coordinator = Coordinator()
+        let launchState = AppLaunchState()
         _coordinator = State(initialValue: coordinator)
+        _launchState = State(initialValue: launchState)
 
         let notificationDelegate = LocalNotificationDelegate { tripID in
+            launchState.finishSplash()
             coordinator.openTripFromNotification(tripID)
         }
         notificationDelegate.register()
@@ -58,12 +62,19 @@ struct MallaApp: App {
     }
 
     var body: some Scene {
-
         WindowGroup {
-
-            RootView { route in
-                viewFactory.makeView(for: route)
-            }
+            RootView(
+                launchState: launchState,
+                rootContent: { tab in
+                    viewFactory.makeRootView(for: tab)
+                },
+                destination: { route in
+                    viewFactory.makeView(for: route)
+                },
+                sheetContent: { sheet in
+                    viewFactory.makeSheetView(for: sheet)
+                }
+            )
             .environment(coordinator)
         }
         .modelContainer(sharedModelContainer)
