@@ -51,6 +51,7 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
             isEssencial: model.isEssencial,
             isChecked: model.isChecked,
             isReturn: model.isReturn,
+            isCustom: model.isCustom,
             luggageID: model.luggage?.id
         )
     }
@@ -67,7 +68,8 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
             size: item.size,
             isEssencial: item.isEssencial,
             isChecked: item.isChecked,
-            isReturn: item.isReturn
+            isReturn: item.isReturn,
+            isCustom: item.isCustom
         )
 
         modelContext.insert(model)
@@ -159,7 +161,8 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
                 size: item.size,
                 isEssencial: item.isEssencial,
                 isChecked: false,
-                isReturn: true
+                isReturn: true,
+                isCustom: item.isCustom
             )
             copy.luggage = item.luggage
             copy.trip = item.trip

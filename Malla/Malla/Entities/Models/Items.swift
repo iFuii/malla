@@ -27,6 +27,8 @@ nonisolated struct Items: Identifiable, Sendable, Equatable {
     var isChecked: Bool
     /// `false` = lista de ida; `true` = lista de volta.
     var isReturn: Bool
+    /// `true` quando o item foi adicionado manualmente pelo usuário (sem cálculo de ocupação).
+    var isCustom: Bool
     /// Bagagem dona do item.
     var luggageID: UUID?
 
@@ -38,6 +40,7 @@ nonisolated struct Items: Identifiable, Sendable, Equatable {
         isEssencial: Bool = false,
         isChecked: Bool = false,
         isReturn: Bool = false,
+        isCustom: Bool = false,
         luggageID: UUID? = nil
     ) {
         self.id = id
@@ -47,6 +50,7 @@ nonisolated struct Items: Identifiable, Sendable, Equatable {
         self.isEssencial = isEssencial
         self.isChecked = isChecked
         self.isReturn = isReturn
+        self.isCustom = isCustom
         self.luggageID = luggageID
     }
 }

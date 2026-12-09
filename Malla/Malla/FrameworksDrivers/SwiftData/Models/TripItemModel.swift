@@ -26,6 +26,8 @@ final class TripItemModel {
     var isChecked: Bool = false
     /// `false` = outbound list; `true` = return list.
     var isReturn: Bool = false
+    /// `true` when manually added by the user (excluded from luggage occupation).
+    var isCustom: Bool = false
 
     var trip: TripModel?
     var luggage: TripLuggageModel?
@@ -37,7 +39,8 @@ final class TripItemModel {
         size: Double? = nil,
         isEssencial: Bool = false,
         isChecked: Bool = false,
-        isReturn: Bool = false
+        isReturn: Bool = false,
+        isCustom: Bool = false
     ) {
         self.id = id
         self.name = name
@@ -46,6 +49,7 @@ final class TripItemModel {
         self.isEssencial = isEssencial
         self.isChecked = isChecked
         self.isReturn = isReturn
+        self.isCustom = isCustom
     }
 
     convenience init(copying template: ItemModel) {

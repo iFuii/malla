@@ -69,7 +69,9 @@ final class PlanTripViewModel {
     private let updateTrip: any UpdateTripInputBoundary
     private let getLuggage: any GetLuggageInputBoundary
     private let getCities: any GetCitiesInputBoundary
-
+    private let createTripItem: (any CreateItemInputBoundary)?
+    private let generateChecklist: GenerateChecklistUseCase
+    private let estimateLuggage: EstimateLuggageUseCase
     
     private var originFilterTask: Task<Void, Never>?
     private var destinationFilterTask: Task<Void, Never>?
@@ -83,7 +85,9 @@ final class PlanTripViewModel {
         updateTrip: any UpdateTripInputBoundary,
         getLuggage: any GetLuggageInputBoundary,
         getCities: any GetCitiesInputBoundary,
-        
+        createTripItem: (any CreateItemInputBoundary)? = nil,
+        generateChecklist: GenerateChecklistUseCase = GenerateChecklistUseCase(),
+        estimateLuggage: EstimateLuggageUseCase = EstimateLuggageUseCase()
     ) {
         self.tripID = tripID
         self.getTrips = getTrips
@@ -91,7 +95,9 @@ final class PlanTripViewModel {
         self.updateTrip = updateTrip
         self.getLuggage = getLuggage
         self.getCities = getCities
-        
+        self.createTripItem = createTripItem
+        self.generateChecklist = generateChecklist
+        self.estimateLuggage = estimateLuggage
         self.state = tripID == nil ? .ready : .loading
     }
     
@@ -431,11 +437,6 @@ final class PlanTripViewModel {
             name: "", date: startDate, ufPicture: destinationUF, type: type, duration: duration,
             recurrence: nil, ufOrigin: originUF, ufDestination: destinationUF, origin: "", destination: ""
         )
-        let oldLuggage = trip.luggageIDs
-        let oldDate = trip.date
-        let oldDuration = trip.duration
-        let oldType = trip.type
-        
         let cleanDestination = destination.trimmingCharacters(in: .whitespacesAndNewlines)
         trip.name = cleanDestination
         trip.origin = origin.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -461,27 +462,29 @@ final class PlanTripViewModel {
         }
         trip.recurrence = recurrence(for: repeatChoice, date: startDate)
         
-        let needsRegeneration = existing == nil || oldLuggage != trip.luggageIDs || oldDate != startDate
-        || oldDuration != duration || oldType != type
-        
-        if existing == nil {
-            trip.items = generateChecklist.execute(for: trip)
-        } else if trip.returnItems != nil {
-            let validIDs = Set(trip.luggageIDs)
-            trip.returnItems = trip.returnItems?.map { item in
-                var copy = item
-                if let luggageID = copy.luggageID, !validIDs.contains(luggageID) {
-                    copy.luggageID = trip.luggageIDs.first
-                }
-                return copy
-            }
-        } else if needsRegeneration {
-            trip.items = generateChecklist.execute(for: trip)
-        }
-        
         do {
-            if existing == nil { try await createTrip.createTrip(trip) }
-            else { try await updateTrip.updateTrip(trip) }
+            if existing == nil {
+                try await createTrip.createTrip(trip)
+                if let createTripItem {
+                    for generated in generateChecklist.execute(for: trip) {
+                        guard let luggageID = generated.luggageID ?? trip.luggageIDs.first else { continue }
+                        _ = try? await createTripItem.execute(
+                            CreateItemRequest(
+                                id: generated.id,
+                                name: generated.name,
+                                quantity: generated.quantity,
+                                size: generated.unitLiters,
+                                isEssencial: generated.isEssential,
+                                isReturn: false,
+                                isCustom: false,
+                                luggageID: luggageID
+                            )
+                        )
+                    }
+                }
+            } else {
+                try await updateTrip.updateTrip(trip)
+            }
             return trip
         } catch {
             errorMessage = (error as? TripError)?.errorDescription

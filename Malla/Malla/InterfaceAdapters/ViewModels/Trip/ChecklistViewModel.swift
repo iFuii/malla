@@ -51,6 +51,7 @@ final class ChecklistViewModel {
     private let deleteTripItem: any DeleteTripItemBoundary
     private let updateQuantity: any UpdateTripItemQuantityInputBoundary
     private let updateChecked: any UpdateTripItemCheckedInputBoundary
+    private let closeOutboundItems: any CloseOutboundItemsInputBoundary
     private let calculateLuggageOccupation: CalculateLuggageOccupationUseCase
     private let evaluateLuggageCapacity: EvaluateLuggageCapacityUseCase
 
@@ -64,6 +65,7 @@ final class ChecklistViewModel {
         deleteTripItem: any DeleteTripItemBoundary,
         updateQuantity: any UpdateTripItemQuantityInputBoundary,
         updateChecked: any UpdateTripItemCheckedInputBoundary,
+        closeOutboundItems: any CloseOutboundItemsInputBoundary,
         calculateLuggageOccupation: CalculateLuggageOccupationUseCase = CalculateLuggageOccupationUseCase(),
         evaluateLuggageCapacity: EvaluateLuggageCapacityUseCase = EvaluateLuggageCapacityUseCase()
     ) {
@@ -76,6 +78,7 @@ final class ChecklistViewModel {
         self.deleteTripItem = deleteTripItem
         self.updateQuantity = updateQuantity
         self.updateChecked = updateChecked
+        self.closeOutboundItems = closeOutboundItems
         self.calculateLuggageOccupation = calculateLuggageOccupation
         self.evaluateLuggageCapacity = evaluateLuggageCapacity
     }
@@ -127,7 +130,6 @@ final class ChecklistViewModel {
             let returning = try await getTripItems.get(luggages: trip.luggageIDs, isReturn: true)
             outboundItems = sorted(outbound)
             returnItems = sorted(returning)
-            if errorMessage == nil { errorMessage = nil }
         } catch {
             errorMessage = "Não foi possível carregar os itens do checklist."
         }
@@ -214,9 +216,9 @@ final class ChecklistViewModel {
     /// Whether the given item was manually added by the user and cannot be calculated in
     /// the luggage occupation.
     ///
-    /// - Parameter item: Checklist item to inspect.
+    /// - Parameter item: Luggage item to inspect.
     /// - Returns: `true` if the item's occupation cannot be calculated.
-    func isCustomNonCalculable(_ item: ChecklistItem) -> Bool {
+    func isCustomNonCalculable(_ item: Items) -> Bool {
         calculateLuggageOccupation.unitLiters(for: item) == nil
     }
 
@@ -239,9 +241,9 @@ final class ChecklistViewModel {
     /// Per-item informational caption explaining why the item is excluded from occupation,
     /// or `nil` for calculable catalog items.
     ///
-    /// - Parameter item: Checklist item to inspect.
+    /// - Parameter item: Luggage item to inspect.
     /// - Returns: A caption string for non-calculable custom items, or `nil` otherwise.
-    func occupationCaption(for item: ChecklistItem) -> String? {
+    func occupationCaption(for item: Items) -> String? {
         isCustomNonCalculable(item) ? Self.customItemRowCaption : nil
     }
     /// Whether the trip has been completed.
@@ -276,6 +278,7 @@ final class ChecklistViewModel {
                     name: cleanName,
                     isEssencial: essential,
                     isReturn: isReturnLeg,
+                    isCustom: true,
                     luggageID: luggageID
                 )
             )
@@ -371,7 +374,9 @@ final class ChecklistViewModel {
     func closeOutbound() async -> Bool {
         guard let trip else { return false }
         do {
+            try await closeOutboundItems.execute(luggages: trip.luggageIDs)
             await loadItems()
+            errorMessage = nil
             return isReturnLeg
         } catch {
             errorMessage = "Não foi possível fechar a lista de ida."

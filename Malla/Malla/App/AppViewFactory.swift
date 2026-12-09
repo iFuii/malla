@@ -70,7 +70,8 @@ struct AppViewFactory {
 
     func makePlanTripViewModel(tripID: UUID?) -> PlanTripViewModel {
         PlanTripViewModel(tripID: tripID, getTrips: getTrips, createTrip: createTrip,
-                          updateTrip: updateTrip, getLuggage: getLuggage, getCities: getCities)
+                          updateTrip: updateTrip, getLuggage: getLuggage, getCities: getCities,
+                          createTripItem: createTripItem)
     }
 
     func makeChecklistViewModel(tripID: UUID) -> ChecklistViewModel {
@@ -84,6 +85,7 @@ struct AppViewFactory {
             deleteTripItem: deleteTripItem,
             updateQuantity: updateTripItemQuantity,
             updateChecked: updateTripItemChecked,
+            closeOutboundItems: closeOutboundItems
         )
     }
 

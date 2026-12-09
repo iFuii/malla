@@ -21,6 +21,8 @@ struct CreateItemRequest: Sendable {
     var isEssencial: Bool
     /// `false` adds the item to the outbound list; `true` to the return list.
     var isReturn: Bool
+    /// `true` when manually added by the user (excluded from luggage occupation).
+    var isCustom: Bool
     /// The luggage that owns the new item.
     var luggageID: UUID
 
@@ -31,6 +33,7 @@ struct CreateItemRequest: Sendable {
         size: Double? = nil,
         isEssencial: Bool = false,
         isReturn: Bool = false,
+        isCustom: Bool = false,
         luggageID: UUID
     ) {
         self.id = id
@@ -39,6 +42,7 @@ struct CreateItemRequest: Sendable {
         self.size = size
         self.isEssencial = isEssencial
         self.isReturn = isReturn
+        self.isCustom = isCustom
         self.luggageID = luggageID
     }
 }
