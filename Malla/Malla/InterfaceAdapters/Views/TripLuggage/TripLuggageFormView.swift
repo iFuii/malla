@@ -90,7 +90,7 @@ struct TripLuggageFormView: View {
                         "",
                         text: $state.name,
                         prompt: Text("Digite o nome da bagagem")
-                            .foregroundColor(MallaTheme.textSecondary.opacity(0.7))
+                            .foregroundColor(MallaTheme.DarkGreen.opacity(0.7))
                     )
                     .font(.jakarta(14))
                     .foregroundStyle(MallaTheme.primary)
@@ -110,7 +110,7 @@ struct TripLuggageFormView: View {
                     }
                 }
 
-                section("Itens da bagagem • \(viewModel.itemsCountText)") {
+               /* section("Itens da bagagem • \(viewModel.itemsCountText)") {
                     HStack(spacing: 10) {
                         TextField(
                             "",
@@ -135,6 +135,7 @@ struct TripLuggageFormView: View {
                         .disabled(!viewModel.canAddItem)
                         .accessibilityLabel("Adicionar item à bagagem")
                     }
+                    
 
                     if viewModel.isEmptyItems {
                         Text(viewModel.emptyItemsMessage)
@@ -172,7 +173,7 @@ struct TripLuggageFormView: View {
                         }
                         .padding(.horizontal, 10)
                     }
-                }
+                }*/
             }
             .padding(.horizontal, MallaTheme.margin)
             .padding(.top, 24)
@@ -189,7 +190,10 @@ struct TripLuggageFormView: View {
                         "Excluir Bagagem",
                         style: .secondary,
                         isWide: true,
-                        isEnabled: viewModel.canDelete
+                        isEnabled: viewModel.canDelete,
+                        disabledColor: MallaTheme.unselected,
+                        tint: MallaTheme.danger,
+                        titleColor: .white
                     ) {
                         showingDeleteConfirmation = true
                     }

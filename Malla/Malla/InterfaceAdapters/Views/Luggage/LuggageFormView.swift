@@ -69,8 +69,8 @@ struct LuggageFormView: View {
             VStack(alignment: .leading, spacing: MallaTheme.sectionSpacing) {
                 section("Nome da bagagem") {
                     TextField("", text: Bindable(viewModel).name,
-                              prompt: Text("Digite o nome da bagagem").foregroundColor(MallaTheme.secondaryText.opacity(0.7)))
-                        .font(.jakarta(14)).foregroundStyle(MallaTheme.primary).modifier(FieldSurface())
+                              prompt: Text("Digite o nome da bagagem").foregroundColor(MallaTheme.DarkGreen.opacity(0.7)))
+                        .font(.jakarta(14)).foregroundStyle(MallaTheme.DarkGreen).modifier(FieldSurface())
                         // Bloqueia emojis e caracteres especiais já na digitação (só letras e espaços).
                         .onChange(of: viewModel.name) { _, newValue in
                             let cleaned = newValue.replaceTo(by: .onlyText)
