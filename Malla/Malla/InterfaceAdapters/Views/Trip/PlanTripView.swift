@@ -482,71 +482,124 @@ private struct RouteCardView: View {
 
 // MARK: - UFPickerSheet
 
-/// Sheet allowing the user to pick a Brazilian federative unit (UF).
+/// Modal sheet allowing the user to search and pick a Brazilian federative unit (UF).
+///
+/// Conforms to Apple Human Interface Guidelines for searchable sheets by using a native
+/// `NavigationStack`, semantic `.cancellationAction` toolbar placement, an initially unfocused
+/// system `.searchable` bar, resizable detents, and `ContentUnavailableView` states.
 private struct UFPickerSheet: View {
     let title: String
     let selectedUF: UFModel?
     let onSelect: (UFModel) -> Void
     
     @Environment(\.dismiss) private var dismiss
+    @State private var selectedDetent: PresentationDetent = .large
+    @State private var searchQuery = ""
+    
+    private var trimmedQuery: String {
+        searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    
+    private var filteredUFs: [UFModel] {
+        guard !trimmedQuery.isEmpty else {
+            return PlanTripViewModel.ufOptions
+        }
+        
+        let normalizedQuery = Self.normalize(trimmedQuery)
+        return PlanTripViewModel.ufOptions.filter { uf in
+            Self.normalize(uf.rawValue).contains(normalizedQuery)
+            || Self.normalize(uf.abbreviation).contains(normalizedQuery)
+        }
+    }
     
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text(title)
-                    .font(.jakarta(17, weight: .bold))
-                    .foregroundStyle(MallaTheme.titleNormal.opacity(0.8))
-                Spacer()
-                Button("Fechar") { dismiss() }
-                    .font(.jakarta(15, weight: .medium))
-                    .foregroundStyle(MallaTheme.titleNormal.opacity(0.8))
-            }
-            .padding(.horizontal, MallaTheme.margin)
-            .padding(.top, 16)
-            .padding(.bottom, 12)
-            
-            Divider()
-            
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(PlanTripViewModel.ufOptions) { uf in
-                        Button {
-                            onSelect(uf)
+        NavigationStack {
+            resultsContent
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(MallaTheme.background)
+                .navigationTitle(title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancelar", role: .cancel) {
                             dismiss()
-                        } label: {
-                            HStack(spacing: 12) {
-                                Text(uf.abbreviation)
-                                    .font(.jakarta(14, weight: .bold))
-                                    .foregroundStyle(MallaTheme.titleNormal)
-                                    .frame(width: 32, alignment: .leading)
-                                
-                                Text(uf.rawValue)
-                                    .font(.jakarta(15))
-                                    .foregroundStyle(MallaTheme.titleNormal.opacity(0.6))
-                                
-                                Spacer()
-                                
-                                if selectedUF == uf {
-                                    Image(systemName: "checkmark")
-                                        .font(.system(size: 13, weight: .semibold))
-                                        .foregroundStyle(MallaTheme.titleNormal.opacity(0.8))
-                                }
-                            }
-                            .padding(.horizontal, MallaTheme.margin)
-                            .frame(minHeight: 46)
-                            .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
-                        
-                        Divider()
-                            .padding(.leading, MallaTheme.margin)
                     }
+                }
+                .searchable(
+                    text: $searchQuery,
+                    placement: .navigationBarDrawer(displayMode: .always),
+                    prompt: "Buscar estado..."
+                )
+                .textInputAutocapitalization(.words)
+                .autocorrectionDisabled(true)
+                .transaction { $0.animation = nil }
+        }
+        .tint(MallaTheme.titleNormal)
+        .presentationBackground(MallaTheme.background)
+        .presentationDetents([.medium, .large], selection: $selectedDetent)
+        .presentationDragIndicator(.visible)
+        .presentationContentInteraction(.scrolls)
+    }
+    
+    @ViewBuilder
+    private var resultsContent: some View {
+        if filteredUFs.isEmpty {
+            ContentUnavailableView.search(text: trimmedQuery)
+        } else {
+            ufList
+        }
+    }
+    
+    private var ufList: some View {
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                ForEach(filteredUFs) { uf in
+                    ufRow(for: uf)
+                    
+                    Divider()
+                        .padding(.leading, MallaTheme.margin)
                 }
             }
         }
-        .background(MallaTheme.background.ignoresSafeArea())
-        .presentationBackground(MallaTheme.background)
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .scrollDismissesKeyboard(.interactively)
+    }
+    
+    private func ufRow(for uf: UFModel) -> some View {
+        let isSelected = selectedUF == uf
+        
+        return Button {
+            onSelect(uf)
+            dismiss()
+        } label: {
+            HStack(spacing: 12) {
+                Text(verbatim: uf.abbreviation)
+                    .font(.jakarta(14, weight: .bold))
+                    .foregroundStyle(MallaTheme.titleNormal)
+                    .frame(width: 32, alignment: .leading)
+                
+                Text(verbatim: uf.rawValue)
+                    .font(.jakarta(15))
+                    .foregroundStyle(MallaTheme.titleNormal.opacity(0.6))
+                
+                Spacer()
+                
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(MallaTheme.titleNormal)
+                        .accessibilityHidden(true)
+                }
+            }
+            .padding(.horizontal, MallaTheme.margin)
+            .frame(minHeight: 46)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+    
+    private static func normalize(_ text: String) -> String {
+        text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "pt_BR"))
     }
 }
