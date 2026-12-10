@@ -171,14 +171,23 @@ struct ChecklistView: View {
                 viewModel.cancelFinishPacking()
             }
             Button("Finalizar") {
+                // Capturado antes: fechar a lista de ida muda a perna ativa para a volta.
+                let isReturn = viewModel.isReturnLeg
                 Task {
-                    if await viewModel.closeOutbound() {
+                    let done = isReturn
+                        ? await viewModel.finishReturn()
+                        : await viewModel.closeOutbound()
+                    if done {
                         coordinator.push(.packingDone)
                     }
                 }
             }
         } message: {
-            Text("Ao confirmar, sua lista de ida será fechada e não poderá mais ser editada. Você ainda poderá adicionar itens à lista de volta.")
+            if viewModel.isReturnLeg {
+                Text("Ao confirmar, sua viagem será concluída e movida para a aba de concluídas.")
+            } else {
+                Text("Ao confirmar, sua lista de ida será fechada e não poderá mais ser editada. Você ainda poderá adicionar itens à lista de volta.")
+            }
         }
         .onAppear { Task { await viewModel.loadLuggage() } }
         .onChange(of: coordinator.sheet) { oldValue, newValue in
@@ -206,13 +215,6 @@ struct ChecklistView: View {
                     .animation(.snappy, value: viewModel.progress)
                     .accessibilityLabel("Ocupação da mala")
                     .accessibilityValue("\(viewModel.luggageOccupation.percentage)%")
-                if let caption = viewModel.customItemCaption {
-                    Label(caption, systemImage: "info.circle")
-                        .font(.jakarta(11))
-                        .foregroundStyle(MallaTheme.DarkGreen)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, 4)
-                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -334,12 +336,9 @@ struct ChecklistView: View {
         }
     }
 
-    /// Completes the return leg directly or requests confirmation before closing the outbound list.
+    /// Requests confirmation before concluding the list. Outbound and return legs share the same
+    /// alert; the "Finalizar" action decides what to close, then shows the "Boa Viagem" screen.
     private func concludeList() {
-        if viewModel.isReturnLeg {
-            Task { if await viewModel.finishReturn() { coordinator.popToRoot() } }
-            return
-        }
         viewModel.requestFinishPacking()
     }
 
