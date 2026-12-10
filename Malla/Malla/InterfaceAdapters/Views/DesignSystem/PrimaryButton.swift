@@ -24,7 +24,6 @@ struct PrimaryButton: View {
     var isWide = false
     var isEnabled = true
     var disabledColor: Color = .black
-    var onDisabledTap: (() -> Void)?
 
     let action: () -> Void
 
@@ -36,16 +35,13 @@ struct PrimaryButton: View {
     ///   - isWide: When `true`, expands horizontally to fill available width.
     ///   - isEnabled: Controls interactivity and disabled appearance.
     ///   - disabledColor: Glass tint color applied when ``isEnabled`` is `false`.
-    ///   - onDisabledTap: Optional closure invoked when the button is tapped while ``isEnabled``
-    ///     is `false` (for example, to trigger inline validation focus and haptic feedback).
-    ///   - action: Closure invoked when the button is tapped while enabled.
+    ///   - action: Closure invoked when the button is tapped.
     init(
         _ title: String,
         style: Style = .primary,
         isWide: Bool = false,
         isEnabled: Bool = true,
         disabledColor: Color = .black,
-        onDisabledTap: (() -> Void)? = nil,
         action: @escaping () -> Void
     ) {
         self.title = title
@@ -53,18 +49,11 @@ struct PrimaryButton: View {
         self.isWide = isWide
         self.isEnabled = isEnabled
         self.disabledColor = disabledColor
-        self.onDisabledTap = onDisabledTap
         self.action = action
     }
 
     var body: some View {
-        Button {
-            if isEnabled {
-                action()
-            } else {
-                onDisabledTap?()
-            }
-        } label: {
+        Button(action: action) {
             Text(title)
                 .font(.jakarta(16, weight: .semibold))
                 .foregroundStyle(
@@ -84,6 +73,6 @@ struct PrimaryButton: View {
                 )
         }
         .buttonStyle(.plain)
-        .disabled(!isEnabled && onDisabledTap == nil)
+        .disabled(!isEnabled)
     }
 }

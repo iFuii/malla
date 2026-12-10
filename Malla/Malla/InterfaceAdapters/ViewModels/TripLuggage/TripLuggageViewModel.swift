@@ -59,11 +59,11 @@ final class TripLuggageViewModel {
     private(set) var isSaving: Bool = false
     /// Whether a delete request is currently running.
     private(set) var isDeleting: Bool = false
-    /// Counter incremented whenever a save attempt fails name validation, driving haptic feedback.
-    private(set) var validationErrorTrigger: Int = 0
 
     // MARK: Alert state
 
+    /// Title shown by the error alert.
+    var errorAlertTitle: String = "Algo deu errado"
     /// Message shown by the error alert. Empty when there is no active error.
     var errorMessage: String = ""
     /// Whether the error alert is visible.
@@ -167,7 +167,7 @@ final class TripLuggageViewModel {
 
     /// Whether the primary submit button should be enabled right now.
     var canSubmit: Bool {
-        isValid && !isSaving && !isDeleting && !isLoading
+        !trimmedName.isEmpty && tripID != nil && (isEditing || !items.isEmpty) && !isSaving && !isDeleting && !isLoading
     }
 
     /// Whether the delete action is available right now.
@@ -258,11 +258,11 @@ final class TripLuggageViewModel {
     /// Single entry point for saving the trip luggage from the current editable properties.
     ///
     /// Creates a new ``TripLuggage`` when in create mode, or updates the existing one when in edit
-    /// mode. When ``hasNameError`` is `true`, submission is blocked and ``validationErrorTrigger``
-    /// is incremented without presenting a modal alert so inline feedback remains unobtrusive.
+    /// mode. When ``hasNameError`` is `true`, persistence is blocked and the error alert state
+    /// (``errorAlertTitle``, ``errorMessage``, and ``showErrorAlert``) is published.
     /// Persistence and other domain errors are caught internally and published through
-    /// ``errorMessage`` and ``showErrorAlert``. Concurrent calls while ``isSaving`` or
-    /// ``isDeleting`` is `true` are ignored.
+    /// ``errorAlertTitle``, ``errorMessage``, and ``showErrorAlert``. Concurrent calls while
+    /// ``isSaving`` or ``isDeleting`` is `true` are ignored.
     ///
     /// - Returns: `true` if the trip luggage was persisted successfully; otherwise `false`.
     @discardableResult
@@ -273,7 +273,11 @@ final class TripLuggageViewModel {
         resetAlerts()
 
         if hasNameError {
-            validationErrorTrigger += 1
+            errorAlertTitle = "Nome inválido"
+            errorMessage = nameErrorMessage
+                ?? LuggageError.invalidCharacters.errorDescription
+                ?? "O nome da mala não pode conter emojis ou caracteres especiais."
+            showErrorAlert = true
             return false
         }
 
@@ -422,6 +426,7 @@ final class TripLuggageViewModel {
     }
 
     private func resetAlerts() {
+        errorAlertTitle = "Algo deu errado"
         errorMessage = ""
         showErrorAlert = false
         successMessage = ""
@@ -429,14 +434,15 @@ final class TripLuggageViewModel {
     }
 
     private func show(_ error: any Error) {
+        errorAlertTitle = (error as? LuggageError == .invalidCharacters)
+            ? "Nome inválido"
+            : "Algo deu errado"
         switch error {
         case TripLuggageUseCaseError.emptyName:
             errorMessage = "Preencha o nome da bagagem."
-            validationErrorTrigger += 1
         case LuggageError.invalidCharacters:
             errorMessage = LuggageError.invalidCharacters.errorDescription
                 ?? "O nome da mala não pode conter emojis ou caracteres especiais."
-            validationErrorTrigger += 1
         case TripLuggageUseCaseError.invalidLiters:
             errorMessage = "A capacidade em litros deve ser maior que zero."
         case TripLuggageUseCaseError.emptyTrip:

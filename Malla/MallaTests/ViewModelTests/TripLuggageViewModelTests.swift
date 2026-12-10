@@ -189,13 +189,13 @@ struct TripLuggageViewModelTests {
         let saved = await viewModel.save()
 
         #expect(saved)
-        #expect(viewModel.validationErrorTrigger == 0)
+        #expect(viewModel.showErrorAlert == false)
         let request = try #require(create.receivedRequests.first)
         #expect(request.name == "Mochila Média 2")
     }
 
     @Test(
-        "It should expose inline error, block save, and trigger haptic feedback for emojis",
+        "It should expose inline error, block save, and show invalid-name alert for emojis",
         arguments: ["Mala 🧳", "✈️ Viagem", "Mala 👨‍👩‍👧‍👦", "Mala 1️⃣", "🧳"]
     )
     func invalidEmojiNameBlocksSaveAndExposesFeedback(invalidName: String) async {
@@ -205,22 +205,23 @@ struct TripLuggageViewModelTests {
         viewModel.addItem(makeItem())
 
         #expect(viewModel.isValid == false)
-        #expect(viewModel.canSubmit == false)
+        #expect(viewModel.canSubmit)
         #expect(viewModel.hasNameError)
-        #expect(viewModel.nameErrorMessage == LuggageError.invalidCharacters.errorDescription)
+        #expect(viewModel.nameErrorMessage == "O nome da mala não pode conter emojis ou caracteres especiais.")
 
         let saved = await viewModel.save()
 
         #expect(saved == false)
-        #expect(viewModel.validationErrorTrigger == 1)
-        #expect(viewModel.showErrorAlert == false)
+        #expect(viewModel.showErrorAlert)
+        #expect(viewModel.errorAlertTitle == "Nome inválido")
+        #expect(viewModel.errorMessage == "O nome da mala não pode conter emojis ou caracteres especiais.")
         #expect(viewModel.showSuccessAlert == false)
         #expect(create.receivedRequests.isEmpty)
         #expect(update.receivedRequests.isEmpty)
     }
 
     @Test(
-        "It should expose inline error, block save, and trigger haptic feedback for special characters in edit mode",
+        "It should expose inline error, block save, and show invalid-name alert for special characters in edit mode",
         arguments: ["Mala@1", "Mala#2", "Mala!", "Mala?", "Mala$", "Mala%", "Mala-1", "Mala_1", "Mala/1"]
     )
     func invalidSpecialCharactersBlockUpdateAndExposeFeedback(invalidName: String) async {
@@ -235,15 +236,16 @@ struct TripLuggageViewModelTests {
         viewModel.name = invalidName
 
         #expect(viewModel.isValid == false)
-        #expect(viewModel.canSubmit == false)
+        #expect(viewModel.canSubmit)
         #expect(viewModel.hasNameError)
-        #expect(viewModel.nameErrorMessage == LuggageError.invalidCharacters.errorDescription)
+        #expect(viewModel.nameErrorMessage == "O nome da mala não pode conter emojis ou caracteres especiais.")
 
         let saved = await viewModel.save()
 
         #expect(saved == false)
-        #expect(viewModel.validationErrorTrigger == 1)
-        #expect(viewModel.showErrorAlert == false)
+        #expect(viewModel.showErrorAlert)
+        #expect(viewModel.errorAlertTitle == "Nome inválido")
+        #expect(viewModel.errorMessage == "O nome da mala não pode conter emojis ou caracteres especiais.")
         #expect(viewModel.showSuccessAlert == false)
         #expect(create.receivedRequests.isEmpty)
         #expect(update.receivedRequests.isEmpty)
@@ -253,9 +255,16 @@ struct TripLuggageViewModelTests {
     func recoveringFromInvalidNameClearsError() async {
         let (viewModel, create, _, _, _) = makeSUT(tripID: UUID())
         viewModel.addItem(makeItem())
+        viewModel.name = "   "
+        #expect(viewModel.canSubmit == false)
+
         viewModel.name = "Mala#1"
         #expect(viewModel.hasNameError)
-        #expect(viewModel.canSubmit == false)
+        #expect(viewModel.isValid == false)
+        #expect(viewModel.canSubmit)
+        #expect(await viewModel.save() == false)
+        #expect(viewModel.showErrorAlert)
+        #expect(viewModel.errorAlertTitle == "Nome inválido")
 
         viewModel.name = "Mala de Viagem 1"
         #expect(viewModel.hasNameError == false)
@@ -263,6 +272,8 @@ struct TripLuggageViewModelTests {
         #expect(viewModel.isValid)
         #expect(viewModel.canSubmit)
         #expect(await viewModel.save())
+        #expect(viewModel.showErrorAlert == false)
+        #expect(viewModel.errorAlertTitle == "Algo deu errado")
         #expect(create.receivedRequests.count == 1)
     }
 
@@ -457,6 +468,7 @@ struct TripLuggageViewModelTests {
             #expect(viewModel.showSuccessAlert == false)
             #expect(viewModel.successMessage.isEmpty)
             #expect(viewModel.showErrorAlert)
+            #expect(viewModel.errorAlertTitle == "Algo deu errado")
             #expect(viewModel.errorMessage == expectedMessage)
         }
 
@@ -464,7 +476,8 @@ struct TripLuggageViewModelTests {
         let invalidSaved = await viewModel.save()
         #expect(invalidSaved == false)
         #expect(viewModel.showErrorAlert)
-        #expect(viewModel.errorMessage == LuggageError.invalidCharacters.errorDescription)
+        #expect(viewModel.errorAlertTitle == "Nome inválido")
+        #expect(viewModel.errorMessage == "O nome da mala não pode conter emojis ou caracteres especiais.")
     }
 
     // MARK: - delete()

@@ -46,6 +46,8 @@ final class SaveLuggageViewModel {
 
     /// The loading state of the form (`.loading` while an existing luggage is being fetched).
     private(set) var state: ScreenLoadState
+    /// Title shown by the error alert.
+    var errorAlertTitle: String = "Algo deu errado"
     /// Message shown by the error alert.
     var errorMessage: String = ""
     /// Whether the error alert is visible.
@@ -56,8 +58,6 @@ final class SaveLuggageViewModel {
     var showSuccess: Bool = false
     /// Whether a save is currently in progress.
     private(set) var isSaving: Bool = false
-    /// Counter incremented whenever a save attempt fails name validation, driving haptic feedback.
-    private(set) var validationErrorTrigger: Int = 0
 
     /// The form has no occupation field, but the use case rejects an occupation of zero or less.
     /// New luggage uses this value; when editing, the existing occupation is kept.
@@ -129,9 +129,9 @@ final class SaveLuggageViewModel {
         return false
     }
 
-    /// Whether the form can be submitted right now (valid input and no save in progress).
+    /// Whether the form can be submitted right now (non-empty name and no save in progress).
     var canSubmit: Bool {
-        isValid && !isSaving
+        !trimmedName.isEmpty && !isSaving
     }
 
     private var trimmedName: String {
@@ -166,19 +166,23 @@ final class SaveLuggageViewModel {
     /// View entry point: creates or updates a luggage from the current form properties.
     ///
     /// Reads ``name``, ``liters``, ``type``, and ``occupation`` directly from this view model,
-    /// blocking submission when ``hasNameError`` is `true` (incrementing ``validationErrorTrigger``
-    /// without presenting a modal alert so inline feedback remains unobtrusive) and sanitizing
-    /// ``occupation`` (`.onlyNumbers`) before calling the use case. On success it sets
-    /// ``successMessage`` and ``showSuccess``; on failure it sets ``errorMessage`` and
-    /// ``showError``. A call made while ``isSaving`` is `true` is ignored.
+    /// blocking persistence when ``hasNameError`` is `true` (publishing ``errorAlertTitle``,
+    /// ``errorMessage``, and ``showError``) and sanitizing ``occupation`` (`.onlyNumbers`) before
+    /// calling the use case. On success it sets ``successMessage`` and ``showSuccess``; on failure
+    /// it sets ``errorAlertTitle``, ``errorMessage``, and ``showError``. A call made while
+    /// ``isSaving`` is `true` is ignored.
     ///
     /// - Returns: `true` if the luggage was saved.
     @discardableResult
     func save() async -> Bool {
         guard !isSaving else { return false }
+        resetAlerts()
         if hasNameError {
-            resetAlerts()
-            validationErrorTrigger += 1
+            errorAlertTitle = "Nome inválido"
+            errorMessage = nameErrorMessage
+                ?? LuggageError.invalidCharacters.errorDescription
+                ?? "O nome da mala não pode conter emojis ou caracteres especiais."
+            showError = true
             return false
         }
         if let id = existingItem?.id ?? luggageID {
@@ -232,6 +236,7 @@ final class SaveLuggageViewModel {
     // MARK: Alerts
 
     private func resetAlerts() {
+        errorAlertTitle = "Algo deu errado"
         errorMessage = ""
         showError = false
         successMessage = ""
@@ -239,14 +244,15 @@ final class SaveLuggageViewModel {
     }
 
     private func show(_ error: any Error) {
+        errorAlertTitle = (error as? LuggageError == .invalidCharacters)
+            ? "Nome inválido"
+            : "Algo deu errado"
         switch error {
         case LuggageError.emptyName:
             errorMessage = "Preencha o nome da sua bagagem"
-            validationErrorTrigger += 1
         case LuggageError.invalidCharacters:
             errorMessage = LuggageError.invalidCharacters.errorDescription
                 ?? "O nome da mala não pode conter emojis ou caracteres especiais."
-            validationErrorTrigger += 1
         case LuggageError.emptyLitters:
             errorMessage = "Preencha a quantidade de litros da sua bagagem"
         case LuggageError.InvalidOccupation:

@@ -2,30 +2,17 @@
 //  TripLuggageFormView.swift
 //  Malla
 //
-//
 
 import SwiftUI
-import UIKit
 
 /// Screen for creating, editing, and deleting a luggage assigned to a trip.
 ///
-/// All state, character validation, alerts, and persistence are owned by ``TripLuggageViewModel``;
-/// this view renders ready-to-display state, inline validation feedback, native haptic feedback on
-/// invalid save attempts, and accessibility semantics, forwarding navigation actions to
-/// ``Coordinator``.
+/// All state, validation, alerts, and persistence are owned by ``TripLuggageViewModel``;
+/// this view only renders the ready state and forwards navigation actions to ``Coordinator``.
 struct TripLuggageFormView: View {
-    private static let nameFieldAnchorID = "tripLuggageNameFieldAnchor"
-
-    private enum FocusField: Hashable {
-        case name
-        case newItem
-    }
-
     @State private var viewModel: TripLuggageViewModel
     @Environment(Coordinator.self) private var coordinator
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showingDeleteConfirmation = false
-    @FocusState private var focusedField: FocusField?
 
     /// Creates the trip luggage form view.
     ///
@@ -57,42 +44,26 @@ struct TripLuggageFormView: View {
         .appNavigationTitle(viewModel.screenTitle)
         .toolbar {
             if !viewModel.isEditing {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .topBarLeading) {
                     Button {
                         coordinator.dismissSheet()
                     } label: {
                         Image(systemName: "xmark")
-                            .foregroundStyle(MallaTheme.titleNormal)
+                            .foregroundStyle(MallaTheme.primary)
                     }
                     .accessibilityLabel("Fechar bagagem da viagem")
                 }
             }
-
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("OK") {
-                    focusedField = nil
-                }
-                .font(.callout.weight(.semibold))
-                .foregroundStyle(MallaTheme.titleNormal)
-            }
         }
         .toolbar(.hidden, for: .tabBar)
-        .sensoryFeedback(.error, trigger: viewModel.validationErrorTrigger)
-        .onChange(of: viewModel.nameErrorMessage) { _, newError in
-            announceValidationError(newError)
-        }
-        .onChange(of: viewModel.validationErrorTrigger) { _, _ in
-            announceValidationError(viewModel.nameErrorMessage)
-        }
         .task { await viewModel.load() }
         .alert("Tudo certo", isPresented: $state.showSuccessAlert) {
             Button("OK") { close() }
         } message: {
             Text(viewModel.successMessage)
         }
-        .alert("Algo deu errado", isPresented: $state.showErrorAlert) {
-            Button("OK", role: .cancel) { }
+        .alert(viewModel.errorAlertTitle, isPresented: $state.showErrorAlert) {
+            Button("OK") { }
         } message: {
             Text(viewModel.errorMessage)
         }
@@ -112,197 +83,125 @@ struct TripLuggageFormView: View {
     private var form: some View {
         @Bindable var state = viewModel
 
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: MallaTheme.sectionSpacing) {
-                    section("Nome da bagagem") {
-                        VStack(alignment: .leading, spacing: 6) {
-                            TextField(
-                                "",
-                                text: $state.name,
-                                prompt: Text("Digite o nome da bagagem")
-                                    .foregroundColor(MallaTheme.DarkGreen.opacity(0.6))
-                            )
-                            .font(.jakarta(14))
-                            .foregroundStyle(MallaTheme.DarkGreen)
-                            .textInputAutocapitalization(.sentences)
-                            .submitLabel(.done)
-                            .focused($focusedField, equals: .name)
-                            .onSubmit {
-                                handleNameSubmit(scrollProxy: proxy)
-                            }
-                            .modifier(FieldSurface(isError: viewModel.hasNameError))
-                            .accessibilityLabel("Nome da bagagem")
-                            .accessibilityHint(
-                                viewModel.nameErrorMessage ?? "Use apenas letras, números e espaços."
-                            )
+        ScrollView {
+            VStack(alignment: .leading, spacing: MallaTheme.sectionSpacing) {
+                section("Nome da bagagem") {
+                    TextField(
+                        "",
+                        text: $state.name,
+                        prompt: Text("Digite o nome da bagagem")
+                            .foregroundColor(MallaTheme.textSecondary.opacity(0.7))
+                    )
+                    .font(.jakarta(14))
+                    .foregroundStyle(MallaTheme.primary)
+                    .modifier(FieldSurface(isError: viewModel.hasNameError))
 
-                            if let errorMessage = viewModel.nameErrorMessage {
-                                FieldValidationMessage(errorMessage)
-                                    .transition(
-                                        reduceMotion
-                                            ? .opacity
-                                            : .opacity.combined(with: .move(edge: .top))
-                                    )
-                            }
-                        }
-                        .animation(
-                            reduceMotion ? nil : .snappy(duration: 0.25),
-                            value: viewModel.nameErrorMessage
-                        )
+                    if let nameError = viewModel.nameErrorMessage {
+                        Text(nameError)
+                            .font(.jakarta(12))
+                            .foregroundStyle(.red)
                     }
-                    .id(Self.nameFieldAnchorID)
+                }
 
-                    section("Tamanho da bagagem • \(viewModel.litersSummaryText)") {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
-                            ForEach(LitersModel.allCases, id: \.self) { size in
-                                Button {
-                                    viewModel.litersTotal = size
-                                } label: {
-                                    sizeCard(size, selected: viewModel.litersTotal == size)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-
-                    section("Itens da bagagem • \(viewModel.itemsCountText)") {
-                        HStack(spacing: 10) {
-                            TextField(
-                                "",
-                                text: $state.newItemName,
-                                prompt: Text("Adicionar item")
-                                    .foregroundColor(MallaTheme.DarkGreen.opacity(0.6))
-                            )
-                            .font(.jakarta(14))
-                            .foregroundStyle(MallaTheme.DarkGreen)
-                            .textInputAutocapitalization(.sentences)
-                            .submitLabel(.done)
-                            .focused($focusedField, equals: .newItem)
-                            .onSubmit { viewModel.commitNewItem() }
-                            .modifier(FieldSurface())
-                            .accessibilityLabel("Novo item da bagagem")
-
+                section("Tamanho da bagagem • \(viewModel.litersSummaryText)") {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
+                        ForEach(LitersModel.allCases, id: \.self) { size in
                             Button {
-                                viewModel.commitNewItem()
+                                viewModel.litersTotal = size
                             } label: {
-                                Image(systemName: "plus.circle.fill")
-                                    .font(.system(size: 28))
-                                    .foregroundStyle(
-                                        viewModel.canAddItem
-                                            ? MallaTheme.add
-                                            : MallaTheme.textSecondary.opacity(0.4)
-                                    )
-                                    .frame(minWidth: 44, minHeight: 44)
-                                    .contentShape(Rectangle())
+                                sizeCard(size, selected: viewModel.litersTotal == size)
                             }
                             .buttonStyle(.plain)
-                            .disabled(!viewModel.canAddItem)
-                            .accessibilityLabel("Adicionar item à bagagem")
                         }
+                    }
+                }
 
-                        if viewModel.isEmptyItems {
-                            Text(viewModel.emptyItemsMessage)
-                                .font(.footnote)
-                                .foregroundStyle(MallaTheme.textSecondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .padding(.top, 4)
-                        } else {
-                            VStack(spacing: 0) {
-                                ForEach(viewModel.items, id: \.id) { item in
-                                    HStack(spacing: 8) {
-                                        Button {
-                                            viewModel.removeItem(id: item.id)
-                                        } label: {
-                                            Image(systemName: "minus.circle.fill")
-                                                .font(.system(size: 22))
-                                                .foregroundStyle(MallaTheme.remove)
-                                                .frame(minWidth: 44, minHeight: 44)
-                                                .contentShape(Rectangle())
-                                        }
-                                        .buttonStyle(.plain)
-                                        .accessibilityLabel("Remover \(item.name)")
+                section("Itens da bagagem • \(viewModel.itemsCountText)") {
+                    HStack(spacing: 10) {
+                        TextField(
+                            "",
+                            text: $state.newItemName,
+                            prompt: Text("Adicionar item")
+                                .foregroundColor(MallaTheme.textSecondary.opacity(0.7))
+                        )
+                        .font(.jakarta(14))
+                        .foregroundStyle(MallaTheme.primary)
+                        .submitLabel(.done)
+                        .onSubmit { viewModel.commitNewItem() }
+                        .modifier(FieldSurface())
 
-                                        Text(item.name)
-                                            .font(.jakarta(14))
-                                            .foregroundStyle(MallaTheme.titleNormal)
+                        Button {
+                            viewModel.commitNewItem()
+                        } label: {
+                            Image(systemName: "plus.circle.fill")
+                                .font(.system(size: 28))
+                                .foregroundStyle(viewModel.canAddItem ? MallaTheme.add : MallaTheme.textSecondary.opacity(0.4))
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!viewModel.canAddItem)
+                        .accessibilityLabel("Adicionar item à bagagem")
+                    }
 
-                                        Spacer()
-
-                                        Text("\(item.quantity)x")
-                                            .font(.jakarta(12))
-                                            .foregroundStyle(MallaTheme.textSecondary)
+                    if viewModel.isEmptyItems {
+                        Text(viewModel.emptyItemsMessage)
+                            .font(.jakarta(12))
+                            .foregroundStyle(MallaTheme.textSecondary)
+                            .padding(.top, 4)
+                    } else {
+                        VStack(spacing: 0) {
+                            ForEach(viewModel.items, id: \.id) { item in
+                                HStack(spacing: 12) {
+                                    Button {
+                                        viewModel.removeItem(id: item.id)
+                                    } label: {
+                                        Image(systemName: "minus.circle.fill")
+                                            .font(.system(size: 22))
+                                            .foregroundStyle(MallaTheme.remove)
                                     }
-                                    .frame(minHeight: MallaTheme.rowHeight)
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("Remover \(item.name)")
 
-                                    Divider().padding(.leading, 44)
+                                    Text(item.name)
+                                        .font(.jakarta(14))
+                                        .foregroundStyle(MallaTheme.primary)
+
+                                    Spacer()
+
+                                    Text("\(item.quantity)x")
+                                        .font(.jakarta(12))
+                                        .foregroundStyle(MallaTheme.textSecondary)
                                 }
+                                .frame(minHeight: MallaTheme.rowHeight)
+
+                                Divider().padding(.leading, 34)
                             }
-                            .padding(.horizontal, 4)
                         }
+                        .padding(.horizontal, 10)
                     }
                 }
-                .padding(.horizontal, MallaTheme.margin)
-                .padding(.top, 24)
-                .padding(.bottom, 20)
             }
-            .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .bottom) {
-                BottomBar {
+            .padding(.horizontal, MallaTheme.margin)
+            .padding(.top, 24)
+            .padding(.bottom, 20)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom) {
+            BottomBar {
+                PrimaryButton(viewModel.submitButtonTitle, isWide: true, isEnabled: viewModel.canSubmit) {
+                    Task { await viewModel.save() }
+                }
+                if viewModel.isEditing {
                     PrimaryButton(
-                        viewModel.submitButtonTitle,
+                        "Excluir Bagagem",
+                        style: .secondary,
                         isWide: true,
-                        isEnabled: viewModel.canSubmit,
-                        onDisabledTap: viewModel.hasNameError
-                            ? { handleInvalidSaveAttempt(scrollProxy: proxy) }
-                            : nil
+                        isEnabled: viewModel.canDelete
                     ) {
-                        focusedField = nil
-                        Task { await viewModel.save() }
-                    }
-                    .accessibilityHint(viewModel.nameErrorMessage ?? "")
-
-                    if viewModel.isEditing {
-                        PrimaryButton(
-                            "Excluir Bagagem",
-                            style: .secondary,
-                            isWide: true,
-                            isEnabled: viewModel.canDelete
-                        ) {
-                            focusedField = nil
-                            showingDeleteConfirmation = true
-                        }
+                        showingDeleteConfirmation = true
                     }
                 }
             }
         }
-    }
-
-    // MARK: Actions & Accessibility
-
-    private func handleNameSubmit(scrollProxy: ScrollViewProxy) {
-        if viewModel.hasNameError {
-            handleInvalidSaveAttempt(scrollProxy: scrollProxy)
-        } else {
-            focusedField = nil
-        }
-    }
-
-    private func handleInvalidSaveAttempt(scrollProxy: ScrollViewProxy) {
-        focusedField = .name
-        if reduceMotion {
-            scrollProxy.scrollTo(Self.nameFieldAnchorID, anchor: .top)
-        } else {
-            withAnimation(.snappy(duration: 0.25)) {
-                scrollProxy.scrollTo(Self.nameFieldAnchorID, anchor: .top)
-            }
-        }
-        Task { await viewModel.save() }
-    }
-
-    private func announceValidationError(_ message: String?) {
-        guard let message else { return }
-        UIAccessibility.post(notification: .announcement, argument: message)
     }
 
     // MARK: Navigation & Layout Helpers
@@ -329,7 +228,6 @@ struct TripLuggageFormView: View {
                 .scaledToFit()
                 .frame(height: 90)
                 .padding(.top, 8)
-                .accessibilityHidden(true)
             Text(size.formattedLabel)
                 .font(.jakarta(11))
                 .foregroundStyle(MallaTheme.textSecondary)
@@ -345,9 +243,6 @@ struct TripLuggageFormView: View {
             RoundedRectangle(cornerRadius: MallaTheme.cardRadius)
                 .stroke(selected ? MallaTheme.secondary : Color.clear, lineWidth: 1.5)
         )
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Tamanho \(size.formattedLabel)")
-        .accessibilityHint("Toque duas vezes para selecionar este tamanho.")
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
