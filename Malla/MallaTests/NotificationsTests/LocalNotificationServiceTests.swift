@@ -195,7 +195,7 @@ struct LocalNotificationServiceTests {
             title: "Atrasado",
             reminderDescription: "",
             tripID: UUID(),
-            offset: .oneHour
+            offset: .oneDay
         )
 
         await service.scheduleNotifications(for: [noneReminder, pastReminder], tripDestination: "Natal")
@@ -218,7 +218,7 @@ struct LocalNotificationServiceTests {
         let future = makeDate(year: 2026, month: 12, day: 20, hour: 9, minute: 0)
 
         let first = Reminder(id: UUID(), date: future, time: future, title: "Passaporte", reminderDescription: "", tripID: targetTripID, offset: .oneDay)
-        let second = Reminder(id: UUID(), date: future, time: future, title: "Remédios", reminderDescription: "", tripID: targetTripID, offset: .twoHours)
+        let second = Reminder(id: UUID(), date: future, time: future, title: "Remédios", reminderDescription: "", tripID: targetTripID, offset: .twoDays)
         let other = Reminder(id: UUID(), date: future, time: future, title: "Outro", reminderDescription: "", tripID: otherTripID, offset: .oneDay)
 
         await service.scheduleNotifications(for: [first, second, other], tripDestination: "Salvador")
@@ -242,7 +242,7 @@ struct LocalNotificationServiceTests {
         let updatedDate = makeDate(year: 2026, month: 12, day: 22, hour: 7, minute: 0)
 
         let initial = Reminder(id: reminderID, date: initialDate, time: initialDate, title: "Título inicial", reminderDescription: "", tripID: tripID, offset: .oneDay)
-        let updated = Reminder(id: reminderID, date: updatedDate, time: updatedDate, title: "Título atualizado", reminderDescription: "", tripID: tripID, offset: .twoHours)
+        let updated = Reminder(id: reminderID, date: updatedDate, time: updatedDate, title: "Título atualizado", reminderDescription: "", tripID: tripID, offset: .twoDays)
 
         await service.scheduleNotification(for: initial, tripDestination: "Curitiba")
         await service.scheduleNotification(for: updated, tripDestination: "Curitiba")
@@ -263,7 +263,7 @@ struct LocalNotificationServiceTests {
 
         let future = makeDate(year: 2026, month: 12, day: 20, hour: 9, minute: 0)
         let first = Reminder(id: UUID(), date: future, time: future, title: "Primeiro", reminderDescription: "", tripID: UUID(), offset: .oneDay)
-        let second = Reminder(id: UUID(), date: future, time: future, title: "Segundo", reminderDescription: "", tripID: UUID(), offset: .oneHour)
+        let second = Reminder(id: UUID(), date: future, time: future, title: "Segundo", reminderDescription: "", tripID: UUID(), offset: .twoDays)
 
         await service.scheduleNotifications(for: [first, second], tripDestination: "Belém")
         await service.cancelNotifications(for: [first.id])

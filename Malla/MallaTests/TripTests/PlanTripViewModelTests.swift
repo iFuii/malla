@@ -178,14 +178,14 @@ struct PlanTripViewModelTests {
 
         viewModel.updateReminderName(id: blankID, name: "   \n  ")
         viewModel.updateReminderName(id: validID, name: "  Levar passaporte\n ")
-        viewModel.setReminderOffset(validID, .twoHours)
+        viewModel.setReminderOffset(validID, .twoDays)
         viewModel.updateReminderName(id: noneOffsetID, name: "Sem alerta")
         viewModel.setReminderOffset(noneOffsetID, .none)
 
         let savedTrip = try #require(await viewModel.generateList())
 
         #expect(savedTrip.reminders.map(\.title) == ["Levar passaporte"])
-        #expect(savedTrip.reminders.first?.offset == .twoHours)
+        #expect(savedTrip.reminders.first?.offset == .twoDays)
         #expect(savedTrip.reminders.allSatisfy { $0.tripID == savedTrip.id })
 
         let persistedTrip = try #require(createTrip.createdTrips.first)
@@ -252,7 +252,7 @@ struct PlanTripViewModelTests {
 
         let reminderID = viewModel.addReminder()
         viewModel.updateReminderName(id: reminderID, name: "Chegar ao aeroporto")
-        viewModel.setReminderOffset(reminderID, .twoHours)
+        viewModel.setReminderOffset(reminderID, .twoDays)
         viewModel.startDate = tripStart
         viewModel.endDate = calendar.date(byAdding: .day, value: 2, to: tripStart)
 
@@ -263,8 +263,8 @@ struct PlanTripViewModelTests {
         let timeComponents = calendar.dateComponents([.hour, .minute], from: savedReminder.time)
         #expect(dayComponents.year == 2027)
         #expect(dayComponents.month == 3)
-        #expect(dayComponents.day == 15)
-        #expect(timeComponents.hour == 7)
+        #expect(dayComponents.day == 13)
+        #expect(timeComponents.hour == 9)
         #expect(timeComponents.minute == 0)
         #expect(createTrip.createdTrips.first?.reminders.first?.id == reminderID)
     }

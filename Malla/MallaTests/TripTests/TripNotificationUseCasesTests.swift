@@ -117,12 +117,12 @@ struct TripNotificationUseCasesTests {
         let keptID = UUID()
         let removedID = UUID()
         let oldKept = makeReminder(id: keptID, tripID: tripID, title: "Título antigo", offset: .oneDay)
-        let removed = makeReminder(id: removedID, tripID: tripID, title: "Será removido", offset: .twoHours)
+        let removed = makeReminder(id: removedID, tripID: tripID, title: "Será removido", offset: .twoDays)
         let originalTrip = makeTrip(id: tripID, destination: "Recife", reminders: [oldKept, removed])
         tripRepo.setTrips([originalTrip])
 
         let updatedKept = makeReminder(id: keptID, tripID: tripID, title: "Título novo", daysFromNow: 6, offset: .twoDays)
-        let newlyAdded = makeReminder(tripID: tripID, title: "Novo lembrete", daysFromNow: 7, offset: .oneHour)
+        let newlyAdded = makeReminder(tripID: tripID, title: "Novo lembrete", daysFromNow: 7, offset: .oneWeek)
         let updatedTrip = makeTrip(id: tripID, destination: "Recife", reminders: [updatedKept, newlyAdded])
 
         _ = try await sut.updateTrip(updatedTrip)
