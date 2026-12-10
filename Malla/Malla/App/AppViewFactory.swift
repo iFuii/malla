@@ -79,9 +79,13 @@ struct AppViewFactory {
 
     // MARK: ViewModels
 
-    /// Creates a ``TripListViewModel`` configured with trip listing and deletion boundaries.
+    /// Creates a ``TripListViewModel`` configured with trip listing, deletion and item lookups.
     func makeTripListViewModel() -> TripListViewModel {
-        TripListViewModel(getTrips: getTrips, deleteTrip: deleteTrip)
+        TripListViewModel(
+            getTrips: getTrips,
+            deleteTrip: deleteTrip,
+            items: dependencies.tripItemsRepository
+        )
     }
 
     /// Creates a ``PlanTripViewModel`` for creating a new trip or editing `tripID`.
