@@ -23,7 +23,11 @@ struct PrimaryButton: View {
     var style: Style = .primary
     var isWide = false
     var isEnabled = true
-    var disabledColor: Color = .black
+    var disabledColor: Color = .gray
+    /// Custom glass tint (e.g. a color from the assets). `nil` keeps the style's default tint.
+    var tint: Color?
+    /// Custom title color. `nil` keeps the style's default title color.
+    var titleColor: Color?
 
     let action: () -> Void
 
@@ -35,6 +39,10 @@ struct PrimaryButton: View {
     ///   - isWide: When `true`, expands horizontally to fill available width.
     ///   - isEnabled: Controls interactivity and disabled appearance.
     ///   - disabledColor: Glass tint color applied when ``isEnabled`` is `false`.
+    ///   - tint: Optional glass tint overriding the default of the chosen ``style``
+    ///     (primary: `greenAny`, secondary: none). Ignored while the button is disabled.
+    ///   - titleColor: Optional title color overriding the default of the chosen ``style``.
+    ///     Ignored while the button is disabled (the title stays white).
     ///   - action: Closure invoked when the button is tapped.
     init(
         _ title: String,
@@ -42,6 +50,8 @@ struct PrimaryButton: View {
         isWide: Bool = false,
         isEnabled: Bool = true,
         disabledColor: Color = .black,
+        tint: Color? = nil,
+        titleColor: Color? = nil,
         action: @escaping () -> Void
     ) {
         self.title = title
@@ -49,7 +59,19 @@ struct PrimaryButton: View {
         self.isWide = isWide
         self.isEnabled = isEnabled
         self.disabledColor = disabledColor
+        self.tint = tint
+        self.titleColor = titleColor
         self.action = action
+    }
+
+    /// Default title color of each style, used when no ``titleColor`` is provided.
+    private var defaultTitleColor: Color {
+        style == .primary ? Color.white : Color.primary
+    }
+
+    /// Default glass tint of each style, used when no ``tint`` is provided.
+    private var defaultTint: Color? {
+        style == .primary ? MallaTheme.greenAny : nil
     }
 
     var body: some View {
@@ -58,7 +80,7 @@ struct PrimaryButton: View {
                 .font(.jakarta(16, weight: .semibold))
                 .foregroundStyle(
                     isEnabled
-                        ? (style == .primary ? Color.white : Color.primary)
+                        ? (titleColor ?? defaultTitleColor)
                         : Color.white
                 )
                 .padding(.horizontal, 40)
@@ -68,11 +90,43 @@ struct PrimaryButton: View {
                 .glassSurface(
                     in: Capsule(),
                     tint: isEnabled
-                        ? (style == .primary ? MallaTheme.secondary : nil)
+                        ? (tint ?? defaultTint)
                         : disabledColor
                 )
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)
     }
+}
+#Preview("PrimaryButton") {
+    VStack(spacing: 16) {
+        PrimaryButton("Continuar") {}
+
+        PrimaryButton("Voltar", style: .secondary) {}
+
+        // Cores customizadas vindas dos assets (via MallaTheme)
+        PrimaryButton("Primary com cor", tint: MallaTheme.DarkGreen) {}
+
+        PrimaryButton(
+            "Secondary com cor",
+            style: .secondary,
+            tint: MallaTheme.tertiary,
+            titleColor: MallaTheme.titleNormal
+        ) {}
+
+        PrimaryButton(
+            "Indisponível",
+            isEnabled: false,
+            disabledColor: .black
+        ) {}
+
+        PrimaryButton(
+            "Indisponível",
+            isEnabled: false,
+            disabledColor: .red
+        ) {}
+
+    }
+    .padding(24)
+    .background(MallaTheme.background)
 }
