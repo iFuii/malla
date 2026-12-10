@@ -190,7 +190,10 @@ struct TripLuggageFormView: View {
                         "Excluir Bagagem",
                         style: .secondary,
                         isWide: true,
-                        isEnabled: viewModel.canDelete
+                        isEnabled: viewModel.canDelete,
+                        disabledColor: MallaTheme.unselected,
+                        tint: MallaTheme.danger,
+                        titleColor: .white
                     ) {
                         showingDeleteConfirmation = true
                     }
