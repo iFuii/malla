@@ -191,12 +191,22 @@ struct PlanTripView: View {
     }
     
     private var repeatRow: some View {
-        AdaptiveStack(spacing: 4) {
-            Text("Repetir viagem (Opcional)").font(.jakarta(14)).foregroundStyle(MallaTheme.titleNormal)
+        HStack(spacing: 8) {
+            Text("Repetir viagem (Opcional)")
+                .font(.jakarta(14))
+                .foregroundStyle(MallaTheme.titleNormal)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+            // O Spacer empurra o picker para a borda direita da cápsula.
+            Spacer(minLength: 8)
             Picker("Repetir viagem (Opcional)", selection: Bindable(viewModel).repeatChoice) {
                 ForEach(TripRepeatChoice.allCases) { Text($0.rawValue).tag($0) }
             }
+            .labelsHidden()
+            .pickerStyle(.menu)
             .tint(MallaTheme.TitleGreen)
+            .fixedSize()
+            .accessibilityLabel("Repetir viagem (Opcional)")
         }
         .padding(.horizontal, MallaTheme.margin).frame(minHeight: MallaTheme.rowHeight)
         .frame(maxWidth: .infinity, alignment: .leading)
