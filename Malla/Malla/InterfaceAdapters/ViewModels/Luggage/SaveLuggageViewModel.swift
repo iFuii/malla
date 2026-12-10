@@ -12,7 +12,8 @@ import Observation
 /// It depends only on the luggage input boundaries (``CreateLuggageInputBoundary``,
 /// ``UpdateLuggageInputBoundary`` and, optionally, ``GetLuggageInputBoundary``).
 /// ``save()`` is the single entry point used to create or update a luggage from the form
-/// properties, sanitizing the input before calling the corresponding use case.
+/// properties, validating ``name`` with ``LuggageNameValidator`` and sanitizing ``occupation``
+/// before calling the corresponding use case.
 ///
 /// ## Screen mode
 ///
@@ -34,7 +35,7 @@ final class SaveLuggageViewModel {
     private var existingItem: Luggage?
     private let luggageID: UUID?
 
-    /// The luggage name typed by the user (sanitized with `.onlyText` when saving).
+    /// The luggage name typed by the user (validated with ``LuggageNameValidator``).
     var name: String
     /// The selected luggage size.
     var liters: LitersModel
@@ -55,6 +56,8 @@ final class SaveLuggageViewModel {
     var showSuccess: Bool = false
     /// Whether a save is currently in progress.
     private(set) var isSaving: Bool = false
+    /// Counter incremented whenever a save attempt fails name validation, driving haptic feedback.
+    private(set) var validationErrorTrigger: Int = 0
 
     /// The form has no occupation field, but the use case rejects an occupation of zero or less.
     /// New luggage uses this value; when editing, the existing occupation is kept.
@@ -103,9 +106,27 @@ final class SaveLuggageViewModel {
         isEditing ? "Salvar Alterações" : "Salvar Bagagem"
     }
 
-    /// Whether the form fields are valid (the sanitized name is not empty).
+    /// Inline validation error for ``name`` when it contains emojis or special characters, or `nil` otherwise.
+    var nameErrorMessage: String? {
+        switch LuggageNameValidator.validate(name) {
+        case .invalidCharacters:
+            return LuggageError.invalidCharacters.errorDescription
+        case .valid, .empty:
+            return nil
+        }
+    }
+
+    /// Whether ``name`` currently fails character validation.
+    var hasNameError: Bool {
+        nameErrorMessage != nil
+    }
+
+    /// Whether the form fields are valid (``name`` satisfies ``LuggageNameValidator``).
     var isValid: Bool {
-        !cleanName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if case .valid = LuggageNameValidator.validate(name) {
+            return true
+        }
+        return false
     }
 
     /// Whether the form can be submitted right now (valid input and no save in progress).
@@ -113,7 +134,9 @@ final class SaveLuggageViewModel {
         isValid && !isSaving
     }
 
-    private var cleanName: String { name.replaceTo(by: .onlyText) }
+    private var trimmedName: String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 
     // MARK: Load / save (used by the view)
 
@@ -143,20 +166,28 @@ final class SaveLuggageViewModel {
     /// View entry point: creates or updates a luggage from the current form properties.
     ///
     /// Reads ``name``, ``liters``, ``type``, and ``occupation`` directly from this view model,
-    /// sanitizing ``name`` (`.onlyText`) and ``occupation`` (`.onlyNumbers`) before calling the
-    /// use case. On success it sets ``successMessage`` and ``showSuccess``; on failure it sets
-    /// ``errorMessage`` and ``showError``. A call made while ``isSaving`` is `true` is ignored.
+    /// blocking submission when ``hasNameError`` is `true` (incrementing ``validationErrorTrigger``
+    /// without presenting a modal alert so inline feedback remains unobtrusive) and sanitizing
+    /// ``occupation`` (`.onlyNumbers`) before calling the use case. On success it sets
+    /// ``successMessage`` and ``showSuccess``; on failure it sets ``errorMessage`` and
+    /// ``showError``. A call made while ``isSaving`` is `true` is ignored.
     ///
     /// - Returns: `true` if the luggage was saved.
     @discardableResult
     func save() async -> Bool {
+        guard !isSaving else { return false }
+        if hasNameError {
+            resetAlerts()
+            validationErrorTrigger += 1
+            return false
+        }
         if let id = existingItem?.id ?? luggageID {
             return await updateLuggage(id)
         }
         return await saveLuggage()
     }
 
-    // MARK: Create / update (sanitization before the use cases)
+    // MARK: Create / update
 
     private func saveLuggage() async -> Bool {
         guard !isSaving else { return false }
@@ -165,9 +196,7 @@ final class SaveLuggageViewModel {
         resetAlerts()
         do {
             let correctOccupation = occupation.replaceTo(by: .onlyNumbers).toDouble() ?? 0.0
-            let correctName = cleanName
-
-            let luggage = CreateLuggageRequest(name: correctName, liters: liters,
+            let luggage = CreateLuggageRequest(name: trimmedName, liters: liters,
                                                occupation: correctOccupation, type: type)
             _ = try await create.createLuggage(luggage: luggage)
 
@@ -187,9 +216,7 @@ final class SaveLuggageViewModel {
         resetAlerts()
         do {
             let correctOccupation = occupation.replaceTo(by: .onlyNumbers).toDouble() ?? 0.0
-            let correctName = cleanName
-
-            let luggage = UpdateLuggageRequest(id: id, name: correctName, liters: liters,
+            let luggage = UpdateLuggageRequest(id: id, name: trimmedName, liters: liters,
                                                occupation: correctOccupation, type: type)
             _ = try await update.updateLuggage(luggage: luggage)
 
@@ -215,6 +242,11 @@ final class SaveLuggageViewModel {
         switch error {
         case LuggageError.emptyName:
             errorMessage = "Preencha o nome da sua bagagem"
+            validationErrorTrigger += 1
+        case LuggageError.invalidCharacters:
+            errorMessage = LuggageError.invalidCharacters.errorDescription
+                ?? "O nome da mala não pode conter emojis ou caracteres especiais."
+            validationErrorTrigger += 1
         case LuggageError.emptyLitters:
             errorMessage = "Preencha a quantidade de litros da sua bagagem"
         case LuggageError.InvalidOccupation:

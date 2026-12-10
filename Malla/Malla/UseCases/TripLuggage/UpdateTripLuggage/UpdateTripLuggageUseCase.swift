@@ -22,13 +22,18 @@ struct UpdateTripLuggageUseCase: UpdateTripLuggageInputBoundary {
     /// - Parameter request: Updated trip luggage fields.
     /// - Returns: An ``UpdateTripLuggageResponse`` reflecting the persisted state.
     /// - Throws: ``TripLuggageUseCaseError/emptyName`` when the trimmed name is empty,
+    ///   ``LuggageError/invalidCharacters`` when the name contains emojis or special characters,
     ///   ``TripLuggageUseCaseError/emptyTrip`` when the trip does not exist, or
     ///   ``TripLuggageUseCaseError/notFound`` when no trip luggage exists for `request.id`.
     func update(_ request: UpdateTripLuggageRequest) async throws -> UpdateTripLuggageResponse {
-        let trimmedName = request.name.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        guard !trimmedName.isEmpty else {
+        let trimmedName: String
+        switch LuggageNameValidator.validate(request.name) {
+        case .valid(let validName):
+            trimmedName = validName
+        case .empty:
             throw TripLuggageUseCaseError.emptyName
+        case .invalidCharacters:
+            throw LuggageError.invalidCharacters
         }
         guard try await repository.tripExists(id: request.tripID) else {
             throw TripLuggageUseCaseError.emptyTrip

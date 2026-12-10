@@ -10,6 +10,7 @@ import Testing
 import SwiftData
 
 /// Unit tests covering luggage creation, update, deletion, and retrieval use cases.
+@Suite("Luggage Use Cases")
 struct UseCaseLuggageTests {
     
     let mockRepository = MockLuggageRepository()
@@ -42,6 +43,33 @@ struct UseCaseLuggageTests {
                 try await sut.createLuggage(luggage: emptyName)
             }
         }
+
+    @Test("It should create luggage with Portuguese accents, cedilla, numbers, and spaces")
+    func createAcceptsAccentsCedillaNumbersAndSpaces() async throws {
+        let sut = await CreateLuggageUseCase(luggageRepository: mockRepository)
+        let validNames = ["Mala de Viagem 1", "Mochila Média", "Ação Coração 2"]
+
+        for name in validNames {
+            let request = CreateLuggageRequest(name: name, liters: .m, occupation: 2.0)
+            let response = try await sut.createLuggage(luggage: request)
+            #expect(response.name == name)
+        }
+    }
+
+    @Test(
+        "It should throw invalidCharacters when creating luggage with emojis or special characters",
+        arguments: ["Mala 🧳", "✈️ Viagem", "Mala 👨‍👩‍👧‍👦", "Mala 1️⃣", "Mala@1", "Mala#2", "Mala!", "Mala-1", "Mala_1"]
+    )
+    func createRejectsDisallowedCharacters(invalidName: String) async throws {
+        let sut = await CreateLuggageUseCase(luggageRepository: mockRepository)
+        let request = CreateLuggageRequest(name: invalidName, liters: .m, occupation: 2.0)
+
+        await #expect(throws: LuggageError.invalidCharacters) {
+            try await sut.createLuggage(luggage: request)
+        }
+        let added = await mockRepository.addedLuggages
+        #expect(added.isEmpty)
+    }
     
     
     
@@ -76,6 +104,38 @@ struct UseCaseLuggageTests {
                 try await sut.updateLuggage(luggage: emptyName)
             }
         }
+
+    @Test("It should update luggage with Portuguese accents, cedilla, numbers, and spaces")
+    func updateAcceptsAccentsCedillaNumbersAndSpaces() async throws {
+        let existing = Luggage(id: UUID(), name: "Antiga", liters: .s, occupation: 2.0)
+        try await mockRepository.add(existing)
+
+        let sut = await UpdateLuggageUseCase(luggageRepository: mockRepository)
+        let request = UpdateLuggageRequest(id: existing.id, name: "Mochila Média 2", liters: .l, occupation: 3.0)
+
+        let response = try await sut.updateLuggage(luggage: request)
+        #expect(response.name == "Mochila Média 2")
+        let updated = try await mockRepository.getLuggage(id: existing.id)
+        #expect(updated?.name == "Mochila Média 2")
+    }
+
+    @Test(
+        "It should throw invalidCharacters when updating luggage with emojis or special characters",
+        arguments: ["Mala 🧳", "✈️ Viagem", "Mala 👨‍👩‍👧‍👦", "Mala@1", "Mala#2", "Mala!", "Mala/1"]
+    )
+    func updateRejectsDisallowedCharacters(invalidName: String) async throws {
+        let existing = Luggage(id: UUID(), name: "Mala Original", liters: .s, occupation: 2.0)
+        try await mockRepository.add(existing)
+
+        let sut = await UpdateLuggageUseCase(luggageRepository: mockRepository)
+        let request = UpdateLuggageRequest(id: existing.id, name: invalidName, liters: .m, occupation: 3.0)
+
+        await #expect(throws: LuggageError.invalidCharacters) {
+            try await sut.updateLuggage(luggage: request)
+        }
+        let persisted = try await mockRepository.getLuggage(id: existing.id)
+        #expect(persisted?.name == "Mala Original")
+    }
     
     
     

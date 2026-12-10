@@ -167,9 +167,103 @@ struct TripLuggageViewModelTests {
         #expect(viewModel.itemsCountText == "1 item")
         #expect(viewModel.isValid)
         #expect(viewModel.canSubmit)
+        #expect(viewModel.nameErrorMessage == nil)
+        #expect(viewModel.hasNameError == false)
 
         viewModel.addItem(makeItem(name: "Chinelo"))
         #expect(viewModel.itemsCountText == "2 itens")
+    }
+
+    @Test("It should accept valid names with Portuguese accents, cedilla, numbers, and spaces")
+    func validNameWithAccentsAndNumbersSavesSuccessfully() async throws {
+        let tripID = UUID()
+        let (viewModel, create, _, _, _) = makeSUT(tripID: tripID)
+        viewModel.name = "Mochila Média 2"
+        viewModel.addItem(makeItem())
+
+        #expect(viewModel.nameErrorMessage == nil)
+        #expect(viewModel.hasNameError == false)
+        #expect(viewModel.isValid)
+        #expect(viewModel.canSubmit)
+
+        let saved = await viewModel.save()
+
+        #expect(saved)
+        #expect(viewModel.validationErrorTrigger == 0)
+        let request = try #require(create.receivedRequests.first)
+        #expect(request.name == "Mochila Média 2")
+    }
+
+    @Test(
+        "It should expose inline error, block save, and trigger haptic feedback for emojis",
+        arguments: ["Mala 🧳", "✈️ Viagem", "Mala 👨‍👩‍👧‍👦", "Mala 1️⃣", "🧳"]
+    )
+    func invalidEmojiNameBlocksSaveAndExposesFeedback(invalidName: String) async {
+        let tripID = UUID()
+        let (viewModel, create, update, _, _) = makeSUT(tripID: tripID)
+        viewModel.name = invalidName
+        viewModel.addItem(makeItem())
+
+        #expect(viewModel.isValid == false)
+        #expect(viewModel.canSubmit == false)
+        #expect(viewModel.hasNameError)
+        #expect(viewModel.nameErrorMessage == LuggageError.invalidCharacters.errorDescription)
+
+        let saved = await viewModel.save()
+
+        #expect(saved == false)
+        #expect(viewModel.validationErrorTrigger == 1)
+        #expect(viewModel.showErrorAlert == false)
+        #expect(viewModel.showSuccessAlert == false)
+        #expect(create.receivedRequests.isEmpty)
+        #expect(update.receivedRequests.isEmpty)
+    }
+
+    @Test(
+        "It should expose inline error, block save, and trigger haptic feedback for special characters in edit mode",
+        arguments: ["Mala@1", "Mala#2", "Mala!", "Mala?", "Mala$", "Mala%", "Mala-1", "Mala_1", "Mala/1"]
+    )
+    func invalidSpecialCharactersBlockUpdateAndExposeFeedback(invalidName: String) async {
+        let existing = TripLuggage(
+            id: UUID(),
+            name: "Mala Original",
+            litersTotal: .m,
+            tripID: UUID(),
+            items: [makeItem()]
+        )
+        let (viewModel, create, update, _, _) = makeSUT(existingLuggage: existing)
+        viewModel.name = invalidName
+
+        #expect(viewModel.isValid == false)
+        #expect(viewModel.canSubmit == false)
+        #expect(viewModel.hasNameError)
+        #expect(viewModel.nameErrorMessage == LuggageError.invalidCharacters.errorDescription)
+
+        let saved = await viewModel.save()
+
+        #expect(saved == false)
+        #expect(viewModel.validationErrorTrigger == 1)
+        #expect(viewModel.showErrorAlert == false)
+        #expect(viewModel.showSuccessAlert == false)
+        #expect(create.receivedRequests.isEmpty)
+        #expect(update.receivedRequests.isEmpty)
+    }
+
+    @Test("It should clear inline error and allow saving once invalid characters are removed")
+    func recoveringFromInvalidNameClearsError() async {
+        let (viewModel, create, _, _, _) = makeSUT(tripID: UUID())
+        viewModel.addItem(makeItem())
+        viewModel.name = "Mala#1"
+        #expect(viewModel.hasNameError)
+        #expect(viewModel.canSubmit == false)
+
+        viewModel.name = "Mala de Viagem 1"
+        #expect(viewModel.hasNameError == false)
+        #expect(viewModel.nameErrorMessage == nil)
+        #expect(viewModel.isValid)
+        #expect(viewModel.canSubmit)
+        #expect(await viewModel.save())
+        #expect(create.receivedRequests.count == 1)
     }
 
     @Test("It should expose edit-mode titles and allow deleting when initialized with existing luggage")
@@ -365,6 +459,12 @@ struct TripLuggageViewModelTests {
             #expect(viewModel.showErrorAlert)
             #expect(viewModel.errorMessage == expectedMessage)
         }
+
+        create.errorToThrow = LuggageError.invalidCharacters
+        let invalidSaved = await viewModel.save()
+        #expect(invalidSaved == false)
+        #expect(viewModel.showErrorAlert)
+        #expect(viewModel.errorMessage == LuggageError.invalidCharacters.errorDescription)
     }
 
     // MARK: - delete()
@@ -484,7 +584,37 @@ struct TripLuggageViewModelTests {
         #expect(viewModel.tripID == trip.id)
     }
 
-    // MARK: - TripLuggage Use Cases (Delete, Get, Update)
+    // MARK: - TripLuggage Use Cases (Create, Delete, Get, Update)
+
+    @Test("CreateTripLuggageUseCase validates name rules, items, and trip existence before creating")
+    func createTripLuggageUseCaseBehavior() async throws {
+        let repository = InMemoryTripLuggageRepository()
+        let useCase = CreateTripLuggageUseCase(repository: repository)
+        let tripID = UUID()
+        let item = makeItem()
+        repository.existingTripIDs.insert(tripID)
+
+        await #expect(throws: TripLuggageUseCaseError.emptyName) {
+            try await useCase.create(
+                CreateTripLuggageRequest(id: UUID(), name: "   ", litersTotal: .m, tripID: tripID, items: [item])
+            )
+        }
+
+        for invalidName in ["Mala 🧳", "✈️ Viagem", "Mala 👨‍👩‍👧‍👦", "Mala@1", "Mala#2", "Mala!"] {
+            await #expect(throws: LuggageError.invalidCharacters) {
+                try await useCase.create(
+                    CreateTripLuggageRequest(id: UUID(), name: invalidName, litersTotal: .m, tripID: tripID, items: [item])
+                )
+            }
+        }
+        #expect(repository.storage.isEmpty)
+
+        let response = try await useCase.create(
+            CreateTripLuggageRequest(id: UUID(), name: "  Mala de Viagem 1  ", litersTotal: .l, tripID: tripID, items: [item])
+        )
+        #expect(response.name == "Mala de Viagem 1")
+        #expect(try await repository.get(luggageIDs: response.id)?.name == "Mala de Viagem 1")
+    }
 
     @Test("DeleteTripLuggageUseCase rejects empty ids and deletes valid ids through repository")
     func deleteTripLuggageUseCaseBehavior() async throws {
@@ -531,6 +661,15 @@ struct TripLuggageViewModelTests {
                 UpdateTripLuggageRequest(id: luggage.id, name: "   ", litersTotal: .m, tripID: tripID, items: [item])
             )
         }
+
+        for invalidName in ["Mala 🧳", "✈️ Viagem", "Mala 👨‍👩‍👧‍👦", "Mala@1", "Mala#2", "Mala!"] {
+            await #expect(throws: LuggageError.invalidCharacters) {
+                try await useCase.update(
+                    UpdateTripLuggageRequest(id: luggage.id, name: invalidName, litersTotal: .m, tripID: tripID, items: [item])
+                )
+            }
+        }
+        #expect(try await repository.get(luggageIDs: luggage.id)?.name == "Antiga")
 
         let unknownTripID = UUID()
         await #expect(throws: TripLuggageUseCaseError.emptyTrip) {

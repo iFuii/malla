@@ -24,13 +24,18 @@ struct CreateTripLuggageUseCase: CreateTripLuggageInputBoundary {
     /// - Parameter request: Input fields describing the new trip luggage.
     /// - Returns: A ``CreateTripLuggageResponse`` reflecting the persisted state.
     /// - Throws: ``TripLuggageUseCaseError/emptyName`` when the trimmed name is empty,
+    ///   ``LuggageError/invalidCharacters`` when the name contains emojis or special characters,
     ///   ``TripLuggageUseCaseError/emptyItems`` when no items are provided, or
     ///   ``TripLuggageUseCaseError/emptyTrip`` when the trip does not exist.
     func create(_ request: CreateTripLuggageRequest) async throws -> CreateTripLuggageResponse {
-        let trimmedName = request.name.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        guard !trimmedName.isEmpty else {
+        let trimmedName: String
+        switch LuggageNameValidator.validate(request.name) {
+        case .valid(let validName):
+            trimmedName = validName
+        case .empty:
             throw TripLuggageUseCaseError.emptyName
+        case .invalidCharacters:
+            throw LuggageError.invalidCharacters
         }
         guard !request.items.isEmpty else {
             throw TripLuggageUseCaseError.emptyItems
