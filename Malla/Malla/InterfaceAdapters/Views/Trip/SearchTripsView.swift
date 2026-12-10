@@ -92,11 +92,20 @@ struct SearchTripsView: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 Image(systemName: icon).foregroundStyle(MallaTheme.secondary).frame(width: 24)
-                AdaptiveStack(spacing: 2) {
-                    Text(title).font(.jakarta(14)).foregroundStyle(MallaTheme.TitleGreen).lineLimit(1)
-                    Spacer(minLength: 8)
-                    Text(detail).font(.jakarta(12)).foregroundStyle(MallaTheme.textSecondary).lineLimit(1)
-                }
+                // O nome cede espaço e termina em "..." quando não cabe;
+                // o detalhe mantém prioridade de layout e não é truncado antes do nome.
+                Text(title)
+                    .font(.jakarta(14))
+                    .foregroundStyle(MallaTheme.TitleGreen)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(detail)
+                    .font(.jakarta(12))
+                    .foregroundStyle(MallaTheme.textSecondary)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .layoutPriority(1)
             }
             .padding(.horizontal, MallaTheme.margin).frame(minHeight: MallaTheme.rowHeight)
             .background(Capsule().fill(MallaTheme.card)).contentShape(Capsule())
