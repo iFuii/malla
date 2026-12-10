@@ -100,6 +100,23 @@ enum MallaTheme {
     /// A fixed color (`rgb(0.65, 0.14, 0.14)`) that does not change with the appearance.
     static let danger = Color(red: 0.65, green: 0.14, blue: 0.14)
 
+    /// Adaptive semantic error color for inline form validation and field borders.
+    ///
+    /// Maintains WCAG AA contrast against ``background`` in both Light Mode and Dark Mode,
+    /// as well as Increased Contrast accessibility mode.
+    static let error = Color(uiColor: UIColor { traits in
+        switch (traits.userInterfaceStyle, traits.accessibilityContrast) {
+        case (.dark, .high):
+            return UIColor(red: 1.0, green: 0.62, blue: 0.60, alpha: 1.0)
+        case (.dark, _):
+            return UIColor(red: 1.0, green: 0.48, blue: 0.46, alpha: 1.0)
+        case (_, .high):
+            return UIColor(red: 0.55, green: 0.08, blue: 0.08, alpha: 1.0)
+        default:
+            return UIColor(red: 0.65, green: 0.14, blue: 0.14, alpha: 1.0)
+        }
+    })
+
     // MARK: Derived and system colors
 
     /// Fill of cards and pill-shaped rows.
