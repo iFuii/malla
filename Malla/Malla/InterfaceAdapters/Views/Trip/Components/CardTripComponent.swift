@@ -11,7 +11,11 @@ import SwiftUI
 struct CardTripComponent: View {
     let ufModel: UFModel
     let typeTrip: TripType
-    let way: WayTypeModel
+    /// Leg label shown in the second badge: "Ida", "Volta" or "Concluída".
+    ///
+    /// Resolved by the caller, because the leg comes from the checklist items and the card
+    /// only knows how to draw it.
+    let legLabel: String
     let title: UFModel
     let interval: String
     var heading: String? = nil
@@ -42,7 +46,7 @@ struct CardTripComponent: View {
         .frame(maxWidth: .infinity, minHeight: 170)
         .clipShape(RoundedRectangle(cornerRadius: MallaTheme.cardRadius, style: .continuous))
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(heading ?? title.rawValue), \(interval), \(typeTrip.rawValue), \(way.rawValue.lowercased())")
+        .accessibilityLabel("\(heading ?? title.rawValue), \(interval), \(typeTrip.rawValue), \(legLabel.lowercased())")
     }
 
     /// Trip purpose and direction badges arranged side by side when space allows, or stacked vertically.
@@ -58,7 +62,7 @@ struct CardTripComponent: View {
     }
 
     private var wayBadge: some View {
-        badge(way.rawValue, foreground: MallaTheme.primary, background: .white)
+        badge(legLabel, foreground: MallaTheme.primary, background: .white)
     }
 
     private func badge(_ text: String, foreground: Color, background: Color) -> some View {
@@ -75,14 +79,14 @@ struct CardTripComponent: View {
 #Preview {
     ScrollView {
         VStack(spacing: 16) {
-            CardTripComponent(ufModel: .ma, typeTrip: .freeTime, way: .goWay, title: .ma,
+            CardTripComponent(ufModel: .ma, typeTrip: .freeTime, legLabel: "Ida", title: .ma,
                               interval: "12–18 dez.", heading: "São Luís")
-            CardTripComponent(ufModel: .ac, typeTrip: .work, way: .roundTrip, title: .ac,
+            CardTripComponent(ufModel: .ac, typeTrip: .work, legLabel: "Volta", title: .ac,
                               interval: "12–18 dez.")
-            CardTripComponent(ufModel: .sp, typeTrip: .freeTime, way: .goWay, title: .sp,
+            CardTripComponent(ufModel: .sp, typeTrip: .freeTime, legLabel: "Concluída", title: .sp,
                               interval: "12–18 dez.")
             // Sem foto no catálogo → degradê.
-            CardTripComponent(ufModel: .rr, typeTrip: .work, way: .roundTrip, title: .rr,
+            CardTripComponent(ufModel: .rr, typeTrip: .work, legLabel: "Ida", title: .rr,
                               interval: "12–18 dez.")
         }
         .padding()

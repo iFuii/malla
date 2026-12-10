@@ -52,14 +52,20 @@ struct TripListView: View {
                 emptyState.plainRow(bottom: 0)
             } else {
                 ForEach(viewModel.filteredTrips) { trip in
+                    let isReturnLeg = viewModel.returnLegIDs.contains(trip.id)
                     Button { coordinator.push(.tripDetails(trip.id)) } label: {
+                        // Na volta a viagem já está indo para a origem: foto e título trocam.
                         CardTripComponent(
-                            ufModel: trip.ufPicture,
+                            ufModel: isReturnLeg ? trip.ufOrigin : trip.ufDestination,
                             typeTrip: trip.type,
-                            way: trip.way,   // [ALTERADO] "Ida" ou "Ida e volta" (antes: trip.leg)
-                            title: trip.ufDestination,
+                            legLabel: trip.isReturnCompleted
+                                ? "Concluída"
+                                : (isReturnLeg ? "Volta" : "Ida"),
+                            title: isReturnLeg ? trip.ufOrigin : trip.ufDestination,
                             interval: trip.periodText,
-                            heading: trip.destination
+                            heading: isReturnLeg && !trip.origin.isEmpty
+                                ? trip.origin
+                                : trip.destination
                         )
                     }
                     .buttonStyle(.plain)
@@ -125,33 +131,20 @@ struct TripListView: View {
 
     @ViewBuilder
     private func contextMenuButtons(for trip: Trip) -> some View {
-        if trip.isReturnCompleted {
-            Group {
-                Button(role: .destructive) {
-                    tripToDelete = trip
-                } label: {
-                    Label("Excluir", systemImage: "trash")
-                }
+        Group {
+            Button {
+                coordinator.push(.editTrip(trip.id))
+            } label: {
+                Label("Editar", systemImage: "pencil")
             }
-            .tint(nil)
-        } else {
-            Group {
-                
-                Button {
-                    coordinator.push(.editTrip(trip.id))
-                } label: {
-                    Label("Editar", systemImage: "pencil")
-                }
-                
-                Button(role: .destructive) {
-                    tripToDelete = trip
-                } label: {
-                    Label("Excluir", systemImage: "trash")
-                }
+
+            Button(role: .destructive) {
+                tripToDelete = trip
+            } label: {
+                Label("Excluir", systemImage: "trash")
             }
-            .tint(nil)
         }
-        
+        .tint(nil)
     }
 
     // MARK: Empty State
