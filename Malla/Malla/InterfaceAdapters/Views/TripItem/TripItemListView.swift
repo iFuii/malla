@@ -75,7 +75,7 @@ struct TripItemListView: View {
                         }
                     }
                     .font(.jakarta(13, weight: .semibold))
-                    .foregroundStyle(MallaTheme.primary)
+                    .foregroundStyle(MallaTheme.TitleGreen)
                 }
             }
         }
@@ -120,16 +120,16 @@ struct TripItemListView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(viewModel.luggageName)
                     .font(.serif(22))
-                    .foregroundStyle(MallaTheme.primary)
+                    .foregroundStyle(MallaTheme.DarkGreen)
 
                 if !viewModel.luggageCapacityText.isEmpty {
                     Text("\(viewModel.luggageCapacityText) • \(viewModel.itemsSummaryText)")
                         .font(.jakarta(12))
-                        .foregroundStyle(MallaTheme.secondary)
+                        .foregroundStyle(MallaTheme.DarkGreen)
                 } else {
                     Text(viewModel.itemsSummaryText)
                         .font(.jakarta(12))
-                        .foregroundStyle(MallaTheme.secondary)
+                        .foregroundStyle(MallaTheme.DarkGreen)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

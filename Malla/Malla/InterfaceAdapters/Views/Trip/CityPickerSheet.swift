@@ -81,14 +81,14 @@ struct CityPickerSheet: View {
                 ProgressView()
                 Text("Carregando cidades...")
                     .font(.jakarta(14))
-                    .foregroundStyle(MallaTheme.textSecondary)
+                    .foregroundStyle(MallaTheme.titleNormal)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let errorMessage = viewModel.errorMessage {
             VStack(spacing: 16) {
                 Text(errorMessage)
                     .font(.jakarta(14))
-                    .foregroundStyle(MallaTheme.textSecondary)
+                    .foregroundStyle(MallaTheme.titleNormal)
                     .multilineTextAlignment(.center)
 
                 if !viewModel.trimmedQuery.isEmpty {
@@ -105,10 +105,10 @@ struct CityPickerSheet: View {
             VStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 28))
-                    .foregroundStyle(MallaTheme.textSecondary)
+                    .foregroundStyle(MallaTheme.titleNormal)
                 Text("Nenhuma cidade encontrada para \"\(viewModel.trimmedQuery)\"")
                     .font(.jakarta(14))
-                    .foregroundStyle(MallaTheme.textSecondary)
+                    .foregroundStyle(MallaTheme.titleNormal)
                     .multilineTextAlignment(.center)
             }
             .padding()
@@ -124,12 +124,12 @@ struct CityPickerSheet: View {
                             HStack {
                                 Text(verbatim: city.name)
                                     .font(.jakarta(15))
-                                    .foregroundStyle(MallaTheme.primary)
+                                    .foregroundStyle(MallaTheme.titleNormal)
                                 Spacer()
                                 if selectedCity == city.name {
                                     Image(systemName: "checkmark")
                                         .font(.system(size: 13, weight: .semibold))
-                                        .foregroundStyle(MallaTheme.primary)
+                                        .foregroundStyle(MallaTheme.titleNormal)
                                 }
                             }
                             .padding(.horizontal, MallaTheme.margin)
@@ -151,11 +151,11 @@ struct CityPickerSheet: View {
         HStack {
             Text(uf.map { "\(title) (\($0.abbreviation))" } ?? title)
                 .font(.jakarta(17, weight: .bold))
-                .foregroundStyle(MallaTheme.primary)
+                .foregroundStyle(MallaTheme.titleNormal)
             Spacer()
             Button("Fechar") { dismiss() }
                 .font(.jakarta(15, weight: .medium))
-                .foregroundStyle(MallaTheme.primary)
+                .foregroundStyle(MallaTheme.titleNormal)
         }
     }
 
