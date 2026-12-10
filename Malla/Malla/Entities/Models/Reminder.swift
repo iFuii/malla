@@ -12,16 +12,15 @@ import Foundation
 /// The `rawValue` is used both for display and for persistence in ``ReminderModel``.
 nonisolated enum TripReminderOffset: String, Codable, CaseIterable, Identifiable, Sendable {
     case none = "Nenhum"
-    case atTime = "Na hora do evento"
-    case fiveMinutes = "5 minutos antes"
-    case tenMinutes = "10 minutos antes"
-    case fifteenMinutes = "15 minutos antes"
-    case thirtyMinutes = "30 minutos antes"
-    case oneHour = "1 hora antes"
-    case twoHours = "2 horas antes"
     case oneDay = "1 dia antes"
     case twoDays = "2 dias antes"
-    case oneWeek = "1 semana antes"
+    case oneWeek = "7 dias antes"
+    case twoWeeks = "14 dias antes"
+    case oneMonth = "1 mês antes"
+    case twoMonths = "2 meses antes"
+    case threeMonths = "3 meses antes"
+    case sixMonths = "6 meses antes"
+    
 
     var id: String { rawValue }
 
@@ -29,16 +28,14 @@ nonisolated enum TripReminderOffset: String, Codable, CaseIterable, Identifiable
     var minutes: Int? {
         switch self {
         case .none: return nil
-        case .atTime: return 0
-        case .fiveMinutes: return 5
-        case .tenMinutes: return 10
-        case .fifteenMinutes: return 15
-        case .thirtyMinutes: return 30
-        case .oneHour: return 60
-        case .twoHours: return 120
         case .oneDay: return 1_440
         case .twoDays: return 2_880
         case .oneWeek: return 10_080
+        case .twoWeeks: return 20_160
+        case .oneMonth: return 777_600
+        case .twoMonths: return 1_555_200
+        case .threeMonths: return 3_110_400
+        case .sixMonths: return 6_220_800
         }
     }
 }
