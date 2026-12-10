@@ -23,7 +23,7 @@ struct PrimaryButton: View {
     var style: Style = .primary
     var isWide = false
     var isEnabled = true
-    var disabledColor: Color = .black
+    var disabledColor: Color = .gray
 
     let action: () -> Void
 
