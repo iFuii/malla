@@ -43,7 +43,7 @@ struct LuggageFormView: View {
                         coordinator.dismissSheet()
                     } label: {
                         Image(systemName: "xmark")
-                            .foregroundStyle(MallaTheme.DarkGreen)
+                            .foregroundStyle(MallaTheme.primary)
                     }
                     .accessibilityLabel("Fechar criação de bagagem")
                 }
@@ -71,6 +71,11 @@ struct LuggageFormView: View {
                     TextField("", text: Bindable(viewModel).name,
                               prompt: Text("Digite o nome da bagagem").foregroundColor(MallaTheme.secondaryText.opacity(0.7)))
                         .font(.jakarta(14)).foregroundStyle(MallaTheme.primary).modifier(FieldSurface())
+                        // Bloqueia emojis e caracteres especiais já na digitação (só letras e espaços).
+                        .onChange(of: viewModel.name) { _, newValue in
+                            let cleaned = newValue.replaceTo(by: .onlyText)
+                            if cleaned != newValue { viewModel.name = cleaned }
+                        }
                 }
                 section("Tipo") {
                     Menu {

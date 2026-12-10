@@ -83,6 +83,8 @@ struct RangeCalendarView: View {
             Button { shift(-1) } label: {
                 Image(systemName: "chevron.left").frame(width: 32, height: 32)
             }
+            .disabled(isAtCurrentMonthOrBefore)
+            .opacity(isAtCurrentMonthOrBefore ? 0.3 : 1)
             .accessibilityLabel("Mês anterior")
 
             Button { shift(1) } label: {
@@ -129,6 +131,7 @@ struct RangeCalendarView: View {
         let isEdge = isSame(date, start) || isSame(date, end)
         let isToday = cal.isDateInToday(date)
         let dayNumber = cal.component(.day, from: date)
+        let past = isPast(date)
         let textColor: Color = isEdge ? Color.white : MallaTheme.tertiaryText
 
         return Button { select(date) } label: {
@@ -146,8 +149,10 @@ struct RangeCalendarView: View {
                     .foregroundStyle(textColor)
             }
             .frame(height: 38)
+            .opacity(past && !isEdge ? 0.3 : 1)
         }
         .buttonStyle(.plain)
+        .disabled(past)
     }
 
     @ViewBuilder
@@ -167,6 +172,7 @@ struct RangeCalendarView: View {
     }
 
     private func select(_ date: Date) {
+        guard !isPast(date) else { return }
         let day = cal.startOfDay(for: date)
 
         if let s = start, end == nil {
@@ -175,6 +181,16 @@ struct RangeCalendarView: View {
             start = day
             end = nil
         }
+    }
+
+    /// Whether the day is before today. Past days cannot be picked; today and later can.
+    private func isPast(_ date: Date) -> Bool {
+        cal.startOfDay(for: date) < cal.startOfDay(for: Date())
+    }
+
+    /// Whether the previous-month button should be disabled (no navigating before the current month).
+    private var isAtCurrentMonthOrBefore: Bool {
+        month <= Self.startOfMonth(Date())
     }
 
     private func shift(_ value: Int) {
