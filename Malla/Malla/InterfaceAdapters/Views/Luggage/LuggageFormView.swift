@@ -43,7 +43,7 @@ struct LuggageFormView: View {
                         coordinator.dismissSheet()
                     } label: {
                         Image(systemName: "xmark")
-                            .foregroundStyle(MallaTheme.primary)
+                            .foregroundStyle(MallaTheme.DarkGreen)
                     }
                     .accessibilityLabel("Fechar criação de bagagem")
                 }

@@ -77,9 +77,9 @@ struct LuggageListView: View {
                                         Button { coordinator.push(.bagDetails(bag.id)) } label: {
                                             Label("Editar", systemImage: "pencil")
                                         }
-                                        Button { coordinator.push(.tripItems(bag.id)) } label: {
+                                       /* Button { coordinator.push(.tripItems(bag.id)) } label: { // removido do MVP
                                             Label("Itens da bagagem", systemImage: "checklist")
-                                        }
+                                        }*/
                                         Button(role: .destructive) {
                                             viewModel.requestDelete(bag)
                                         } label: {
