@@ -68,11 +68,33 @@ struct PrimaryButton: View {
                 .glassSurface(
                     in: Capsule(),
                     tint: isEnabled
-                        ? (style == .primary ? MallaTheme.secondary : nil)
+                    ? (style == .primary ? MallaTheme.greenAny : nil)
                         : disabledColor
                 )
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)
     }
+}
+#Preview("PrimaryButton") {
+    VStack(spacing: 16) {
+        PrimaryButton("Continuar") {}
+
+        PrimaryButton("Voltar", style: .secondary) {}
+
+        PrimaryButton(
+            "Indisponível",
+            isEnabled: false,
+            disabledColor: .black
+        ) {}
+
+        PrimaryButton(
+            "Indisponível",
+            isEnabled: false,
+            disabledColor: .red
+        ) {}
+
+    }
+    .padding(24)
+    .background(MallaTheme.background)
 }
