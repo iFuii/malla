@@ -62,8 +62,8 @@ struct TripLuggageFormView: View {
         } message: {
             Text(viewModel.successMessage)
         }
-        .alert("Algo deu errado", isPresented: $state.showErrorAlert) {
-            Button("OK", role: .cancel) { }
+        .alert(viewModel.errorAlertTitle, isPresented: $state.showErrorAlert) {
+            Button("OK") { }
         } message: {
             Text(viewModel.errorMessage)
         }
@@ -94,7 +94,13 @@ struct TripLuggageFormView: View {
                     )
                     .font(.jakarta(14))
                     .foregroundStyle(MallaTheme.primary)
-                    .modifier(FieldSurface())
+                    .modifier(FieldSurface(isError: viewModel.hasNameError))
+
+                    if let nameError = viewModel.nameErrorMessage {
+                        Text(nameError)
+                            .font(.jakarta(12))
+                            .foregroundStyle(.red)
+                    }
                 }
 
                 section("Tamanho da bagagem • \(viewModel.litersSummaryText)") {

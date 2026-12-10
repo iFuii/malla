@@ -62,6 +62,8 @@ final class TripLuggageViewModel {
 
     // MARK: Alert state
 
+    /// Title shown by the error alert.
+    var errorAlertTitle: String = "Algo deu errado"
     /// Message shown by the error alert. Empty when there is no active error.
     var errorMessage: String = ""
     /// Whether the error alert is visible.
@@ -135,17 +137,37 @@ final class TripLuggageViewModel {
         isEditing ? "Salvar Alterações" : "Adicionar Bagagem"
     }
 
+    /// Inline validation error for ``name`` when it contains emojis or special characters, or `nil` otherwise.
+    var nameErrorMessage: String? {
+        switch LuggageNameValidator.validate(name) {
+        case .invalidCharacters:
+            return LuggageError.invalidCharacters.errorDescription
+        case .valid, .empty:
+            return nil
+        }
+    }
+
+    /// Whether ``name`` currently fails character validation.
+    var hasNameError: Bool {
+        nameErrorMessage != nil
+    }
+
     /// Whether the current form values satisfy all domain prerequisites for submission.
     var isValid: Bool {
-        let hasName = !trimmedName.isEmpty
+        let hasValidName: Bool
+        if case .valid = LuggageNameValidator.validate(name) {
+            hasValidName = true
+        } else {
+            hasValidName = false
+        }
         let hasTrip = tripID != nil
         let hasValidItems = isEditing || !items.isEmpty
-        return hasName && hasTrip && hasValidItems
+        return hasValidName && hasTrip && hasValidItems
     }
 
     /// Whether the primary submit button should be enabled right now.
     var canSubmit: Bool {
-        isValid && !isSaving && !isDeleting && !isLoading
+        !trimmedName.isEmpty && tripID != nil && (isEditing || !items.isEmpty) && !isSaving && !isDeleting && !isLoading
     }
 
     /// Whether the delete action is available right now.
@@ -236,8 +258,11 @@ final class TripLuggageViewModel {
     /// Single entry point for saving the trip luggage from the current editable properties.
     ///
     /// Creates a new ``TripLuggage`` when in create mode, or updates the existing one when in edit
-    /// mode. All errors are caught internally and published through ``errorMessage`` and
-    /// ``showErrorAlert``. Concurrent calls while ``isSaving`` or ``isDeleting`` is `true` are ignored.
+    /// mode. When ``hasNameError`` is `true`, persistence is blocked and the error alert state
+    /// (``errorAlertTitle``, ``errorMessage``, and ``showErrorAlert``) is published.
+    /// Persistence and other domain errors are caught internally and published through
+    /// ``errorAlertTitle``, ``errorMessage``, and ``showErrorAlert``. Concurrent calls while
+    /// ``isSaving`` or ``isDeleting`` is `true` are ignored.
     ///
     /// - Returns: `true` if the trip luggage was persisted successfully; otherwise `false`.
     @discardableResult
@@ -246,6 +271,15 @@ final class TripLuggageViewModel {
         isSaving = true
         defer { isSaving = false }
         resetAlerts()
+
+        if hasNameError {
+            errorAlertTitle = "Nome inválido"
+            errorMessage = nameErrorMessage
+                ?? LuggageError.invalidCharacters.errorDescription
+                ?? "O nome da mala não pode conter emojis ou caracteres especiais."
+            showErrorAlert = true
+            return false
+        }
 
         guard let currentTripID = tripID else {
             show(TripLuggageUseCaseError.emptyTrip)
@@ -392,6 +426,7 @@ final class TripLuggageViewModel {
     }
 
     private func resetAlerts() {
+        errorAlertTitle = "Algo deu errado"
         errorMessage = ""
         showErrorAlert = false
         successMessage = ""
@@ -399,9 +434,15 @@ final class TripLuggageViewModel {
     }
 
     private func show(_ error: any Error) {
+        errorAlertTitle = (error as? LuggageError == .invalidCharacters)
+            ? "Nome inválido"
+            : "Algo deu errado"
         switch error {
         case TripLuggageUseCaseError.emptyName:
             errorMessage = "Preencha o nome da bagagem."
+        case LuggageError.invalidCharacters:
+            errorMessage = LuggageError.invalidCharacters.errorDescription
+                ?? "O nome da mala não pode conter emojis ou caracteres especiais."
         case TripLuggageUseCaseError.invalidLiters:
             errorMessage = "A capacidade em litros deve ser maior que zero."
         case TripLuggageUseCaseError.emptyTrip:

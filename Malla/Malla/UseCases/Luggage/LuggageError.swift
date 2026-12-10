@@ -7,9 +7,12 @@
 import Foundation
 
 /// Defines domain errors that can occur during ``Luggage`` operations.
-enum LuggageError: Error, Sendable, Equatable, LocalizedError {
+nonisolated enum LuggageError: Error, Sendable, Equatable, LocalizedError {
     /// The luggage name is empty or contains only whitespace.
     case emptyName
+    
+    /// The luggage name contains disallowed characters such as emojis or special symbols.
+    case invalidCharacters
     
     /// No matching ``Luggage`` entity was found in the repository.
     case notFound
@@ -25,6 +28,8 @@ enum LuggageError: Error, Sendable, Equatable, LocalizedError {
         switch self {
         case .emptyName:
             return "The luggage name is empty or contains only whitespace."
+        case .invalidCharacters:
+            return "O nome da mala não pode conter emojis ou caracteres especiais."
         case .notFound:
             return "No matching luggage was found in the repository."
         case .emptyLitters:

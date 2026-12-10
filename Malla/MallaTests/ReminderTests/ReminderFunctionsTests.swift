@@ -92,7 +92,7 @@ struct ReminderFunctionsTests {
             title: "Check-in atualizado",
             reminderDescription: "Portão 4",
             tripID: tripID,
-            offset: .twoHours
+            offset: .twoDays
         )
 
         let returned = try await repository.update(reminder: edited)
@@ -105,13 +105,13 @@ struct ReminderFunctionsTests {
         #expect(returned.id == original.id)
         #expect(returned.title == "Check-in atualizado")
         #expect(returned.reminderDescription == "Portão 4")
-        #expect(returned.offset == .twoHours)
+        #expect(returned.offset == .twoDays)
 
         #expect(stored.title == "Check-in atualizado")
         #expect(stored.reminderDescription == "Portão 4")
         #expect(stored.date == updatedDate)
         #expect(stored.time == updatedDate)
-        #expect(stored.offsetRawValue == TripReminderOffset.twoHours.rawValue)
+        #expect(stored.offsetRawValue == TripReminderOffset.twoDays.rawValue)
     }
 
     /// Verifies that ``SwiftDataReminderRepository/update(reminder:)`` throws
@@ -148,22 +148,19 @@ struct ReminderFunctionsTests {
     /// Verifies that every ``TripReminderOffset`` case returns its exact advance notice in minutes.
     ///
     /// - Precondition: All cases of ``TripReminderOffset/allCases``.
-    /// - Expected result: `.none` returns `nil`, `.atTime` returns `0`, and each remaining case
-    ///   maps to its exact minute count.
+    /// - Expected result: `.none` returns `nil`, and each remaining case maps to its exact minute count.
     @Test("TripReminderOffset should map all cases to exact advance minutes")
     func tripReminderOffsetMinutesMappingCoversAllCases() {
         let expected: [(TripReminderOffset, Int?)] = [
             (.none, nil),
-            (.atTime, 0),
-            (.fiveMinutes, 5),
-            (.tenMinutes, 10),
-            (.fifteenMinutes, 15),
-            (.thirtyMinutes, 30),
-            (.oneHour, 60),
-            (.twoHours, 120),
             (.oneDay, 1_440),
             (.twoDays, 2_880),
-            (.oneWeek, 10_080)
+            (.oneWeek, 10_080),
+            (.twoWeeks, 20_160),
+            (.oneMonth, 777_600),
+            (.twoMonths, 1_555_200),
+            (.threeMonths, 3_110_400),
+            (.sixMonths, 6_220_800)
         ]
 
         #expect(TripReminderOffset.allCases.count == expected.count)
@@ -420,8 +417,9 @@ struct ReminderFunctionsTests {
     /// and computes exact `date` and `time` relative to `startDate` at 09:00 across offsets.
     ///
     /// - Precondition: `startDate` is set to 2027-06-20.
-    /// - Expected result: `.atTime` schedules 2027-06-20 09:00, `.thirtyMinutes` schedules
-    ///   2027-06-20 08:30, `.oneWeek` schedules 2027-06-13 09:00, and `.none` leaves date/time intact.
+    /// - Expected result: `.oneDay` schedules 2027-06-19 09:00, `.twoDays` schedules
+    ///   2027-06-18 09:00, `.oneWeek` schedules 2027-06-13 09:00, `.twoWeeks` schedules
+    ///   2027-06-06 09:00, and `.none` leaves date/time intact.
     @Test("PlanTripViewModel should recalculate date and time across offsets and preserve previous values on none")
     func setReminderOffsetRecalculatesAcrossOffsets() throws {
         let calendar = Calendar.current
@@ -431,17 +429,17 @@ struct ReminderFunctionsTests {
         viewModel.startDate = tripStart
         let id = viewModel.addReminder()
 
-        viewModel.setReminderOffset(id, .atTime)
+        viewModel.setReminderOffset(id, .oneDay)
         var reminder = try #require(viewModel.reminders.first)
-        #expect(calendar.component(.day, from: reminder.date) == 20)
+        #expect(calendar.component(.day, from: reminder.date) == 19)
         #expect(calendar.component(.hour, from: reminder.time) == 9)
         #expect(calendar.component(.minute, from: reminder.time) == 0)
 
-        viewModel.setReminderOffset(id, .thirtyMinutes)
+        viewModel.setReminderOffset(id, .twoDays)
         reminder = try #require(viewModel.reminders.first)
-        #expect(calendar.component(.day, from: reminder.date) == 20)
-        #expect(calendar.component(.hour, from: reminder.time) == 8)
-        #expect(calendar.component(.minute, from: reminder.time) == 30)
+        #expect(calendar.component(.day, from: reminder.date) == 18)
+        #expect(calendar.component(.hour, from: reminder.time) == 9)
+        #expect(calendar.component(.minute, from: reminder.time) == 0)
 
         viewModel.setReminderOffset(id, .oneWeek)
         reminder = try #require(viewModel.reminders.first)
@@ -449,10 +447,16 @@ struct ReminderFunctionsTests {
         #expect(calendar.component(.hour, from: reminder.time) == 9)
         #expect(calendar.component(.minute, from: reminder.time) == 0)
 
+        viewModel.setReminderOffset(id, .twoWeeks)
+        reminder = try #require(viewModel.reminders.first)
+        #expect(calendar.component(.day, from: reminder.date) == 6)
+        #expect(calendar.component(.hour, from: reminder.time) == 9)
+        #expect(calendar.component(.minute, from: reminder.time) == 0)
+
         let previousDate = reminder.date
         let previousTime = reminder.time
         viewModel.setReminderOffset(id, .none)
-        viewModel.setReminderOffset(UUID(), .oneHour)
+        viewModel.setReminderOffset(UUID(), .oneDay)
         reminder = try #require(viewModel.reminders.first)
         #expect(reminder.offset == TripReminderOffset.none)
         #expect(reminder.date == previousDate)

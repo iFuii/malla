@@ -230,7 +230,7 @@ struct PlanTripViewModelFlowTests {
         #expect(trip.duration == 1)
         let requests = sut.createTripItem.requests
         let essentials = requests.filter(\.isEssencial)
-        #expect(essentials.count == 8)
+        #expect(essentials.count == 13)
         #expect(requests.first(where: { $0.name == "Camisetas" })?.quantity == 1)
         #expect(requests.first(where: { $0.name == "Roupas íntimas" })?.quantity == 2)
         #expect(requests.contains { $0.name == "Documento" && $0.isEssencial && !$0.isCustom })
@@ -400,7 +400,7 @@ struct PlanTripViewModelFlowTests {
         )
         await checklistVM.load()
 
-        #expect(checklistVM.items(essential: true).count == 8)
+        #expect(checklistVM.items(essential: true).count == 13)
         #expect(checklistVM.items(essential: false).count == 2)
         let shirts = try #require(checklistVM.items(essential: true).first(where: { $0.name == "Camisetas" }))
         let underwear = try #require(checklistVM.items(essential: true).first(where: { $0.name == "Roupas íntimas" }))
@@ -419,10 +419,10 @@ struct PlanTripViewModelFlowTests {
         // 5. Check generated items and custom item; verify progress bar reflects day-based quantities
         let customUmbrella = try #require(checklistVM.items(essential: false).first(where: { $0.name == "Guarda-chuva" }))
         await checklistVM.toggle(shirts)          // 4 * 1.5L = 6.0L
-        await checklistVM.toggle(underwear)       // 5 * 0.5L = 2.5L
+        await checklistVM.toggle(underwear)       // 5 * 0.3L = 1.5L
         await checklistVM.toggle(customUmbrella)  // custom -> 0L
 
-        let expectedProgress = (6.0 + 2.5) / LitersModel.m.capacityLiters
+        let expectedProgress = (6.0 + 1.5) / LitersModel.m.capacityLiters
         #expect(abs(checklistVM.progress - expectedProgress) < 0.0001)
     }
 
@@ -534,14 +534,14 @@ struct PlanTripViewModelFlowTests {
         await checklistA.load()
         await checklistB.load()
 
-        #expect(checklistA.items(essential: true).count == 8)
+        #expect(checklistA.items(essential: true).count == 13)
         #expect(checklistA.items(essential: false).count == 2)
         #expect(checklistA.items.first(where: { $0.name == "Camisetas" })?.quantity == 3)
         #expect(checklistA.items.first(where: { $0.name == "Roupas íntimas" })?.quantity == 4)
         #expect(checklistA.items.contains(where: { $0.name == "Notebook" }))
         #expect(!checklistA.items.contains(where: { $0.name == "Protetor solar" }))
 
-        #expect(checklistB.items(essential: true).count == 8)
+        #expect(checklistB.items(essential: true).count == 13)
         #expect(checklistB.items(essential: false).count == 2)
         #expect(checklistB.items.first(where: { $0.name == "Camisetas" })?.quantity == 6)
         #expect(checklistB.items.first(where: { $0.name == "Roupas íntimas" })?.quantity == 7)
@@ -562,7 +562,7 @@ struct PlanTripViewModelFlowTests {
         #expect(checklistA.items(essential: false).contains(where: { $0.name == "Guarda-chuva dobrável" && $0.isCustom }))
         #expect(!reloadedChecklistB.items.contains(where: { $0.name == "Remédio contínuo" }))
         #expect(!reloadedChecklistB.items.contains(where: { $0.name == "Guarda-chuva dobrável" }))
-        #expect(reloadedChecklistB.items.count == 10)
+        #expect(reloadedChecklistB.items.count == 15)
 
         // 5. Verify edits, toggles, deletes, and closeOutbound in Trip A do not leak to Trip B
         let shirtsA = try #require(checklistA.items.first(where: { $0.name == "Camisetas" }))
@@ -578,7 +578,7 @@ struct PlanTripViewModelFlowTests {
         await finalChecklistB.load()
 
         #expect(finalChecklistB.isReturnLeg == false)
-        #expect(finalChecklistB.items.count == 10)
+        #expect(finalChecklistB.items.count == 15)
         let shirtsB = try #require(finalChecklistB.items.first(where: { $0.name == "Camisetas" }))
         #expect(shirtsB.quantity == 6)
         #expect(shirtsB.isChecked == false)

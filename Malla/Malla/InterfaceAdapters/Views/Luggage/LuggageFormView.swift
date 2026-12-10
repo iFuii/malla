@@ -57,8 +57,8 @@ struct LuggageFormView: View {
         } message: {
             Text(viewModel.successMessage)
         }
-        .alert("Algo deu errado", isPresented: $state.showError) {
-            Button("OK", role: .cancel) { }
+        .alert(viewModel.errorAlertTitle, isPresented: $state.showError) {
+            Button("OK") { }
         } message: {
             Text(viewModel.errorMessage)
         }
@@ -69,13 +69,13 @@ struct LuggageFormView: View {
             VStack(alignment: .leading, spacing: MallaTheme.sectionSpacing) {
                 section("Nome da bagagem") {
                     TextField("", text: Bindable(viewModel).name,
-                              prompt: Text("Digite o nome da bagagem").foregroundColor(MallaTheme.DarkGreen.opacity(0.7)))
-                        .font(.jakarta(14)).foregroundStyle(MallaTheme.DarkGreen).modifier(FieldSurface())
-                        // Bloqueia emojis e caracteres especiais já na digitação (só letras e espaços).
-                        .onChange(of: viewModel.name) { _, newValue in
-                            let cleaned = newValue.replaceTo(by: .onlyText)
-                            if cleaned != newValue { viewModel.name = cleaned }
-                        }
+                              prompt: Text("Digite o nome da bagagem").foregroundColor(MallaTheme.secondaryText.opacity(0.7)))
+                        .font(.jakarta(14)).foregroundStyle(MallaTheme.primary).modifier(FieldSurface(isError: viewModel.hasNameError))
+                    if let nameError = viewModel.nameErrorMessage {
+                        Text(nameError)
+                            .font(.jakarta(12))
+                            .foregroundStyle(.red)
+                    }
                 }
                 section("Tipo") {
                     Menu {

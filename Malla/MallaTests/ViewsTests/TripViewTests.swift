@@ -15,7 +15,11 @@ struct TripViewTests {
     @Test("TripListView should load on appear and reload when navigation returns to the root")
     func tripList() async throws {
         let get = SpyGetTripUseCase()
-        let viewModel = TripListViewModel(getTrips: get, deleteTrip: SpyDeleteTripUseCase(source: get))
+        let viewModel = TripListViewModel(
+            getTrips: get,
+            deleteTrip: SpyDeleteTripUseCase(source: get),
+            items: MockTripItemsRepository()
+        )
         let coordinator = Coordinator()
         let host = try HostedView(TripListView(viewModel: viewModel), coordinator: coordinator)
         defer { host.close() }
