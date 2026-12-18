@@ -23,4 +23,15 @@ struct RangeCalendarNavigation {
         }
         .filter { $0 >= currentMonth }
     }
+    
+    /// Returns the selectable years starting from the current year.
+    ///
+    /// Includes the next ten years and expands the range as the
+    /// displayed year approaches its upper bound.
+    func availableYears(for month: Date) -> ClosedRange<Int> {
+        let currentYear = calendar.component(.year, from: today)
+        let displayedYear = calendar.component(.year, from: month)
+
+        return currentYear...max(currentYear + 10, displayedYear + 1)
+    }
 }

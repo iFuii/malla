@@ -73,10 +73,7 @@ struct RangeCalendarView: View {
     /// Initially includes the next ten years and expands as the user
     /// navigates further into the future.
     private var availableYears: ClosedRange<Int> {
-        let currentYear = cal.component(.year, from: Date())
-        let displayedYear = cal.component(.year, from: month)
-        
-        return currentYear...max(currentYear + 10, displayedYear + 1)
+        navigation.availableYears(for: month)
     }
     
     /// Provides two-way access to the year of the displayed month.
