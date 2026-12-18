@@ -15,6 +15,7 @@ struct RangeCalendarView: View {
     @Binding var start: Date?
     @Binding var end: Date?
     @State private var month: Date
+    @State private var isMonthYearPickerPresented = false
     private let cal = Calendar.current
 
     /// Creates a date-range calendar bound to optional start and end dates.
@@ -56,6 +57,54 @@ struct RangeCalendarView: View {
     private var monthTitle: String {
         Self.monthTitleFormatter.string(from: month).capitalized
     }
+    
+    /// Returns the months available for navigation in the displayed year.
+    ///
+    /// Excludes months preceding the current month.
+    private var availableMonths: [Date] {
+        guard let yearStart = cal.dateInterval(of: .year, for: month)?.start,
+                let months = cal.range(of: .month, in: .year, for: month) else { return [] }
+        
+        let currentMonth = Self.startOfMonth(Date())
+        
+        return months.compactMap { number in
+            cal.date(byAdding: .month, value: number - 1, to: yearStart)
+        }
+        .filter { $0 >= currentMonth }
+    }
+    
+    /// Returns the selectable range of years starting from the current year.
+    ///
+    /// Initially includes the next ten years and expands as the user
+    /// navigates further into the future.
+    private var availableYears: ClosedRange<Int> {
+        let currentYear = cal.component(.year, from: Date())
+        let displayedYear = cal.component(.year, from: month)
+        
+        return currentYear...max(currentYear + 10, displayedYear + 1)
+    }
+    
+    /// Provides two-way access to the year of the displayed month.
+    ///
+    /// Preserves the displayed month whenever possible and prevents
+    /// navigation to months preceding the current month.
+    private var yearBinding: Binding<Int> {
+        Binding(
+            get: {
+                cal.component(.year, from: month)
+        },
+            set: { newYear in
+                var components = cal.dateComponents([.year, .month], from: month)
+                components.year = newYear
+                
+                guard let newDate = cal.date(from: components) else {
+                    return
+                }
+                
+                month = max(newDate, Self.startOfMonth(Date()))
+            }
+        )
+    }
 
     /// Weekday labels use a lighter tone of the title color.
     private let weekdayColor: Color = MallaTheme.titleNormal.opacity(0.9)
@@ -66,8 +115,19 @@ struct RangeCalendarView: View {
     var body: some View {
         VStack(spacing: 10) {
             header
-            weekdayRow
-            daysGrid
+            
+            if isMonthYearPickerPresented {
+                HStack(spacing: 0) {
+                    monthPicker
+                        .frame(maxWidth: .infinity)
+
+                    yearPicker
+                        .frame(maxWidth: .infinity)
+                }
+            } else {
+                weekdayRow
+                daysGrid
+            }
         }
         .padding(MallaTheme.margin)
         .background(RoundedRectangle(cornerRadius: MallaTheme.cardRadius).fill(MallaTheme.card))
@@ -75,8 +135,29 @@ struct RangeCalendarView: View {
 
     private var header: some View {
         HStack {
-            Text(monthTitle)
+            Button {
+                toggleMonthYearPicker()
+            } label: {
+                HStack(spacing: 6) {
+                    Text(monthTitle)
+                    
+                    Image(systemName: "chevron.right")
+                        .rotationEffect(
+                            .degrees(isMonthYearPickerPresented ? 90 : 0)
+                        )
+                }
                 .font(.system(size: 16, weight: .semibold))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Seletor de mês e ano")
+            .accessibilityValue(
+                "\(monthTitle), \(isMonthYearPickerPresented ? "expandido" : "recolhido")"
+            )
+            .accessibilityHint(
+                isMonthYearPickerPresented
+                    ? "Exibe os dias do mês"
+                    : "Permite selecionar outro mês e ano"
+            )
 
             Spacer()
 
@@ -94,7 +175,29 @@ struct RangeCalendarView: View {
         }
         .foregroundStyle(MallaTheme.titleNormal)
     }
+    
+    private var monthPicker: some View {
+        Picker("Mês", selection: $month) {
+            ForEach(availableMonths, id: \.self) { date in
+                Text(date.formatted(.dateTime.month(.wide)).capitalized)
+                    .tag(date)
+            }
+        }
+        .pickerStyle(.wheel)
+        .labelsHidden()
+    }
 
+    private var yearPicker: some View {
+        Picker("Ano", selection: yearBinding) {
+            ForEach(availableYears, id: \.self) { year in
+                Text(String(year))
+                    .tag(year)
+            }
+        }
+        .pickerStyle(.wheel)
+        .labelsHidden()
+    }
+    
     private var weekdayRow: some View {
         HStack(spacing: 0) {
             ForEach(weekdays, id: \.self) { symbol in
@@ -191,6 +294,19 @@ struct RangeCalendarView: View {
     /// Whether the previous-month button should be disabled (no navigating before the current month).
     private var isAtCurrentMonthOrBefore: Bool {
         month <= Self.startOfMonth(Date())
+    }
+    
+    /// Toggles between the calendar grid and the month and year pickers.
+    ///
+    /// When editing a past trip, adjusts the displayed month to a valid
+    /// picker selection without modifying the selected travel dates.
+    private func toggleMonthYearPicker() {
+        withAnimation {
+            if !isMonthYearPickerPresented {
+                month = max(month, Self.startOfMonth(Date()))
+            }
+            isMonthYearPickerPresented.toggle()
+        }
     }
 
     private func shift(_ value: Int) {
