@@ -84,16 +84,12 @@ struct RangeCalendarView: View {
         Binding(
             get: {
                 cal.component(.year, from: month)
-        },
+            },
             set: { newYear in
-                var components = cal.dateComponents([.year, .month], from: month)
-                components.year = newYear
-                
-                guard let newDate = cal.date(from: components) else {
-                    return
-                }
-                
-                month = max(newDate, Self.startOfMonth(Date()))
+                month = navigation.changingYear(
+                    of: month,
+                    to: newYear
+                )
             }
         )
     }

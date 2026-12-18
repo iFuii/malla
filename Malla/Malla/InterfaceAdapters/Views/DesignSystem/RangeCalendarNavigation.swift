@@ -34,4 +34,21 @@ struct RangeCalendarNavigation {
 
         return currentYear...max(currentYear + 10, displayedYear + 1)
     }
+    
+    /// Returns the displayed month adjusted to the selected year.
+    ///
+    /// Preserves the original month whenever possible and prevents
+    /// navigation to months preceding the current month.
+    func changingYear(of month: Date, to newYear: Int) -> Date {
+        var components = calendar.dateComponents([.year, .month],from: month)
+
+        components.year = newYear
+
+        guard let newDate = calendar.date(from: components),
+              let currentMonth = calendar.dateInterval(of: .month, for: today)?.start else {
+            return month
+        }
+
+        return max(newDate, currentMonth)
+    }
 }
