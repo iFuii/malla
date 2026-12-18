@@ -115,4 +115,33 @@ struct RangeCalendarNavigationTests {
         #expect(years.lowerBound == 2026)
         #expect(years.upperBound == expectedUpperBound)
     }
+    
+    @Test("It should preserve the month or adjust it to the current month",
+          arguments: [
+            (3, 2027, 3),
+            (3, 2026, 6),
+            (5, 2026, 6),
+            (6, 2026, 6),
+            (7, 2026, 7),
+            (12, 2030, 12)
+          ])
+    func changingDisplayedYear(originalMonth: Int, selectedYear: Int, expectedMonth: Int) throws {
+
+        // Arrange
+        let (sut, calendar, _) = try makeSUT(year: 2026, month: 6, day: 18)
+
+        let displayedMonth = try #require(calendar.date(from: DateComponents(year: 2028, month: originalMonth, day: 1)))
+
+        // Act
+        let result = sut.changingYear(of: displayedMonth, to: selectedYear)
+
+        // Assert
+        #expect(calendar.component(.year, from: result) == selectedYear)
+        #expect(calendar.component(.month, from: result) == expectedMonth)
+        #expect(calendar.component(.day, from: result) == 1)
+        
+        let availableMonths = sut.availableMonths(for: result)
+
+        #expect(availableMonths.contains(result))
+    }
 }
