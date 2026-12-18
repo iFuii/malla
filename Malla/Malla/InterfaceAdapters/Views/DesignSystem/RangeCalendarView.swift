@@ -17,6 +17,9 @@ struct RangeCalendarView: View {
     @State private var month: Date
     @State private var isMonthYearPickerPresented = false
     private let cal = Calendar.current
+    private var navigation: RangeCalendarNavigation {
+        RangeCalendarNavigation(calendar: cal, today: Date())
+    }
 
     /// Creates a date-range calendar bound to optional start and end dates.
     ///
@@ -62,15 +65,7 @@ struct RangeCalendarView: View {
     ///
     /// Excludes months preceding the current month.
     private var availableMonths: [Date] {
-        guard let yearStart = cal.dateInterval(of: .year, for: month)?.start,
-                let months = cal.range(of: .month, in: .year, for: month) else { return [] }
-        
-        let currentMonth = Self.startOfMonth(Date())
-        
-        return months.compactMap { number in
-            cal.date(byAdding: .month, value: number - 1, to: yearStart)
-        }
-        .filter { $0 >= currentMonth }
+        navigation.availableMonths(for: month)
     }
     
     /// Returns the selectable range of years starting from the current year.
