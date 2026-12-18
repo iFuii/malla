@@ -92,4 +92,27 @@ struct RangeCalendarNavigationTests {
             calendar.component(.day, from: $0) == 1
         })
     }
+    
+    @Test("It should expand the available years as needed",
+          arguments: [
+            (2026, 2036),
+            (2030, 2036),
+            (2035, 2036),
+            (2036, 2037),
+            (2040, 2041)
+          ])
+    func availableYearsForDisplayedYear(year: Int, expectedUpperBound: Int) throws {
+
+        // Arrange
+        let (sut, calendar, _) = try makeSUT(year: 2026, month: 6, day: 18)
+
+        let displayedMonth = try #require(calendar.date(from: DateComponents(year: year, month: 1, day: 1)))
+
+        // Act
+        let years = sut.availableYears(for: displayedMonth)
+
+        // Assert
+        #expect(years.lowerBound == 2026)
+        #expect(years.upperBound == expectedUpperBound)
+    }
 }
