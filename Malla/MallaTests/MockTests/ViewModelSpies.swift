@@ -48,10 +48,12 @@ final class SpyCreateTripUseCase: CreateTripInputBoundary {
 final class SpyUpdateTripUseCase: UpdateTripInputBoundary {
     var error: (any Error)?
     private(set) var updatedTrips: [Trip] = []
+    private(set) var checklistReconciliations: [Bool] = []
 
-    func updateTrip(_ trip: Trip) async throws -> Trip {
+    func updateTrip(_ trip: Trip, reconcilingChecklist: Bool) async throws -> Trip {
         if let error { throw error }
         updatedTrips.append(trip)
+        checklistReconciliations.append(reconcilingChecklist)
         return trip
     }
 }
@@ -198,6 +200,7 @@ final class SpyCreateTripItemUseCase: CreateItemInputBoundary {
             isChecked: false,
             isReturn: request.isReturn,
             isCustom: request.isCustom,
+            catalogID: request.catalogID,
             luggageID: request.luggageID,
             tripID: request.tripID
         )
@@ -251,6 +254,7 @@ final class SpyUpdateTripItemQuantityUseCase: UpdateTripItemQuantityInputBoundar
         guard quantity > 0 else { throw ItemsUseCaseError.invalidQuantity }
         if let index = source?.items.firstIndex(where: { $0.id == id }) {
             source?.items[index].quantity = quantity
+            source?.items[index].isQuantityEdited = true
         }
     }
 }

@@ -13,8 +13,18 @@ import Foundation
 protocol UpdateTripInputBoundary: Sendable {
     /// Validates and persists changes to `trip`.
     ///
-    /// - Parameter trip: Updated trip entity.
+    /// - Parameters:
+    ///   - trip: Updated trip entity.
+    ///   - reconcilingChecklist: Set by the planner when duration, type or bag order changes.
     /// - Returns: The persisted ``Trip`` entity.
     @discardableResult
-    func updateTrip(_ trip: Trip) async throws -> Trip
+    func updateTrip(_ trip: Trip, reconcilingChecklist: Bool) async throws -> Trip
+}
+
+extension UpdateTripInputBoundary {
+    /// Checklist actions persist only the trip fields they edited.
+    @discardableResult
+    func updateTrip(_ trip: Trip) async throws -> Trip {
+        try await updateTrip(trip, reconcilingChecklist: false)
+    }
 }

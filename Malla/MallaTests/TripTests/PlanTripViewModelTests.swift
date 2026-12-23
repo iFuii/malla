@@ -36,7 +36,7 @@ struct PlanTripViewModelTests {
     private final class MockUpdateTripUseCase: UpdateTripInputBoundary {
         private(set) var updatedTrips: [Trip] = []
 
-        func updateTrip(_ trip: Trip) async throws -> Trip {
+        func updateTrip(_ trip: Trip, reconcilingChecklist: Bool) async throws -> Trip {
             updatedTrips.append(trip)
             return trip
         }

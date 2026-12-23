@@ -32,10 +32,12 @@ struct UpdateTripUseCase: UpdateTripInputBoundary {
 
     /// Validates `trip`, updates it in storage, and synchronizes pending notifications.
     ///
-    /// - Parameter trip: Updated trip entity.
+    /// - Parameters:
+    ///   - trip: Updated trip entity.
+    ///   - reconcilingChecklist: Reconcile catalog items in the same transaction as the trip.
     /// - Returns: The persisted ``Trip`` entity.
     /// - Throws: ``TripError/emptyName`` when the trimmed trip name is empty.
-    func updateTrip(_ trip: Trip) async throws -> Trip {
+    func updateTrip(_ trip: Trip, reconcilingChecklist: Bool = false) async throws -> Trip {
         let name = trip.name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw TripError.emptyName }
 
@@ -43,7 +45,7 @@ struct UpdateTripUseCase: UpdateTripInputBoundary {
         entity.name = name
 
         let previousTrip = try? await repository.get().first(where: { $0.id == entity.id })
-        let updatedTrip = try await repository.update(entity)
+        let updatedTrip = try await repository.update(entity, reconcilingChecklist: reconcilingChecklist)
         await syncNotifications(previousTrip: previousTrip, updatedTrip: updatedTrip)
         return updatedTrip
     }
