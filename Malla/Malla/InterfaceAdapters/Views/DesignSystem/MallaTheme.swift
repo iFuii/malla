@@ -100,6 +100,11 @@ enum MallaTheme {
     /// A fixed color (`rgb(0.65, 0.14, 0.14)`) that does not change with the appearance.
     static let danger = Color(red: 0.65, green: 0.14, blue: 0.14)
 
+    /// Keeps warning text legible on the light and dark screen backgrounds.
+    static func warningText(for scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(red: 1, green: 0.45, blue: 0.45) : danger
+    }
+
     // MARK: Derived and system colors
 
     /// Fill of cards and pill-shaped rows.

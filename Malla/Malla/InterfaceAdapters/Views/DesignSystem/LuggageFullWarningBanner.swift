@@ -17,9 +17,7 @@ struct LuggageFullWarningBanner: View {
     @Environment(\.colorScheme) private var colorScheme
 
     private var accentColor: Color {
-        colorScheme == .dark
-            ? Color(red: 1.0, green: 0.45, blue: 0.45)
-            : MallaTheme.danger
+        MallaTheme.warningText(for: colorScheme)
     }
 
     private var backgroundColor: Color {
