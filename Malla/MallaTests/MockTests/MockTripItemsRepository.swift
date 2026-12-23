@@ -70,6 +70,18 @@ final class MockTripItemsRepository: TripItemsRepository, @unchecked Sendable {
         stored[index].isChecked = isChecked
     }
 
+    func saveChecklistEdits(_ edits: ChecklistEdits) async throws {
+        if let errorToThrow { throw errorToThrow }
+        stored.removeAll { $0.tripID == edits.tripID && edits.removals.contains($0.id) }
+        for index in stored.indices where stored[index].tripID == edits.tripID {
+            if let quantity = edits.quantities[stored[index].id] {
+                stored[index].quantity = quantity
+                stored[index].isQuantityEdited = true
+            }
+        }
+        stored.append(contentsOf: edits.additions)
+    }
+
     func resetChecklist(tripID: UUID) async throws {
         if let errorToThrow { throw errorToThrow }
         let source = legacyReturnTripIDs.contains(tripID)
