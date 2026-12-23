@@ -74,6 +74,30 @@ struct ChecklistViewModelTests {
     
     // MARK: Manual checklist completion
     
+    @Test("Partial progress can be reset from another bag, and a failed reset preserves all marks")
+    func resetPartialChecklist() async throws {
+        let sut = await makeLoadedSUT()
+        let model = sut.viewModel
+        #expect(!model.canResetChecklist)
+        await model.toggle(sut.shirts)
+        model.selectedLuggageID = sut.second.id
+        let before = model.activeItems
+        #expect(model.canResetChecklist)
+        #expect(!model.isChecklistCompleted)
+        sut.updateChecked.error = SpyError.failed
+        await model.resetChecklist()
+        #expect(model.activeItems == before)
+        #expect(model.errorMessage != nil)
+        #expect(!model.isSavingChecklist)
+
+        sut.updateChecked.error = nil
+        await model.resetChecklist()
+        #expect(model.errorMessage == nil)
+        #expect(!model.canResetChecklist)
+        #expect(model.activeItems == [sut.shirts, sut.sunscreen])
+        #expect(sut.updateChecked.resetTripIDs.count == 2)
+    }
+
     @Test("Manual completion should preserve unchecked items")
     func completeChecklistManually() async {
         let sut = await makeLoadedSUT()

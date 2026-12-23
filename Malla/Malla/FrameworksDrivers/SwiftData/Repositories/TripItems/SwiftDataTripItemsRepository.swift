@@ -165,6 +165,23 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
         }
     }
 
+    func resetChecklist(tripID: UUID) async throws {
+        guard let trip = try fetchTrip(by: tripID) else { throw TripError.notFound }
+        guard trip.isReturnCompleted != true else { throw TripError.invalidData }
+
+        do {
+            let rows = try storage.activeChecklistRows(for: [trip])
+            for item in rows[tripID] ?? [] where item.isChecked {
+                item.isChecked = false
+            }
+            trip.isChecklistManuallyCompleted = false
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            throw error
+        }
+    }
+
     // MARK: - Reads
 
     func getItems(ids: [UUID]) async throws -> [Items] {

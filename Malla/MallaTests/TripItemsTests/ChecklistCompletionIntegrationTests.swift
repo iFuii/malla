@@ -210,6 +210,118 @@ struct ChecklistCompletionIntegrationTests {
         #expect(!reopened.isChecklistCompleted)
     }
 
+    // MARK: - Reset and trip cards
+
+    @Test("The trip card updates after manual or automatic completion and reset", arguments: [false, true])
+    func tripCardFollowsCompletion(manual: Bool) async throws {
+        let (container, tripID, _) = try await makeTrip()
+        let factory = makeFactory(in: container)
+        let list = factory.makeTripListViewModel()
+        let checklist = factory.makeChecklistViewModel(tripID: tripID)
+        await list.loadTrips()
+        let initial = try #require(list.trips.first)
+        #expect(!list.isChecklistCompleted(for: initial))
+        await checklist.load()
+        if manual {
+            try await complete(checklist)
+        } else {
+            let item = try #require(checklist.activeItems.first)
+            await checklist.toggle(item)
+        }
+
+        await list.loadTrips()
+        let completed = try #require(list.filteredTrips.first)
+        #expect(list.isChecklistCompleted(for: completed))
+        #expect(checklist.canResetChecklist)
+        await checklist.resetChecklist()
+        #expect(checklist.errorMessage == nil)
+        #expect(!checklist.canResetChecklist)
+        await list.loadTrips()
+        let reopened = try #require(list.filteredTrips.first)
+        #expect(!list.isChecklistCompleted(for: reopened))
+        let persisted = try await load(tripID, in: container)
+        #expect(!persisted.isChecklistCompleted)
+        #expect(!persisted.isReturnCompleted)
+        #expect(persisted.activeItems.first?.isChecked == false)
+    }
+
+    @Test("Reset preserves custom items and edited quantities across bags and isolates shared bags")
+    func resetAllBags() async throws {
+        let (container, tripID, bagID) = try await makeTrip()
+        let extraBag = try mock.seedRegisteredLuggage(in: container, name: "Mochila")
+        let other = Fixture.trip(destination: "Recife", luggageIDs: [bagID])
+        try await SwiftDataTripRepository(modelContainer: container).create(other)
+        let second = try await load(other.id, in: container)
+        let added = await second.addItem(name: "Livro", essential: false)
+        try #require(added)
+        let book = try #require(second.activeItems.first)
+        await second.toggle(book)
+        try await complete(second)
+
+        let first = try await load(tripID, in: container)
+        await first.addBags([extraBag])
+        first.selectedLuggageID = extraBag
+        let custom = await first.addItem(name: "Chinelo", essential: false, quantity: 2)
+        try #require(custom)
+        let shirts = try #require(first.activeItems.first { $0.luggageID == bagID })
+        await first.setQuantity(shirts.id, 7)
+        let expected = first.activeItems
+        try #require(expected.count == 2)
+        for item in expected { await first.toggle(item) }
+        try #require(first.allChecked)
+        try await complete(first)
+
+        await first.resetChecklist()
+        #expect(first.selectedLuggageID == extraBag)
+        #expect(first.activeItems == expected)
+        let persisted = try await load(tripID, in: container)
+        #expect(persisted.activeItems == expected)
+        #expect(!persisted.isChecklistCompleted)
+        let unaffected = try await load(other.id, in: container)
+        #expect(unaffected.allChecked)
+        #expect(unaffected.trip?.isChecklistManuallyCompleted == true)
+        let list = makeFactory(in: container).makeTripListViewModel()
+        await list.loadTrips()
+        #expect(list.trips.filter { list.isChecklistCompleted(for: $0) }.map(\.id) == [other.id])
+    }
+
+    @Test("An empty checklist needs explicit completion and can be reopened")
+    func emptyChecklistCard() async throws {
+        let (container, tripID, _) = try await makeTrip()
+        let checklist = try await load(tripID, in: container)
+        let item = try #require(checklist.activeItems.first)
+        await checklist.remove(item.id)
+        try #require(checklist.activeItems.isEmpty)
+        let list = makeFactory(in: container).makeTripListViewModel()
+        await list.loadTrips()
+        let empty = try #require(list.trips.first)
+        #expect(!list.isChecklistCompleted(for: empty))
+        try await complete(checklist)
+        await list.loadTrips()
+        let completed = try #require(list.trips.first)
+        #expect(list.isChecklistCompleted(for: completed))
+        await checklist.resetChecklist()
+        let persisted = try await load(tripID, in: container)
+        #expect(!persisted.isChecklistCompleted)
+        #expect(persisted.activeItems.isEmpty)
+    }
+
+    @Test("The card and reset use only the active legacy list")
+    func resetLegacyChecklist() async throws {
+        let legacy = try makeLegacyChecklist()
+        let list = makeFactory(in: legacy.container).makeTripListViewModel()
+        await list.loadTrips()
+        let trip = try #require(list.trips.first)
+        #expect(list.isChecklistCompleted(for: trip))
+        let checklist = try await load(legacy.tripID, in: legacy.container)
+        await checklist.resetChecklist()
+        let reloaded = try await load(legacy.tripID, in: legacy.container)
+        #expect(reloaded.activeItems.first?.id == legacy.returning.id)
+        #expect(reloaded.activeItems.first?.isChecked == false)
+        let stored = try ModelContext(legacy.container).fetch(FetchDescriptor<TripItemModel>())
+        #expect(stored.filter { !$0.isReturn }.map(TripItemMapper.toEntity) == [legacy.outbound])
+    }
+
     // MARK: - Shared luggage and legacy records
 
     @Test("Reopening one trip leaves the other trip's shared bag and completion untouched", arguments: ["add", "uncheck"])

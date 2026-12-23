@@ -242,10 +242,18 @@ final class ChecklistViewModel {
         allChecked || (trip?.isChecklistManuallyCompleted ?? false)
     }
 
+    /// A manually completed checklist can be reopened even if no item was checked.
+    var canResetChecklist: Bool {
+        !isReturnCompleted && (trip?.isChecklistManuallyCompleted == true || activeItems.contains(where: \.isChecked))
+    }
+
+    private(set) var isSavingChecklist = false
+
     // MARK: Item actions
 
     /// Checks or unchecks an item. The local list changes only after the write succeeds.
     func toggle(_ item: Items) async {
+        guard !isSavingChecklist else { return }
         let target = !item.isChecked
         do {
             try await updateChecked.execute(id: item.id, isChecked: target)
@@ -382,11 +390,31 @@ final class ChecklistViewModel {
         return await persist(current)
     }
     
+    /// Clears all bags together. Keep edits and current selection intact on success or failure.
+    func resetChecklist() async {
+        guard canResetChecklist, !isSavingChecklist else { return }
+        isSavingChecklist = true
+        defer { isSavingChecklist = false }
+
+        do {
+            try await updateChecked.resetChecklist(tripID: tripID)
+            var cleared = activeItems
+            for index in cleared.indices { cleared[index].isChecked = false }
+            activeItems = cleared
+            trip?.isChecklistManuallyCompleted = false
+            errorMessage = nil
+        } catch {
+            errorMessage = "Não foi possível reiniciar a lista. Tente novamente."
+        }
+    }
+
     /// Saves manual completion without changing item checkmarks or completing the trip.
     /// Adding an unchecked item or changing any checkmark clears manual completion.
     @discardableResult
     func completeChecklist() async -> Bool {
-        guard var current = trip else { return false }
+        guard var current = trip, !isSavingChecklist else { return false }
+        isSavingChecklist = true
+        defer { isSavingChecklist = false }
 
         current.isChecklistManuallyCompleted = true
 

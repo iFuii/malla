@@ -19,6 +19,7 @@ struct ChecklistView: View {
     @State private var showingLuggagePicker = false
     @State private var showingRemoveBag = false
     @State private var showingChecklistCompletion = false
+    @State private var showingChecklistReset = false
     @State private var checkmarkFrames: [UUID: CGRect] = [:]
     @State private var dragVisited: Set<UUID> = []
     @State private var draftEssential: Bool?
@@ -43,6 +44,28 @@ struct ChecklistView: View {
     
     // MARK: Conteúdo
     
+    private var checklistActions: some View {
+        VStack(spacing: MallaTheme.itemSpacing) {
+            if viewModel.isChecklistCompleted {
+                Label("Lista concluída", systemImage: "checkmark.circle.fill")
+                    .font(.jakarta(16, weight: .semibold))
+                    .foregroundStyle(MallaTheme.TitleGreen)
+                    .frame(maxWidth: .infinity)
+            } else {
+                PrimaryButton("Concluir Lista", isWide: true) {
+                    showingChecklistCompletion = true
+                }
+            }
+
+            if viewModel.canResetChecklist {
+                PrimaryButton("Reiniciar lista", style: .secondary, isWide: true,
+                              titleColor: MallaTheme.titleNormal) {
+                    showingChecklistReset = true
+                }
+            }
+        }
+    }
+
     private func content(_ trip: Trip) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: MallaTheme.sectionSpacing) {
@@ -79,15 +102,7 @@ struct ChecklistView: View {
                     Text(error).font(.jakarta(13)).foregroundStyle(MallaTheme.danger)
                 }
                 if !isEditing && !viewModel.isReturnCompleted {
-                    if viewModel.isChecklistCompleted {
-                        Label("Lista concluída", systemImage: "checkmark.circle.fill")
-                            .foregroundStyle(MallaTheme.greenAny)
-                            .frame(maxWidth: .infinity)
-                    } else {
-                        PrimaryButton("Concluir Lista", isWide: true) {
-                            showingChecklistCompletion = true
-                        }
-                    }
+                    checklistActions
                 }
             }
             .padding(.horizontal, MallaTheme.margin).padding(.top, 8).padding(.bottom, 20)
@@ -142,6 +157,7 @@ struct ChecklistView: View {
                 }
             }
         }
+        .disabled(viewModel.isSavingChecklist)
         .sheet(isPresented: $showingLuggagePicker) {
             SelectLuggageSheet(luggage: viewModel.bagsAvailableToAdd, initialSelection: []) { ids in
                 Task { await viewModel.addBags(ids) }
@@ -153,6 +169,14 @@ struct ChecklistView: View {
             Button("Cancelar", role: .cancel) { }
         } message: {
             Text("A mala e os itens dela serão removidos desta viagem. Ela continuará cadastrada em Minhas Bagagens.")
+        }
+        .alert("Reiniciar lista?", isPresented: $showingChecklistReset) {
+            Button("Cancelar", role: .cancel) { }
+            Button("Reiniciar", role: .destructive) {
+                Task { await viewModel.resetChecklist() }
+            }
+        } message: {
+            Text("A lista ficará em aberto. Os itens de todas as bagagens desta viagem serão desmarcados, sem alterar as quantidades.")
         }
         .alert("Concluir lista?", isPresented: $showingChecklistCompletion) {
             Button("Cancelar", role: .cancel) { }

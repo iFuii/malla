@@ -25,6 +25,9 @@ protocol TripItemsRepository: Sendable {
     /// Checks or unchecks the item in the checklist.
     func updateChecked(id: UUID, isChecked: Bool) async throws
 
+    /// Clears every checkmark and manual completion for the active checklist in one save.
+    func resetChecklist(tripID: UUID) async throws
+
     /// Fetches items matching the specified identifiers.
     func getItems(ids: [UUID]) async throws -> [Items]
 

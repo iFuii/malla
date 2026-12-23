@@ -276,6 +276,17 @@ final class SpyUpdateTripItemCheckedUseCase: UpdateTripItemCheckedInputBoundary 
         self.source = source
     }
 
+    private(set) var resetTripIDs: [UUID] = []
+
+    func resetChecklist(tripID: UUID) async throws {
+        resetTripIDs.append(tripID)
+        if let error { throw error }
+        guard let source else { return }
+        for index in source.items.indices where source.items[index].tripID == tripID {
+            source.items[index].isChecked = false
+        }
+    }
+
     func execute(id: UUID, isChecked: Bool) async throws {
         calls.append((id, isChecked))
         if let error { throw error }
