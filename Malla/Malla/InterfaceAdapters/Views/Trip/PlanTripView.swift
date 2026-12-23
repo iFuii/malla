@@ -43,6 +43,9 @@ private extension PlanTripViewModel.RequiredField {
 /// Renders route selection, date range, trip purpose, luggage assignment, reminders, and
 /// recurrence while delegating all validation and persistence logic to the view model.
 struct PlanTripView: View {
+    /// The parent owns the toolbar in Details and requests scrolling on invalid saves.
+    private let validationRequest: Int?
+    private var isEmbedded: Bool { validationRequest != nil }
     private static let addReminderAnchorID = "addReminderAnchor"
 
     @State private var viewModel: PlanTripViewModel
@@ -53,12 +56,20 @@ struct PlanTripView: View {
     @State private var pendingFocusReminderID: UUID?
     @FocusState private var focusedReminderID: UUID?
     
-    /// Creates the trip planning screen.
-    ///
-    /// - Parameter viewModel: View model managing form state and persistence.
-    init(viewModel: PlanTripViewModel) { _viewModel = State(initialValue: viewModel) }
+    init(viewModel: PlanTripViewModel, validationRequest: Int? = nil) {
+        _viewModel = State(initialValue: viewModel)
+        self.validationRequest = validationRequest
+    }
     
     var body: some View {
+        if isEmbedded {
+            screen
+        } else {
+            screen.appNavigationTitle(viewModel.isEditing ? "Editar Viagem" : "Planejar Viagem")
+        }
+    }
+
+    private var screen: some View {
         Group {
             switch viewModel.state {
                 case .loading:
@@ -71,9 +82,14 @@ struct PlanTripView: View {
             }
         }
         .background(MallaTheme.background.ignoresSafeArea())
-        .appNavigationTitle(viewModel.isEditing ? "Editar Viagem" : "Planejar Viagem")
         .toolbar(.hidden, for: .tabBar)
-        .task { await viewModel.load() }
+        .task {
+            if isEmbedded {
+                await viewModel.loadEditorCities()
+            } else {
+                await viewModel.load()
+            }
+        }
         .onChange(of: coordinator.sheet) { oldValue, newValue in
             if oldValue == .createBag && newValue == nil { Task { await viewModel.loadLuggage() } }
         }
@@ -96,7 +112,7 @@ struct PlanTripView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: MallaTheme.sectionSpacing) {
-                    section("Para onde você vai?", .route) {
+                    section(isEmbedded ? "Itinerário" : "Para onde você vai?", .route) {
                         RouteCardView(viewModel: viewModel)
                         validationMessages(for: .route)
                     }
@@ -107,7 +123,7 @@ struct PlanTripView: View {
                         repeatRow
                     }
                     section("Motivo", .purpose) {
-                        reasonPicker
+                        TripPurposeOptions(selection: viewModel.type) { viewModel.type = $0 }
                         validationMessages(for: .purpose)
                     }
                     section("Bagagem", .luggage) {
@@ -124,6 +140,7 @@ struct PlanTripView: View {
                 .padding(.bottom, 56)
             }
             .scrollDismissesKeyboard(.interactively)
+            .disabled(isGenerating)
             .onChange(of: focusedReminderID) { oldValue, newValue in
                 if let oldValue, oldValue != newValue {
                     viewModel.commitReminderName(id: oldValue)
@@ -142,6 +159,14 @@ struct PlanTripView: View {
                     }
                 }
             }
+            .onChange(of: validationRequest, initial: true) { _, request in
+                guard request != nil else { return }
+                if let first = viewModel.visibleValidationErrors.first {
+                    withAnimation(.easeInOut(duration: 0.25)) {
+                        proxy.scrollTo(first.section, anchor: .top)
+                    }
+                }
+            }
             .toolbar {
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
@@ -151,10 +176,12 @@ struct PlanTripView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                BottomBar {
-                    PrimaryButton(isGenerating ? "Gerando lista…" : "Gerar Lista",
-                                  isEnabled: !isGenerating) {
-                        submit(using: proxy)
+                if !isEmbedded {
+                    BottomBar {
+                        PrimaryButton(isGenerating ? "Gerando lista…" : "Gerar Lista",
+                                      isEnabled: !isGenerating) {
+                            submit(using: proxy)
+                        }
                     }
                 }
             }
@@ -195,32 +222,6 @@ struct PlanTripView: View {
                 withAnimation(.easeInOut(duration: 0.25)) {
                     proxy.scrollTo(first.section, anchor: .top)
                 }
-            }
-        }
-    }
-    
-    // MARK: Motivo
-    
-    private var reasonPicker: some View {
-        AdaptiveStack(spacing: MallaTheme.margin) {
-            ForEach(TripType.allCases) { reason in
-                let isOn = viewModel.type == reason
-                Button { viewModel.type = reason } label: {
-                    Text(reason.rawValue).font(.jakarta(14, weight: isOn ? .bold : .medium))
-                        .foregroundStyle(isOn ? Color.white : MallaTheme.primary)
-                        .frame(maxWidth: .infinity).frame(minHeight: 44)
-                        .background(Capsule().fill(isOn ? MallaTheme.primary : MallaTheme.tertiary))
-                        .overlay {
-                            if isOn {
-                                Capsule()
-                                    .stroke(MallaTheme.secondary, lineWidth: 1.5)
-                                    .padding(-3)
-                                    .allowsHitTesting(false)
-                            }
-                        }
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }
     }
@@ -460,45 +461,15 @@ struct PlanTripView: View {
 /// Card displaying origin and destination state/city selectors with sheet triggers.
 private struct RouteCardView: View {
     @Bindable var viewModel: PlanTripViewModel
-    @State private var activeSheet: RouteSheet?
-    
-    /// Identifies which state or city picker sheet is currently presented.
-    private enum RouteSheet: Identifiable {
-        case originUF
-        case destinationUF
-        case originCity
-        case destinationCity
-        
-        var id: Self { self }
-    }
-    
+    @State private var activeSheet: TripRouteCard.Field?
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            routeRow(
-                title: "Origem",
-                placeholder: viewModel.originUF == nil ? "Selecione a UF" : "Selecionar cidade",
-                selectedCity: viewModel.origin,
-                selectedUF: viewModel.originUF,
-                isLoading: viewModel.isLoadingOriginCities,
-                way: .goWay,
-                onTapUF: { activeSheet = .originUF },
-                onTapCity: { activeSheet = .originCity }
-            )
-            
-            routeRow(
-                title: "Destino",
-                placeholder: viewModel.destinationUF == nil ? "Selecione a UF" : "Selecionar cidade",
-                selectedCity: viewModel.destination,
-                selectedUF: viewModel.destinationUF,
-                isLoading: viewModel.isLoadingDestinationCities,
-                way: .returnWay,
-                onTapUF: { activeSheet = .destinationUF },
-                onTapCity: { activeSheet = .destinationCity }
-            )
-        }
-        .padding(MallaTheme.margin)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: MallaTheme.cardRadius).fill(MallaTheme.primary))
+        TripRouteCard(
+            origin: .init(city: viewModel.origin, uf: viewModel.originUF, isLoading: viewModel.isLoadingOriginCities),
+            destination: .init(city: viewModel.destination, uf: viewModel.destinationUF,
+                               isLoading: viewModel.isLoadingDestinationCities),
+            onSelect: { activeSheet = $0 }
+        )
         .sheet(item: $activeSheet) { sheet in
             switch sheet {
                 case .originUF:
@@ -534,102 +505,6 @@ private struct RouteCardView: View {
                     )
             }
         }
-    }
-    
-    private func routeRow(
-        title: String,
-        placeholder: String,
-        selectedCity: String,
-        selectedUF: UFModel?,
-        isLoading: Bool,
-        way: WayTypeModel,
-        onTapUF: @escaping () -> Void,
-        onTapCity: @escaping () -> Void
-    ) -> some View {
-        let isCityEnabled = selectedUF != nil
-        return HStack(alignment: .bottom, spacing: 12) {
-            ufButton(selectedUF: selectedUF, title: title, action: onTapUF)
-            cityField(
-                title,
-                placeholder,
-                selectedCity: selectedCity,
-                isLoading: isLoading,
-                isEnabled: isCityEnabled,
-                action: onTapCity
-            )
-            wayTag(way)
-        }
-    }
-    
-    private func ufButton(
-        selectedUF: UFModel?,
-        title: String,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            HStack(spacing: 4) {
-                Text(selectedUF?.abbreviation ?? "UF")
-                    .font(.jakarta(14, weight: .semibold))
-                    .foregroundStyle(selectedUF == nil ? MallaTheme.tertiary.opacity(0.9) : MallaTheme.tertiary)
-                    .lineLimit(1)
-                
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(MallaTheme.tertiary)
-            }
-            .padding(.horizontal, 10)
-            .frame(minWidth: 56, minHeight: 44)
-            .background(RoundedRectangle(cornerRadius: MallaTheme.fieldRadius).fill(Color.white.opacity(0.12)))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Estado de \(title.lowercased())")
-        .accessibilityValue(selectedUF?.rawValue ?? "não escolhido")
-    }
-    
-    private func cityField(
-        _ title: String,
-        _ placeholder: String,
-        selectedCity: String,
-        isLoading: Bool,
-        isEnabled: Bool,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.serif(14)).foregroundStyle(MallaTheme.sage)
-                HStack(spacing: 6) {
-                    Text(selectedCity.isEmpty ? placeholder : selectedCity)
-                        .font(.jakarta(15))
-                        .foregroundStyle(selectedCity.isEmpty ? Color.white.opacity(0.5) : Color.white)
-                        .lineLimit(1)
-                    Spacer(minLength: 4)
-                    if isLoading {
-                        ProgressView()
-                            .tint(.white)
-                            .scaleEffect(0.75)
-                    } else if isEnabled {
-                        Image(systemName: "magnifyingglass")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(MallaTheme.sage)
-                    }
-                }
-                Rectangle().fill(MallaTheme.sage.opacity(0.5)).frame(height: 1)
-            }
-            .frame(minWidth: 120, maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(!isEnabled)
-    }
-    
-    private func wayTag(_ way: WayTypeModel) -> some View {
-        Text(way.rawValue)
-            .font(.jakarta(12))
-            .foregroundStyle(MallaTheme.sage)
-            .lineLimit(1)
-            .padding(.bottom, 4)
-            .accessibilityLabel("Trecho de \(way.rawValue.lowercased())")
     }
 }
 
