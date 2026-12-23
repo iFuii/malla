@@ -59,6 +59,10 @@ final class MockTripRepository: TripRepository {
         return trip
     }
     
+    func getTripList() async throws -> TripListSnapshot {
+        TripListSnapshot(trips: try await get(), fullyCheckedTripIDs: [])
+    }
+
     func get() async throws -> [Trip] {
         if let errorToThrow { throw errorToThrow }
         return trips

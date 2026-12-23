@@ -112,12 +112,26 @@ actor SwiftDataTripRepository: TripRepository {
         }
     }
 
+    func getTripList() async throws -> TripListSnapshot {
+        let trips = try fetchTrips()
+        let storage = ChecklistStorage(modelContext: modelContext)
+        let rows = try storage.activeChecklistRows(for: trips)
+        let checked = rows.compactMap { id, items in
+            !items.isEmpty && items.allSatisfy(\.isChecked) ? id : nil
+        }
+        return TripListSnapshot(trips: trips.map(TripMapper.toEntity), fullyCheckedTripIDs: Set(checked))
+    }
+
     func get() async throws -> [Trip] {
+        try fetchTrips().map(TripMapper.toEntity)
+    }
+
+    private func fetchTrips() throws -> [TripModel] {
         let descriptor = FetchDescriptor<TripModel>(
             sortBy: [SortDescriptor(\.date, order: .forward)]
         )
 
-        return try modelContext.fetch(descriptor).map(TripMapper.toEntity)
+        return try modelContext.fetch(descriptor)
     }
 
     // MARK: Reminders

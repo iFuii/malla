@@ -8,7 +8,7 @@
 import Foundation
 
 /// Retrieves all trips from ``TripRepository``.
-struct GetTripsUseCase: GetTripInputBoundary, Sendable {
+struct GetTripsUseCase: GetTripInputBoundary, GetTripListInputBoundary {
     private let repository: any TripRepository
     
     /// Creates the get-trips use case.
@@ -18,6 +18,10 @@ struct GetTripsUseCase: GetTripInputBoundary, Sendable {
         self.repository = repository
     }
     
+    func getTripList() async throws -> TripListSnapshot {
+        try await repository.getTripList()
+    }
+
     /// Fetches all persisted trips.
     ///
     /// - Returns: Array of ``Trip`` entities.

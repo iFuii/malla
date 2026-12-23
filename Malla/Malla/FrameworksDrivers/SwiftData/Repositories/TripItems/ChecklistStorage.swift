@@ -51,26 +51,60 @@ nonisolated struct ChecklistStorage {
 
     func getLuggages(by ids: [UUID]) throws -> [TripLuggageModel] {
         guard !ids.isEmpty else { return [] }
-        let descriptor = FetchDescriptor<TripLuggageModel>(
+        var descriptor = FetchDescriptor<TripLuggageModel>(
             predicate: #Predicate { ids.contains($0.id) }
         )
+        descriptor.relationshipKeyPathsForPrefetching = [\.items]
         return try modelContext.fetch(descriptor)
     }
 
-    func resolveChecklistSource(for trip: TripModel) throws -> Bool {
-        if let usesLegacyReturnItems = trip.usesLegacyReturnItems {
-            return usesLegacyReturnItems
+    /// Reads shared bags once, matching each row to both its owning trip and a bag on that trip.
+    private func scopedRows(for trips: [TripModel]) throws -> [UUID: [TripItemModel]] {
+        var bagIDsByTrip: [UUID: Set<UUID>] = [:]
+        for trip in trips {
+            bagIDsByTrip[trip.id] = Set(trip.luggage ?? [])
         }
-
-        let luggages = try getLuggages(by: trip.luggage ?? [])
-        let hasReturnItems = luggages.contains { luggage in
-            (luggage.items ?? []).contains { item in
-                item.isReturn &&
-                (item.tripID ?? item.trip?.id) == trip.id
+        let bagIDs = Set(bagIDsByTrip.values.joined())
+        let bags = try getLuggages(by: Array(bagIDs))
+        var rows: [UUID: [TripItemModel]] = [:]
+        for bag in bags {
+            for item in bag.items ?? [] {
+                guard let owner = item.tripID ?? item.trip?.id,
+                      bagIDsByTrip[owner]?.contains(bag.id) == true else { continue }
+                rows[owner, default: []].append(item)
             }
         }
-        trip.usesLegacyReturnItems = hasReturnItems
+        return rows
+    }
 
-        return hasReturnItems
+    /// Card reads and resets use the same legacy source as the detail screen.
+    /// Ignore deleted registered bags, just as the checklist does when loading.
+    func activeChecklistRows(for trips: [TripModel]) throws -> [UUID: [TripItemModel]] {
+        let scoped = try scopedRows(for: trips)
+        guard !scoped.isEmpty else { return [:] }
+        let registered = try modelContext.fetch(FetchDescriptor<LuggageModel>())
+        let visibleIDs = Set(registered.map(\.id))
+        var result: [UUID: [TripItemModel]] = [:]
+        for trip in trips {
+            guard let rows = scoped[trip.id] else { continue }
+            let source = checklistSource(for: trip, rows: rows)
+            result[trip.id] = rows.filter { item in
+                guard let bag = item.luggage else { return false }
+                return item.isReturn == source && visibleIDs.contains(bag.id)
+            }
+        }
+        return result
+    }
+
+    private func checklistSource(for trip: TripModel, rows: [TripItemModel]) -> Bool {
+        trip.usesLegacyReturnItems ?? rows.contains(where: \.isReturn)
+    }
+
+    func resolveChecklistSource(for trip: TripModel) throws -> Bool {
+        if let source = trip.usesLegacyReturnItems { return source }
+        let rows = try scopedRows(for: [trip])
+        let source = checklistSource(for: trip, rows: rows[trip.id] ?? [])
+        trip.usesLegacyReturnItems = source
+        return source
     }
 }

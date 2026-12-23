@@ -17,5 +17,7 @@ protocol TripRepository: Sendable {
     func update(_ trip: Trip, reconcilingChecklist: Bool) async throws -> Trip
     /// Fetches all persisted trips.
     func get() async throws -> [Trip]
+    /// Loads the trips and automatic checklist progress together for the trip cards.
+    func getTripList() async throws -> TripListSnapshot
 }
 
