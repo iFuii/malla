@@ -5,6 +5,46 @@ import SwiftData
 nonisolated struct ChecklistStorage {
     let modelContext: ModelContext
 
+    /// Stage manual changes without replacing bag IDs or committing the transaction.
+    /// The trip repository still needs the old bag list when it updates suggestions.
+    func apply(_ edits: ChecklistEdits, to trip: TripModel) throws {
+        guard trip.id == edits.tripID else { throw ItemsUseCaseError.notFound }
+        let source = try resolveChecklistSource(for: trip)
+        let ids = edits.luggageIDs
+        let registered = try modelContext.fetchCount(FetchDescriptor<LuggageModel>(
+            predicate: #Predicate { ids.contains($0.id) }
+        ))
+        guard registered == ids.count else { throw ItemsUseCaseError.notFound }
+
+        let rows = try getLuggages(by: ids).flatMap { $0.items ?? [] }.filter {
+            ($0.tripID ?? $0.trip?.id) == edits.tripID && $0.isReturn == source
+        }
+        let changed = edits.removals.union(edits.quantities.keys)
+        guard changed.isSubset(of: Set(rows.map(\.id))) else { throw ItemsUseCaseError.notFound }
+
+        var excluded = Set(trip.excludedChecklistIDs ?? [])
+        for row in rows {
+            if edits.removals.contains(row.id) {
+                if !source, !row.isCustom, let key = row.catalogID { excluded.insert(key) }
+                modelContext.delete(row)
+            } else if let quantity = edits.quantities[row.id] {
+                row.quantity = quantity
+                row.isQuantityEdited = true
+            }
+        }
+        if !edits.removals.isEmpty { trip.excludedChecklistIDs = excluded.sorted() }
+        for item in edits.additions {
+            guard let bagID = item.luggageID else { throw ItemsUseCaseError.notFound }
+            let bag = try resolveOrCreateLuggage(by: bagID)
+            let row = TripItemMapper.toModel(item)
+            row.isReturn = source
+            modelContext.insert(row)
+            row.trip = trip
+            row.luggage = bag
+        }
+        if !edits.additions.isEmpty { trip.isChecklistManuallyCompleted = false }
+    }
+
     /// Fetches an existing ``TripLuggageModel`` by identifier without mutating the store.
     func fetchTripLuggage(by id: UUID) throws -> TripLuggageModel? {
         var descriptor = FetchDescriptor<TripLuggageModel>(

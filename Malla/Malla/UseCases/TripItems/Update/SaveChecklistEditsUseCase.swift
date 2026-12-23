@@ -24,6 +24,25 @@ nonisolated struct ChecklistEdits: Sendable {
             return (item.id, item.quantity)
         })
     }
+
+    var hasItemChanges: Bool { !additions.isEmpty || !removals.isEmpty || !quantities.isEmpty }
+
+    func validate() throws {
+        guard !luggageIDs.isEmpty else { throw ItemsUseCaseError.emptyLuggage }
+        guard quantities.values.allSatisfy({ $0 > 0 }) else {
+            throw ItemsUseCaseError.invalidQuantity
+        }
+        for item in additions {
+            guard item.tripID == tripID, item.isCustom,
+                  let bag = item.luggageID, luggageIDs.contains(bag) else {
+                throw ItemsUseCaseError.notFound
+            }
+            guard !item.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw ItemsUseCaseError.emptyName
+            }
+            guard item.quantity > 0 else { throw ItemsUseCaseError.invalidQuantity }
+        }
+    }
 }
 
 protocol SaveChecklistEditsInputBoundary: Sendable {
@@ -35,20 +54,7 @@ struct SaveChecklistEditsUseCase: SaveChecklistEditsInputBoundary {
     let repository: any TripItemsRepository
 
     func execute(_ edits: ChecklistEdits) async throws {
-        guard !edits.luggageIDs.isEmpty else { throw ItemsUseCaseError.emptyLuggage }
-        guard edits.quantities.values.allSatisfy({ $0 > 0 }) else {
-            throw ItemsUseCaseError.invalidQuantity
-        }
-        for item in edits.additions {
-            guard item.tripID == edits.tripID, item.isCustom,
-                  let bag = item.luggageID, edits.luggageIDs.contains(bag) else {
-                throw ItemsUseCaseError.notFound
-            }
-            guard !item.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                throw ItemsUseCaseError.emptyName
-            }
-            guard item.quantity > 0 else { throw ItemsUseCaseError.invalidQuantity }
-        }
+        try edits.validate()
         try await repository.saveChecklistEdits(edits)
     }
 }
