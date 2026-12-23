@@ -148,10 +148,11 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
             throw ItemsUseCaseError.notFound
         }
 
-        if !isChecked,
-           let tripID = effectiveTripID(of: model),
-           let trip = try fetchTrip(by: tripID) {
-            trip.isChecklistManuallyCompleted = false
+        guard model.isChecked != isChecked else { return }
+
+        if let tripID = effectiveTripID(of: model) {
+            let trip = model.trip?.id == tripID ? model.trip : try fetchTrip(by: tripID)
+            trip?.isChecklistManuallyCompleted = false
         }
 
         model.isChecked = isChecked

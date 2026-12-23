@@ -63,8 +63,7 @@ struct ChecklistCompletionIntegrationTests {
         )
     }
 
-    /// Recreates the data access layer so a cached view model cannot satisfy a persistence check.
-    private func load(_ tripID: UUID, in container: ModelContainer) async throws -> ChecklistViewModel {
+    private func makeFactory(in container: ModelContainer) -> AppViewFactory {
         let dependencies = AppDependencies(
             tripRepository: SwiftDataTripRepository(modelContainer: container),
             luggageRepository: SwiftDataLuggageRepository(modelContainer: container),
@@ -73,7 +72,12 @@ struct ChecklistCompletionIntegrationTests {
             tripLuggageRepository: SwiftDataTripLuggageRepository(modelContainer: container),
             notificationScheduler: MockNotificationScheduler()
         )
-        let factory = AppViewFactory(dependencies: dependencies)
+        return AppViewFactory(dependencies: dependencies)
+    }
+
+    /// Recreates the data access layer so a cached view model cannot satisfy a persistence check.
+    private func load(_ tripID: UUID, in container: ModelContainer) async throws -> ChecklistViewModel {
+        let factory = makeFactory(in: container)
         let viewModel = factory.makeChecklistViewModel(tripID: tripID)
         await viewModel.load()
         try #require(viewModel.state == .ready)
@@ -109,22 +113,36 @@ struct ChecklistCompletionIntegrationTests {
         #expect(stored.map(\.id) == before.map(\.id))
     }
 
-    @Test("Checking an item preserves manual completion while other items remain unchecked")
-    func checkingPreservesManualCompletion() async throws {
+    @Test("The first check clears manual completion and updates the card", arguments: [false, true])
+    func checkingClearsManualCompletion(lastPendingItem: Bool) async throws {
         let (container, tripID, _) = try await makeTrip()
         let original = try await load(tripID, in: container)
-        let added = await original.addItem(name: "Passaporte", essential: true)
-        try #require(added)
+        if !lastPendingItem {
+            let added = await original.addItem(name: "Passaporte", essential: true)
+            try #require(added)
+        }
         try await complete(original)
-        let item = try #require(original.activeItems.first)
-        await original.toggle(item)
+
+        let factory = makeFactory(in: container)
+        let list = factory.makeTripListViewModel()
+        await list.loadTrips()
+        let before = try #require(list.trips.first)
+        try #require(list.isChecklistCompleted(for: before))
+
+        let checklist = factory.makeChecklistViewModel(tripID: tripID)
+        await checklist.load()
+        let item = try #require(checklist.activeItems.first)
+        await checklist.toggle(item)
+        #expect(checklist.trip?.isChecklistManuallyCompleted == false)
+        #expect(checklist.isChecklistCompleted == lastPendingItem)
 
         let reloaded = try await load(tripID, in: container)
-        #expect(reloaded.activeItems.count == 2)
         #expect(reloaded.activeItems.filter { $0.isChecked }.map(\.id) == [item.id])
-        #expect(!reloaded.allChecked)
-        #expect(reloaded.trip?.isChecklistManuallyCompleted == true)
-        #expect(reloaded.isChecklistCompleted)
+        #expect(reloaded.trip?.isChecklistManuallyCompleted == false)
+        #expect(reloaded.isChecklistCompleted == lastPendingItem)
+        await list.loadTrips()
+        let after = try #require(list.trips.first)
+        #expect(list.isChecklistCompleted(for: after) == lastPendingItem)
     }
 
     @Test("Unchecking a previously checked item reopens the saved checklist")

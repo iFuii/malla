@@ -250,9 +250,7 @@ final class ChecklistViewModel {
         do {
             try await updateChecked.execute(id: item.id, isChecked: target)
             applyChecked(id: item.id, isChecked: target)
-            if !target {
-                trip?.isChecklistManuallyCompleted = false
-            }
+            trip?.isChecklistManuallyCompleted = false
             errorMessage = nil
         } catch {
             errorMessage = "Não foi possível atualizar o item."
@@ -385,7 +383,7 @@ final class ChecklistViewModel {
     }
     
     /// Saves manual completion without changing item checkmarks or completing the trip.
-    /// Adding an unchecked item or unchecking an item clears manual completion.
+    /// Adding an unchecked item or changing any checkmark clears manual completion.
     @discardableResult
     func completeChecklist() async -> Bool {
         guard var current = trip else { return false }
