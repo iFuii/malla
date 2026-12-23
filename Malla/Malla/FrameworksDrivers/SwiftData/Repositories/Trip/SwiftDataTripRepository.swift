@@ -36,7 +36,8 @@ actor SwiftDataTripRepository: TripRepository {
         try modelContext.save()
     }
 
-    func update(_ trip: Trip, reconcilingChecklist: Bool = false) async throws -> Trip {
+    func update(_ trip: Trip, reconcilingChecklist: Bool = false,
+                checklistEdits: ChecklistEdits? = nil) async throws -> Trip {
         let targetID = trip.id
         let descriptor = FetchDescriptor<TripModel>(
             predicate: #Predicate { $0.id == targetID }
@@ -48,8 +49,13 @@ actor SwiftDataTripRepository: TripRepository {
 
         do {
             var updated = trip
+            if let edits = checklistEdits, edits.hasItemChanges {
+                guard edits.luggageIDs == trip.luggageIDs else { throw TripError.invalidData }
+                try ChecklistStorage(modelContext: modelContext).apply(edits, to: tripModel)
+                if !edits.additions.isEmpty { updated.isChecklistManuallyCompleted = false }
+            }
             if reconcilingChecklist {
-                try reconcileChecklist(for: &updated, previous: tripModel)
+                try reconcileChecklist(for: &updated, previous: tripModel, removed: checklistEdits?.removals ?? [])
             }
             TripMapper.apply(updated, to: tripModel)
             synchronizeReminders(updated.reminders, for: tripModel)
@@ -63,7 +69,7 @@ actor SwiftDataTripRepository: TripRepository {
 
     /// Read the source before replacing the bag IDs. Reuse the original rows so their
     /// identifiers, checked states and unrelated trips sharing the bags stay intact.
-    private func reconcileChecklist(for trip: inout Trip, previous: TripModel) throws {
+    private func reconcileChecklist(for trip: inout Trip, previous: TripModel, removed: Set<UUID>) throws {
         guard !trip.luggageIDs.isEmpty else { throw ItemsUseCaseError.emptyLuggage }
         let storage = ChecklistStorage(modelContext: modelContext)
         let isReturn = try storage.resolveChecklistSource(for: previous)
@@ -71,7 +77,7 @@ actor SwiftDataTripRepository: TripRepository {
         let bags = try storage.getLuggages(by: Array(ids))
         let tripID = trip.id
         let rows = bags.flatMap { $0.items ?? [] }.filter {
-            ($0.tripID ?? $0.trip?.id) == tripID && $0.isReturn == isReturn
+            !removed.contains($0.id) && ($0.tripID ?? $0.trip?.id) == tripID && $0.isReturn == isReturn
         }
         let changes = ReconcileChecklistUseCase().execute(
             previous: TripMapper.toEntity(previous),

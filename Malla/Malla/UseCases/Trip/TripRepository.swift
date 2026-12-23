@@ -14,7 +14,7 @@ protocol TripRepository: Sendable {
     /// Deletes the trip matching `tripID`.
     func delete(tripID: UUID) async throws
     /// Saves a trip and, when requested by the planner, its checklist changes in one transaction.
-    func update(_ trip: Trip, reconcilingChecklist: Bool) async throws -> Trip
+    func update(_ trip: Trip, reconcilingChecklist: Bool, checklistEdits: ChecklistEdits?) async throws -> Trip
     /// Fetches all persisted trips.
     func get() async throws -> [Trip]
     /// Loads the trips and automatic checklist progress together for the trip cards.

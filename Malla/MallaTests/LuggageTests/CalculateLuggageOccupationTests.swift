@@ -22,7 +22,7 @@ struct CalculateLuggageOccupationTests {
 
     private final class MockUpdateTrip: UpdateTripInputBoundary {
         private(set) var updatedTrips: [Trip] = []
-        func updateTrip(_ trip: Trip, reconcilingChecklist: Bool) async throws -> Trip {
+        func updateTrip(_ trip: Trip, reconcilingChecklist: Bool, checklistEdits: ChecklistEdits?) async throws -> Trip {
             updatedTrips.append(trip)
             return trip
         }

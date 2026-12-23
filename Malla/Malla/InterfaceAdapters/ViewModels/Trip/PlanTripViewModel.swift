@@ -138,12 +138,31 @@ final class PlanTripViewModel {
     
     // MARK: Carregamento
     
-    /// Loads the trip being edited (when ``tripID`` is present), fetches cities, and loads luggages.
+    /// Starts a draft from the saved details without reloading or persisting the trip.
+    func prepareForDetails(_ trip: Trip, luggage: [Luggage]) {
+        guard tripID == trip.id else { return }
+        fill(from: trip)
+        availableLuggage = luggage
+        didLoadLuggage = true
+        state = .ready
+    }
+
+    private var didStartLoadingCities = false
+
+    /// The shared editor outlives its tab. Reloading the form would overwrite its draft.
+    func loadEditorCities() async {
+        guard !didStartLoadingCities else { return }
+        didStartLoadingCities = true
+        async let origin: Void = fetchOriginCities()
+        async let destination: Void = fetchDestinationCities()
+        _ = await (origin, destination)
+    }
+
+    /// Loads a standalone planning form.
     func load() async {
         if let tripID, existing == nil {
             do {
-                let trips = try await getTrips.getTrip()
-                guard let found = trips.first(where: { $0.id == tripID }) else {
+                guard let found = try await getTrips.getTrip().first(where: { $0.id == tripID }) else {
                     state = .notFound
                     return
                 }
@@ -154,14 +173,12 @@ final class PlanTripViewModel {
                 state = .notFound
                 return
             }
-            async let loadOrigin: Void = fetchOriginCities()
-            async let loadDestination: Void = fetchDestinationCities()
-            _ = await (loadOrigin, loadDestination)
+            await loadEditorCities()
         }
         await loadLuggage()
         state = .ready
     }
-    
+
     /// Reloads available registered luggages and preserves valid selections.
     func loadLuggage() async {
         let previousIDs = Set(availableLuggage.map(\.id))
@@ -566,9 +583,30 @@ final class PlanTripViewModel {
     
     // MARK: Salvar
     
+    /// The checklist header can preview unsaved information without persisting it.
+    var draftSummary: Trip? {
+        guard var summary = existing else { return nil }
+        summary.destination = destination
+        summary.date = startDate ?? summary.date
+        summary.duration = duration
+        summary.type = type ?? summary.type
+        return summary
+    }
+
+    /// Checklist-only changes must not rewrite unrelated reminders or trip fields.
+    var hasPlanChanges: Bool {
+        guard let previous = existing else { return true }
+        return origin != previous.origin || destination != previous.destination
+            || originUF != previous.ufOrigin || destinationUF != previous.ufDestination
+            || type != previous.type || startDate != previous.date || endDate != previous.endDate
+            || isRoundTrip != previous.isRoundTrip || repeatChoice != TripRepeatChoice(recurrence: previous.recurrence)
+            || remindersEnabled != previous.remindersEnabled || reminders != previous.reminders
+            || selectedLuggageIDs != previous.luggageIDs
+    }
+
     /// Generates defaults once. Edits reconcile the active checklist only when its inputs change.
     /// - Returns: The persisted ``Trip`` on success, or `nil` when validation or persistence fails.
-    func generateList() async -> Trip? {
+    func generateList(checklistEdits: ChecklistEdits? = nil) async -> Trip? {
         hasAttemptedGeneration = true
         guard isValid, let startDate, let type, let originUF, let destinationUF else { return nil }
         errorMessage = nil
@@ -608,7 +646,9 @@ final class PlanTripViewModel {
                 let needsReconciliation = previous.luggageIDs != trip.luggageIDs
                     || previous.duration != trip.duration
                     || previous.type != trip.type
-                let saved = try await updateTrip.updateTrip(trip, reconcilingChecklist: needsReconciliation)
+                let saved = try await updateTrip.updateTrip(
+                    trip, reconcilingChecklist: needsReconciliation, checklistEdits: checklistEdits
+                )
                 existing = saved
                 return saved
             }
