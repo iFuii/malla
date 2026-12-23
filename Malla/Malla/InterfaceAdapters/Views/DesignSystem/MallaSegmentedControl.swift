@@ -7,7 +7,8 @@
 
 import SwiftUI
 
-/// Animated two-segment control toggling between active ("A fazer") and completed ("Feitas") trips.
+/// A reusable animated two-segment control that supports
+/// any selection type conforming to Equatable.
 struct MallaSegmentedControl<Selection: Equatable>: View {
 
     /// Binding indicating whether completed trips (`true`) or upcoming trips (`false`) are active.
