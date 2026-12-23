@@ -481,11 +481,17 @@ final class PlanTripViewModel {
     
     // MARK: Lembretes
     
+    /// An unfinished reminder must be named or removed before another can be added.
+    var canAddReminder: Bool {
+        reminders.allSatisfy { !Self.sanitizeReminderName($0.title).isEmpty }
+    }
+
     /// Appends a new reminder with an empty title and the default lead time.
     ///
-    /// - Returns: The unique identifier of the newly created reminder.
+    /// - Returns: The new identifier, or `nil` if a reminder still needs a name.
     @discardableResult
-    func addReminder() -> UUID {
+    func addReminder() -> UUID? {
+        guard canAddReminder else { return nil }
         remindersEnabled = true
         let id = UUID()
         reminders.append(

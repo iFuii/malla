@@ -359,13 +359,22 @@ struct PlanTripView: View {
             }
 
             if viewModel.remindersEnabled {
+                let canAddReminder = viewModel.canAddReminder
                 ForEach(viewModel.reminders) { reminder in
                     reminderRow(reminder)
                         .id(reminder.id)
                 }
+                if !canAddReminder {
+                    Label("Dê um nome ao lembrete para adicionar outro.", systemImage: "info.circle")
+                        .font(.jakarta(13))
+                        .foregroundStyle(MallaTheme.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 AddRow(title: "Adicionar lembrete") {
                     pendingFocusReminderID = viewModel.addReminder()
                 }
+                .disabled(!canAddReminder)
+                .opacity(canAddReminder ? 1 : 0.5)
                 .id(Self.addReminderAnchorID)
             }
         }
