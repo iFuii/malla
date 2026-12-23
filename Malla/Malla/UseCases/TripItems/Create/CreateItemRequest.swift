@@ -22,6 +22,7 @@ struct CreateItemRequest: Sendable {
     var isReturn: Bool
     /// `true` when manually added by the user (excluded from luggage occupation).
     var isCustom: Bool
+    var catalogID: String?
     /// The luggage that owns the new item.
     var luggageID: UUID
     /// Identifier of the trip that owns this item, or `nil` for standalone luggage items.
@@ -35,6 +36,7 @@ struct CreateItemRequest: Sendable {
         isEssencial: Bool = false,
         isReturn: Bool = false,
         isCustom: Bool = false,
+        catalogID: String? = nil,
         luggageID: UUID,
         tripID: UUID? = nil
     ) {
@@ -45,6 +47,7 @@ struct CreateItemRequest: Sendable {
         self.isEssencial = isEssencial
         self.isReturn = isReturn
         self.isCustom = isCustom
+        self.catalogID = catalogID
         self.luggageID = luggageID
         self.tripID = tripID
     }

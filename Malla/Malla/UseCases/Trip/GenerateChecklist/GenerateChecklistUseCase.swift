@@ -29,35 +29,31 @@ nonisolated struct GenerateChecklistUseCase: Sendable {
         let firstBag = trip.luggageIDs.first
         let lastBag = trip.luggageIDs.last ?? firstBag
 
-        let essential: [(String, Int)] = [
-                    ("Documento", 1), ("Passagens", 1),
-                    ("Celular", 1), ("Carregador", 1),
-                    ("Escova de dentes", 1), ("Pasta de dentes", 1), ("Desodorante", 1),
-                    ("Roupas íntimas", days + 1), ("Meias", days),
-                    ("Camisetas", days), ("Calça", 2), ("Short", 2), ("Pijama", 1)
-                ]
-                let extras: [(String, Int)] = trip.type == .work
-                    ? [("Notebook", 1), ("Carregador do notebook", 1)]
-                    : [("Protetor solar", 1), ("Chinelo", 1)]
- 
+        typealias Suggestion = (key: String, name: String, quantity: Int)
+        let essential: [Suggestion] = [
+            ("document", "Documento", 1), ("tickets", "Passagens", 1),
+            ("phone", "Celular", 1), ("charger", "Carregador", 1),
+            ("toothbrush", "Escova de dentes", 1), ("toothpaste", "Pasta de dentes", 1),
+            ("deodorant", "Desodorante", 1), ("underwear", "Roupas íntimas", days + 1),
+            ("socks", "Meias", days), ("shirts", "Camisetas", days),
+            ("pants", "Calça", 2), ("shorts", "Short", 2), ("pajamas", "Pijama", 1)
+        ]
+        let extras: [Suggestion] = trip.type == .work
+            ? [("laptop", "Notebook", 1), ("laptopCharger", "Carregador do notebook", 1)]
+            : [("sunscreen", "Protetor solar", 1), ("flipFlops", "Chinelo", 1)]
 
-        return essential.map {
+        func makeItem(_ entry: Suggestion, essential: Bool) -> ChecklistItem {
             ChecklistItem(
-                name: $0.0,
-                quantity: $0.1,
-                isEssential: true,
-                luggageID: firstBag,
-                unitLiters: CalculateLuggageOccupationUseCase.defaultUnitLiters(forItemNamed: $0.0)
-            )
-        } + extras.map {
-            ChecklistItem(
-                name: $0.0,
-                quantity: $0.1,
-                isEssential: false,
-                luggageID: lastBag,
-                unitLiters: CalculateLuggageOccupationUseCase.defaultUnitLiters(forItemNamed: $0.0)
+                catalogID: entry.key,
+                name: entry.name,
+                quantity: entry.quantity,
+                isEssential: essential,
+                luggageID: essential ? firstBag : lastBag,
+                unitLiters: CalculateLuggageOccupationUseCase.defaultUnitLiters(forItemNamed: entry.name)
             )
         }
+
+        return essential.map { makeItem($0, essential: true) }
+            + extras.map { makeItem($0, essential: false) }
     }
 }
-

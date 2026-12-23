@@ -43,6 +43,7 @@ struct CreateItemUseCase: CreateItemInputBoundary {
             isChecked: false,
             isReturn: request.isReturn,
             isCustom: request.isCustom,
+            catalogID: request.catalogID,
             luggageID: request.luggageID,
             tripID: request.tripID
         )
