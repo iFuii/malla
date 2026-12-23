@@ -95,9 +95,7 @@ struct AppViewFactory {
             updateTrip: updateTrip,
             getLuggage: getLuggage,
             getCities: getCities,
-            createTripItem: createTripItem,
-            getTripItems: getTripItems,
-            deleteTripItem: deleteTripItem
+            createTripItem: createTripItem
         )
     }
 

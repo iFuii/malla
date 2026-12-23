@@ -269,47 +269,27 @@ struct PlanTripViewModelFlowTests {
         #expect(sut.viewModel.errorMessage == "Não foi possível gerar os itens da lista. Tente novamente.")
     }
 
-    @Test("It should regenerate default items on edit while preserving user-added custom items and other trips' items")
-    func editTripRegeneratesDefaultItemsAndKeepsCustomItems() async throws {
+    @Test("Only changes to checklist inputs request reconciliation", arguments: ["dates", "duration", "type", "bags"])
+    func editReconcilesOnlyWhenNeeded(change: String) async throws {
         let bag = Fixture.luggage()
-        let existing = Fixture.trip(duration: 2, luggageIDs: [bag.id])
-        let otherTripID = UUID()
-        let oldShirt = Items(name: "Camisetas", quantity: 2, size: 1.5, isEssencial: true, isCustom: false, luggageID: bag.id, tripID: existing.id)
-        let customItem = Items(name: "Remédio", quantity: 1, size: nil, isEssencial: true, isCustom: true, luggageID: bag.id, tripID: existing.id)
-        let otherTripShirt = Items(name: "Camisetas", quantity: 7, size: 1.5, isEssencial: true, isCustom: false, luggageID: bag.id, tripID: otherTripID)
+        let extra = Fixture.luggage()
+        let trip = Fixture.trip(luggageIDs: [bag.id])
+        let sut = makeSUT(tripID: trip.id, trips: [trip], luggage: [bag, extra])
+        await sut.viewModel.load()
+        switch change {
+        case "dates":
+            sut.viewModel.startDate = Calendar.current.date(byAdding: .day, value: 1, to: trip.date)
+            sut.viewModel.endDate = Calendar.current.date(byAdding: .day, value: trip.duration, to: trip.date)
+        case "duration":
+            sut.viewModel.endDate = Calendar.current.date(byAdding: .day, value: 4, to: trip.date)
+        case "type": sut.viewModel.type = .work
+        default: sut.viewModel.setSelectedLuggageIDs([bag.id, extra.id])
+        }
 
-        let create = SpyCreateTripUseCase()
-        let update = SpyUpdateTripUseCase()
-        let getTripItems = SpyGetTripItemsUseCase(items: [oldShirt, customItem, otherTripShirt])
-        let createTripItem = SpyCreateTripItemUseCase(source: getTripItems)
-        let deleteTripItem = SpyDeleteTripItemUseCase(source: getTripItems)
-
-        let viewModel = PlanTripViewModel(
-            tripID: existing.id,
-            getTrips: SpyGetTripUseCase(trips: [existing]),
-            createTrip: create,
-            updateTrip: update,
-            getLuggage: SpyGetLuggageUseCase(luggage: [bag]),
-            getCities: SpyGetCitiesUseCase(),
-            createTripItem: createTripItem,
-            getTripItems: getTripItems,
-            deleteTripItem: deleteTripItem
-        )
-
-        await viewModel.load()
-        viewModel.endDate = Calendar.current.date(byAdding: .day, value: 4, to: existing.date) // 5 days
-
-        let updated = try #require(await viewModel.generateList())
-
-        #expect(updated.duration == 5)
-        #expect(deleteTripItem.calls.count == 1)
-        #expect(deleteTripItem.calls.first?.itemIDs == [oldShirt.id])
-        #expect(deleteTripItem.calls.first?.tripID == existing.id)
-        #expect(createTripItem.requests.allSatisfy { $0.tripID == existing.id })
-        #expect(createTripItem.requests.first(where: { $0.name == "Camisetas" })?.quantity == 5)
-        #expect(createTripItem.requests.first(where: { $0.name == "Roupas íntimas" })?.quantity == 6)
-        #expect(getTripItems.items.contains(where: { $0.id == otherTripShirt.id }))
-        #expect(getTripItems.items.contains(where: { $0.id == customItem.id }))
+        let saved = try #require(await sut.viewModel.generateList())
+        #expect(saved.id == trip.id)
+        #expect(sut.update.checklistReconciliations == [change != "dates"])
+        #expect(sut.createTripItem.requests.isEmpty)
     }
 
     @Test("End-to-end SwiftData flow generates default items, allows adding essential and non-essential items, and updates progress")
@@ -366,9 +346,7 @@ struct PlanTripViewModelFlowTests {
             updateTrip: updateTripUseCase,
             getLuggage: getLuggageUseCase,
             getCities: SpyGetCitiesUseCase(),
-            createTripItem: createItemUseCase,
-            getTripItems: getTripItemsUseCase,
-            deleteTripItem: deleteTripItemUseCase
+            createTripItem: createItemUseCase
         )
         await planVM.load()
         planVM.originUF = .sp
@@ -477,9 +455,7 @@ struct PlanTripViewModelFlowTests {
                 updateTrip: updateTripUseCase,
                 getLuggage: getLuggageUseCase,
                 getCities: SpyGetCitiesUseCase(),
-                createTripItem: createItemUseCase,
-                getTripItems: getTripItemsUseCase,
-                deleteTripItem: deleteTripItemUseCase
+                createTripItem: createItemUseCase
             )
         }
 

@@ -36,6 +36,33 @@ struct ChecklistCompletionIntegrationTests {
         return (container, trip.id, bagID)
     }
 
+    /// Both lists contain the same product, but only the return copy should be editable.
+    private struct LegacyChecklist {
+        let container: ModelContainer
+        let tripID: UUID
+        let bagID: UUID
+        let outbound: Items
+        let returning: Items
+    }
+
+    private func makeLegacyChecklist() throws -> LegacyChecklist {
+        let (_, container) = try mock.makeSUT()
+        let trip = try mock.seedTrip(in: container)
+        let bagID = try mock.seedRegisteredLuggage(in: container)
+        trip.luggage = [bagID]
+        let bag = TripLuggageModel(id: bagID, name: "Mala", litersTotal: .m, trip: trip, itens: [])
+        container.mainContext.insert(bag)
+        try container.mainContext.save()
+        let outbound = try mock.seedItem(in: container, luggageID: bagID, name: "Camisetas", quantity: 5)
+        let returning = try mock.seedItem(
+            in: container, luggageID: bagID, name: "Camisetas", quantity: 2, isChecked: true, isReturn: true
+        )
+        try #require(trip.usesLegacyReturnItems == nil)
+        return LegacyChecklist(
+            container: container, tripID: trip.id, bagID: bagID, outbound: outbound, returning: returning
+        )
+    }
+
     /// Recreates the data access layer so a cached view model cannot satisfy a persistence check.
     private func load(_ tripID: UUID, in container: ModelContainer) async throws -> ChecklistViewModel {
         let dependencies = AppDependencies(
@@ -213,30 +240,111 @@ struct ChecklistCompletionIntegrationTests {
 
     @Test("Removing the last legacy return item keeps the checklist empty without deleting outbound data")
     func emptyLegacyChecklistStaysEmpty() async throws {
-        let (_, container) = try mock.makeSUT()
-        let trip = try mock.seedTrip(in: container)
-        let bagID = try mock.seedRegisteredLuggage(in: container)
-        trip.luggage = [bagID]
-        let bag = TripLuggageModel(id: bagID, name: "Mala", litersTotal: .m, trip: trip, itens: [])
-        container.mainContext.insert(bag)
-        try container.mainContext.save()
-        let outbound = try mock.seedItem(in: container, luggageID: bagID, name: "Camisetas", quantity: 5)
-        let returning = try mock.seedItem(
-            in: container, luggageID: bagID, name: "Camisetas", quantity: 2, isChecked: true, isReturn: true
-        )
-        try #require(trip.usesLegacyReturnItems == nil)
-
-        let loaded = try await load(trip.id, in: container)
-        try #require(loaded.activeItems == [returning])
-        await loaded.remove(returning.id)
+        let legacy = try makeLegacyChecklist()
+        let loaded = try await load(legacy.tripID, in: legacy.container)
+        try #require(loaded.activeItems == [legacy.returning])
+        await loaded.remove(legacy.returning.id)
         try #require(loaded.errorMessage == nil)
         #expect(loaded.activeItems.isEmpty)
 
-        let reloaded = try await load(trip.id, in: container)
+        let reloaded = try await load(legacy.tripID, in: legacy.container)
         #expect(reloaded.activeItems.isEmpty)
         #expect(!reloaded.isChecklistCompleted)
-        let stored = try ModelContext(container).fetch(FetchDescriptor<TripItemModel>())
-        #expect(stored.map(TripItemMapper.toEntity) == [outbound])
+        let stored = try ModelContext(legacy.container).fetch(FetchDescriptor<TripItemModel>())
+        #expect(stored.map(TripItemMapper.toEntity) == [legacy.outbound])
+    }
+
+    @Test("Creating a custom item before the first read uses the legacy return list")
+    func createBeforeFirstLegacyRead() async throws {
+        let legacy = try makeLegacyChecklist()
+        let repository = SwiftDataTripItemsRepository(modelContainer: legacy.container)
+        let request = CreateItemRequest(
+            name: "Passaporte", isCustom: true, luggageID: legacy.bagID, tripID: legacy.tripID
+        )
+        _ = try await CreateItemUseCase(repository: repository).execute(request)
+
+        let loaded = try await load(legacy.tripID, in: legacy.container)
+        #expect(loaded.activeItems.count == 2)
+        #expect(loaded.activeItems.contains(legacy.returning))
+        let added = try #require(loaded.activeItems.first { $0.id == request.id })
+        #expect(added.isReturn)
+        #expect(added.isCustom)
+        #expect(added.tripID == legacy.tripID)
+        #expect(added.luggageID == legacy.bagID)
+    }
+
+    @Test("Adding to an emptied legacy checklist reopens it without restoring outbound items")
+    func addAfterRemovingLastReturnItem() async throws {
+        let legacy = try makeLegacyChecklist()
+        let original = try await load(legacy.tripID, in: legacy.container)
+        await original.remove(legacy.returning.id)
+        try #require(original.errorMessage == nil)
+        try #require(original.activeItems.isEmpty)
+        try await complete(original)
+
+        let empty = try await load(legacy.tripID, in: legacy.container)
+        try #require(empty.activeItems.isEmpty)
+        try #require(empty.trip?.isChecklistManuallyCompleted == true)
+        let saved = await empty.addItem(name: "Passaporte", essential: true, quantity: 2)
+        try #require(saved)
+        let added = try #require(empty.activeItems.first { $0.name == "Passaporte" })
+
+        let reloaded = try await load(legacy.tripID, in: legacy.container)
+        #expect(reloaded.activeItems == [added])
+        #expect(added.isReturn)
+        #expect(added.isEssencial)
+        #expect(added.quantity == 2)
+        #expect(!added.isChecked)
+        #expect(reloaded.trip?.isChecklistManuallyCompleted == false)
+        #expect(!reloaded.isChecklistCompleted)
+        let stored = try ModelContext(legacy.container).fetch(FetchDescriptor<TripItemModel>())
+        #expect(stored.filter { !$0.isReturn }.map(TripItemMapper.toEntity) == [legacy.outbound])
+    }
+
+    @Test("Changing quantity and check state edits only the legacy return copy")
+    func editLegacyReturnItem() async throws {
+        let legacy = try makeLegacyChecklist()
+        let loaded = try await load(legacy.tripID, in: legacy.container)
+        let item = try #require(loaded.activeItems.first)
+        try #require(item == legacy.returning)
+        await loaded.setQuantity(item.id, 4)
+        try #require(loaded.errorMessage == nil)
+        await loaded.toggle(item)
+        try #require(loaded.errorMessage == nil)
+
+        let reloaded = try await load(legacy.tripID, in: legacy.container)
+        var expected = legacy.returning
+        expected.quantity = 4
+        expected.isQuantityEdited = true
+        expected.isChecked = false
+        #expect(reloaded.activeItems == [expected])
+        let stored = try ModelContext(legacy.container).fetch(FetchDescriptor<TripItemModel>())
+        #expect(stored.filter { !$0.isReturn }.map(TripItemMapper.toEntity) == [legacy.outbound])
+    }
+
+    @Test("Replanning preserves a legacy return list even when empty", arguments: [false, true])
+    func replanLegacyReturnList(empty: Bool) async throws {
+        let legacy = try makeLegacyChecklist()
+        let repository = SwiftDataTripRepository(modelContainer: legacy.container)
+        if empty {
+            let loaded = try await load(legacy.tripID, in: legacy.container)
+            await loaded.remove(legacy.returning.id)
+            try #require(loaded.activeItems.isEmpty)
+        }
+        let replacement = try mock.seedRegisteredLuggage(in: legacy.container, name: "Outra mala")
+        let trips = try await repository.get()
+        var edited = try #require(trips.first)
+        edited.type = .work
+        edited.duration = 9
+        edited.luggageIDs = [replacement]
+        _ = try await repository.update(edited, reconcilingChecklist: true)
+
+        let reloaded = try await load(legacy.tripID, in: legacy.container)
+        var expected = legacy.returning
+        expected.luggageID = replacement
+        #expect(reloaded.activeItems == (empty ? [] : [expected]))
+        let rows = try ModelContext(legacy.container).fetch(FetchDescriptor<TripItemModel>())
+        #expect(rows.filter { !$0.isReturn }.map(TripItemMapper.toEntity) == [legacy.outbound])
     }
 
     @Test("A stored nil completion flag is read as false")
