@@ -317,6 +317,7 @@ final class TripItemListViewModel {
             try await updateQuantityUseCase.execute(id: id, quantity: quantity)
             if let index = items?.firstIndex(where: { $0.id == id }) {
                 items?[index].quantity = quantity
+                items?[index].isQuantityEdited = true
             }
             return true
         } catch {

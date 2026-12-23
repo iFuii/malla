@@ -60,6 +60,7 @@ final class MockTripItemsRepository: TripItemsRepository, @unchecked Sendable {
 
         guard let index = stored.firstIndex(where: { $0.id == id }) else { return }
         stored[index].quantity = quantity
+        stored[index].isQuantityEdited = true
     }
 
     func updateChecked(id: UUID, isChecked: Bool) async throws {

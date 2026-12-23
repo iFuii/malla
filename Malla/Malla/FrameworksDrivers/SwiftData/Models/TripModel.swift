@@ -46,6 +46,8 @@ final class TripModel {
     /// Identifies which legacy checklist supplies the unified checklist.
     /// A nil value indicates that the legacy source has not been resolved yet.
     var usesLegacyReturnItems: Bool? = nil
+    /// Catalog suggestions removed by the user, including extras from previous trip types.
+    var excludedChecklistIDs: [String]? = nil
 
     init(
         id: UUID,

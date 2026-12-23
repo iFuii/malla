@@ -356,6 +356,7 @@ final class ChecklistViewModel {
         ) else { return }
 
         activeItems[index].quantity = value
+        activeItems[index].isQuantityEdited = true
     }
 
     // MARK: Trip luggage actions
