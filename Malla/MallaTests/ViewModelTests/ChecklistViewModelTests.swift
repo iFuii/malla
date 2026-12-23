@@ -73,6 +73,33 @@ struct ChecklistViewModelTests {
         )
     }
     
+    @Test("Editing details uses the displayed trip and updates the checklist only after saving")
+    func saveTripInformation() async throws {
+        let sut = await makeLoadedSUT()
+        let original = try #require(sut.viewModel.trip)
+        let get = SpyGetTripUseCase()
+        let editor = PlanTripViewModel(tripID: original.id, getTrips: get,
+                                       createTrip: SpyCreateTripUseCase(), updateTrip: sut.update,
+                                       getLuggage: sut.luggage, getCities: SpyGetCitiesUseCase())
+        sut.viewModel.beginEditing()
+        editor.prepareForDetails(original, luggage: sut.viewModel.luggage)
+        editor.isRoundTrip = false
+        editor.type = .work
+        editor.setSelectedLuggageIDs([sut.second.id])
+        #expect(get.callCount == 0)
+        #expect(sut.viewModel.trip == original)
+        #expect(sut.update.updatedTrips.isEmpty)
+
+        await sut.viewModel.stageBags(editor.selectedLuggageIDs, available: editor.availableLuggage)
+        let saved = try #require(await editor.generateList(checklistEdits: sut.viewModel.pendingEdits))
+        await sut.viewModel.applySavedPlan(saved, luggage: editor.availableLuggage)
+        #expect(sut.update.checklistReconciliations == [true])
+        #expect(sut.viewModel.trip?.isRoundTrip == false)
+        #expect(sut.viewModel.trip?.type == .work)
+        #expect(sut.viewModel.selectedLuggageID == sut.second.id)
+        #expect(sut.viewModel.items.map(\.id) == [sut.sunscreen.id])
+    }
+
     // MARK: Manual checklist completion
     
     @Test("Partial progress can be reset from another bag, and a failed reset preserves all marks")
@@ -393,6 +420,26 @@ struct ChecklistViewModelTests {
         sut.viewModel.selectedLuggageID = sut.first.id
         await sut.viewModel.remove(sut.shirts.id)
         #expect(sut.viewModel.hasEssentialItems == false)
+    }
+
+    @Test("Empty sections reflect manual items and discarded edits in the selected bag")
+    func emptySectionsDuringEditing() async {
+        let sut = await makeLoadedSUT()
+        let model = sut.viewModel
+        model.beginEditing()
+        await model.remove(sut.shirts.id)
+        #expect(model.items.isEmpty)
+
+        #expect(model.stageItem(name: "Passaporte", essential: true, quantity: 1))
+        #expect(model.hasEssentialItems)
+        #expect(model.items(essential: false).isEmpty)
+
+        #expect(model.stageItem(name: "Livro", essential: false, quantity: 1))
+        #expect(model.items(essential: false).map(\.name) == ["Livro"])
+
+        model.cancelEditing()
+        #expect(model.items.map(\.id) == [sut.shirts.id])
+        #expect(model.items(essential: false).isEmpty)
     }
 
     @Test("It should remove an item")

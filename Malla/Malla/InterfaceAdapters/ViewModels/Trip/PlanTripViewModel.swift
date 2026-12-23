@@ -70,6 +70,7 @@ final class PlanTripViewModel {
 
     private(set) var availableLuggage: [Luggage] = []
     private(set) var errorMessage: String?
+    private var hasAttemptedGeneration = false
     private(set) var state: ScreenLoadState
     
     static let ufOptions: [UFModel] = UFModel.allCases
@@ -137,12 +138,31 @@ final class PlanTripViewModel {
     
     // MARK: Carregamento
     
-    /// Loads the trip being edited (when ``tripID`` is present), fetches cities, and loads luggages.
+    /// Starts a draft from the saved details without reloading or persisting the trip.
+    func prepareForDetails(_ trip: Trip, luggage: [Luggage]) {
+        guard tripID == trip.id else { return }
+        fill(from: trip)
+        availableLuggage = luggage
+        didLoadLuggage = true
+        state = .ready
+    }
+
+    private var didStartLoadingCities = false
+
+    /// The shared editor outlives its tab. Reloading the form would overwrite its draft.
+    func loadEditorCities() async {
+        guard !didStartLoadingCities else { return }
+        didStartLoadingCities = true
+        async let origin: Void = fetchOriginCities()
+        async let destination: Void = fetchDestinationCities()
+        _ = await (origin, destination)
+    }
+
+    /// Loads a standalone planning form.
     func load() async {
         if let tripID, existing == nil {
             do {
-                let trips = try await getTrips.getTrip()
-                guard let found = trips.first(where: { $0.id == tripID }) else {
+                guard let found = try await getTrips.getTrip().first(where: { $0.id == tripID }) else {
                     state = .notFound
                     return
                 }
@@ -153,14 +173,12 @@ final class PlanTripViewModel {
                 state = .notFound
                 return
             }
-            async let loadOrigin: Void = fetchOriginCities()
-            async let loadDestination: Void = fetchDestinationCities()
-            _ = await (loadOrigin, loadDestination)
+            await loadEditorCities()
         }
         await loadLuggage()
         state = .ready
     }
-    
+
     /// Reloads available registered luggages and preserves valid selections.
     func loadLuggage() async {
         let previousIDs = Set(availableLuggage.map(\.id))
@@ -423,21 +441,37 @@ final class PlanTripViewModel {
         selectedLuggageIDs.compactMap { id in availableLuggage.first { $0.id == id } }
     }
     
-    /// Bags shown on the plan screen: selected ones first, then the rest, capped at 3.
+    /// Keeps the first three bags in their original order as selection changes.
     var visibleLuggage: [Luggage] {
-        let selected = availableLuggage.filter { selectedLuggageIDs.contains($0.id) }
-        let rest = availableLuggage.filter { !selectedLuggageIDs.contains($0.id) }
-        return Array((selected + rest).prefix(3))
+        Array(availableLuggage.prefix(3))
     }
     
-    /// Whether all required trip fields and at least one luggage are filled in.
-    var isValid: Bool {
-        !destination.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        && originUF != nil
-        && destinationUF != nil
-        && startDate != nil
-        && type != nil
-        && !selectedBags.isEmpty
+    /// Fields that can prevent checklist generation, in form order.
+    enum RequiredField: Hashable {
+        case originState, destinationState, destinationCity, startDate, purpose, luggage
+    }
+
+    /// Keeps the form hints and the save guard in sync. A start date alone is a one-day trip.
+    var missingFields: [RequiredField] {
+        var missing: [RequiredField] = []
+        if originUF == nil { missing.append(.originState) }
+        if destinationUF == nil { missing.append(.destinationState) }
+        if destination.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            missing.append(.destinationCity)
+        }
+        if startDate == nil { missing.append(.startDate) }
+        if type == nil { missing.append(.purpose) }
+        if selectedBags.isEmpty { missing.append(.luggage) }
+        return missing
+    }
+
+    var isValid: Bool { missingFields.isEmpty }
+
+    /// Show actionable errors only after submission. The destination city picker
+    /// becomes available once its state has been selected.
+    var visibleValidationErrors: [RequiredField] {
+        guard hasAttemptedGeneration else { return [] }
+        return missingFields.filter { $0 != .destinationCity || destinationUF != nil }
     }
     
     /// Estimated luggage capacity assessment for the current duration, trip type, and bags.
@@ -464,11 +498,17 @@ final class PlanTripViewModel {
     
     // MARK: Lembretes
     
+    /// An unfinished reminder must be named or removed before another can be added.
+    var canAddReminder: Bool {
+        reminders.allSatisfy { !Self.sanitizeReminderName($0.title).isEmpty }
+    }
+
     /// Appends a new reminder with an empty title and the default lead time.
     ///
-    /// - Returns: The unique identifier of the newly created reminder.
+    /// - Returns: The new identifier, or `nil` if a reminder still needs a name.
     @discardableResult
-    func addReminder() -> UUID {
+    func addReminder() -> UUID? {
+        guard canAddReminder else { return nil }
         remindersEnabled = true
         let id = UUID()
         reminders.append(
@@ -543,9 +583,31 @@ final class PlanTripViewModel {
     
     // MARK: Salvar
     
+    /// The checklist header can preview unsaved information without persisting it.
+    var draftSummary: Trip? {
+        guard var summary = existing else { return nil }
+        summary.destination = destination
+        summary.date = startDate ?? summary.date
+        summary.duration = duration
+        summary.type = type ?? summary.type
+        return summary
+    }
+
+    /// Checklist-only changes must not rewrite unrelated reminders or trip fields.
+    var hasPlanChanges: Bool {
+        guard let previous = existing else { return true }
+        return origin != previous.origin || destination != previous.destination
+            || originUF != previous.ufOrigin || destinationUF != previous.ufDestination
+            || type != previous.type || startDate != previous.date || endDate != previous.endDate
+            || isRoundTrip != previous.isRoundTrip || repeatChoice != TripRepeatChoice(recurrence: previous.recurrence)
+            || remindersEnabled != previous.remindersEnabled || reminders != previous.reminders
+            || selectedLuggageIDs != previous.luggageIDs
+    }
+
     /// Generates defaults once. Edits reconcile the active checklist only when its inputs change.
     /// - Returns: The persisted ``Trip`` on success, or `nil` when validation or persistence fails.
-    func generateList() async -> Trip? {
+    func generateList(checklistEdits: ChecklistEdits? = nil) async -> Trip? {
+        hasAttemptedGeneration = true
         guard isValid, let startDate, let type, let originUF, let destinationUF else { return nil }
         errorMessage = nil
         
@@ -584,7 +646,9 @@ final class PlanTripViewModel {
                 let needsReconciliation = previous.luggageIDs != trip.luggageIDs
                     || previous.duration != trip.duration
                     || previous.type != trip.type
-                let saved = try await updateTrip.updateTrip(trip, reconcilingChecklist: needsReconciliation)
+                let saved = try await updateTrip.updateTrip(
+                    trip, reconcilingChecklist: needsReconciliation, checklistEdits: checklistEdits
+                )
                 existing = saved
                 return saved
             }

@@ -56,7 +56,7 @@ final class SpyUpdateTripUseCase: UpdateTripInputBoundary {
     private(set) var updatedTrips: [Trip] = []
     private(set) var checklistReconciliations: [Bool] = []
 
-    func updateTrip(_ trip: Trip, reconcilingChecklist: Bool) async throws -> Trip {
+    func updateTrip(_ trip: Trip, reconcilingChecklist: Bool, checklistEdits: ChecklistEdits?) async throws -> Trip {
         if let error { throw error }
         updatedTrips.append(trip)
         checklistReconciliations.append(reconcilingChecklist)

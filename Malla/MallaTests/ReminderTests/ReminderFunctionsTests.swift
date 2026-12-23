@@ -401,10 +401,11 @@ struct ReminderFunctionsTests {
     /// - Expected result: Removing an unknown UUID leaves both intact; removing the first leaves
     ///   only the second reminder.
     @Test("PlanTripViewModel should remove only the targeted reminder and ignore unknown ids")
-    func removeReminderDeletesTargetAndIgnoresUnknownID() {
+    func removeReminderDeletesTargetAndIgnoresUnknownID() throws {
         let viewModel = makePlanTripViewModel()
-        let firstID = viewModel.addReminder()
-        let secondID = viewModel.addReminder()
+        let firstID = try #require(viewModel.addReminder())
+        viewModel.updateReminderName(id: firstID, name: "Passaporte")
+        let secondID = try #require(viewModel.addReminder())
 
         viewModel.removeReminder(UUID())
         #expect(viewModel.reminders.map(\.id) == [firstID, secondID])
@@ -427,7 +428,7 @@ struct ReminderFunctionsTests {
 
         let viewModel = makePlanTripViewModel()
         viewModel.startDate = tripStart
-        let id = viewModel.addReminder()
+        let id = try #require(viewModel.addReminder())
 
         viewModel.setReminderOffset(id, .oneDay)
         var reminder = try #require(viewModel.reminders.first)

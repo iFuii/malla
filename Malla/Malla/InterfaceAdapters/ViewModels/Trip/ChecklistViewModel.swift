@@ -109,6 +109,19 @@ final class ChecklistViewModel {
         state = .ready
     }
 
+    /// Updates both detail tabs from the saved plan, including any reconciled items.
+    func applySavedPlan(_ saved: Trip, luggage: [Luggage]) async {
+        guard saved.id == tripID else { return }
+        session = nil
+        trip = saved
+        self.luggage = luggage
+        errorMessage = nil
+        if selectedLuggageID.map({ saved.luggageIDs.contains($0) }) != true {
+            selectedLuggageID = saved.luggageIDs.first
+        }
+        await loadItems()
+    }
+
     /// Reloads the registered luggage and drops from the trip the luggage that no longer exists.
     func loadLuggage() async {
         let fetched: [Luggage]
@@ -389,21 +402,9 @@ final class ChecklistViewModel {
             !current.luggageIDs.contains(candidate) && luggage.contains { $0.id == candidate }
         }
         guard !added.isEmpty else { return }
-        if var draft = session {
-            isSavingChecklist = true
-            defer { isSavingChecklist = false }
-            do {
-                let freshIDs = added.filter { draft.detached[$0] == nil }
-                let fetched = try await getTripItems.getChecklist(luggages: freshIDs, tripID: tripID)
-                draft.additionalItems.append(contentsOf: fetched)
-                let restored = added.flatMap { draft.detached.removeValue(forKey: $0) ?? [] }
-                activeItems = sorted(activeItems + fetched + restored)
-                session = draft
-                trip?.luggageIDs.append(contentsOf: added)
+        if isEditing {
+            if await stageBags(current.luggageIDs + added, available: luggage) {
                 selectedLuggageID = added.first
-                errorMessage = nil
-            } catch {
-                errorMessage = "Não foi possível carregar os itens da bagagem."
             }
             return
         }
@@ -411,6 +412,43 @@ final class ChecklistViewModel {
         if selectedLuggageID == nil { selectedLuggageID = added.first }
         guard await persist(current) else { return }
         await loadItems()
+    }
+
+    /// Shares the bag selection across tabs. Temporarily detached rows stay in the draft
+    /// so removing and reselecting a bag never discards its unsaved changes.
+    @discardableResult
+    func stageBags(_ ids: [UUID], available: [Luggage]) async -> Bool {
+        guard var draft = session, let current = trip, !isSavingChecklist else { return false }
+        isSavingChecklist = true
+        defer { isSavingChecklist = false }
+        do {
+            let added = ids.filter { !current.luggageIDs.contains($0) }
+            let fresh = added.filter { draft.detached[$0] == nil }
+            if !fresh.isEmpty {
+                let rows = try await getTripItems.getChecklist(luggages: fresh, tripID: tripID)
+                draft.additionalItems.append(contentsOf: rows)
+                activeItems.append(contentsOf: rows)
+            }
+            for id in current.luggageIDs where !ids.contains(id) {
+                draft.detached[id] = activeItems.filter { $0.luggageID == id }
+                activeItems.removeAll { $0.luggageID == id }
+            }
+            for id in added {
+                activeItems.append(contentsOf: draft.detached.removeValue(forKey: id) ?? [])
+            }
+            activeItems = sorted(activeItems)
+            session = draft
+            luggage = available
+            trip?.luggageIDs = ids
+            if selectedLuggageID.map({ ids.contains($0) }) != true {
+                selectedLuggageID = ids.first
+            }
+            errorMessage = nil
+            return true
+        } catch {
+            errorMessage = "Não foi possível carregar os itens da bagagem."
+            return false
+        }
     }
 
     /// Removes the selected luggage from the trip.
@@ -421,10 +459,7 @@ final class ChecklistViewModel {
         guard canRemoveBag, let id = selectedLuggageID, var current = trip else { return }
         current.luggageIDs.removeAll { $0 == id }
         if isEditing {
-            session?.detached[id] = items
-            activeItems.removeAll { $0.luggageID == id }
-            trip = current
-            selectedLuggageID = current.luggageIDs.first
+            await stageBags(current.luggageIDs, available: luggage)
             return
         }
         selectedLuggageID = current.luggageIDs.first
@@ -451,18 +486,22 @@ final class ChecklistViewModel {
         errorMessage = nil
     }
 
-    /// A failed save leaves the draft open for retry or cancellation.
-    @discardableResult
-    func saveAndFinishEditing() async -> Bool {
-        guard let draft = session, let current = trip, !isSavingChecklist else { return false }
-        isSavingChecklist = true
-        defer { isSavingChecklist = false }
-        let edits = ChecklistEdits(
+    /// The same manual edits can be saved independently or in a trip update.
+    var pendingEdits: ChecklistEdits? {
+        guard let draft = session, let current = trip else { return nil }
+        return ChecklistEdits(
             tripID: tripID, luggageIDs: current.luggageIDs,
             original: draft.initialItems + draft.additionalItems, edited: activeItems
         )
-        if edits.luggageIDs == draft.trip.luggageIDs, edits.removals.isEmpty,
-           edits.additions.isEmpty, edits.quantities.isEmpty {
+    }
+
+    /// A failed save leaves the draft open for retry or cancellation.
+    @discardableResult
+    func saveAndFinishEditing() async -> Bool {
+        guard let draft = session, let edits = pendingEdits, !isSavingChecklist else { return false }
+        isSavingChecklist = true
+        defer { isSavingChecklist = false }
+        if edits.luggageIDs == draft.trip.luggageIDs, !edits.hasItemChanges {
             session = nil
             activeItems = draft.initialItems
             errorMessage = nil

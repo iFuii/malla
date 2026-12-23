@@ -64,10 +64,14 @@ struct SelectLuggageSheet: View {
                                 Text(bag.name).font(.jakarta(15)).foregroundStyle(MallaTheme.textSecondary).lineLimit(1)
                                 Spacer()
                                 Text(bag.liters.rawValue).font(.jakarta(11)).foregroundStyle(MallaTheme.textSecondary)
+                                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                                    .font(.system(size: 18))
+                                    .foregroundStyle(selected ? MallaTheme.TitleGreen : MallaTheme.textSecondary)
+                                    .accessibilityHidden(true)
                             }
                             .padding(.horizontal, MallaTheme.margin).frame(minHeight: MallaTheme.rowHeight)
                             .background(Capsule().fill(MallaTheme.card))
-                            .overlay(Capsule().stroke(selected ? MallaTheme.secondary : Color.black.opacity(0.08), lineWidth: selected ? 1.5 : 1))
+                            .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(selected ? .isSelected : [])

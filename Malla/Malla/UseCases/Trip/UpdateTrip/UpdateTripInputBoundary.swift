@@ -16,15 +16,16 @@ protocol UpdateTripInputBoundary: Sendable {
     /// - Parameters:
     ///   - trip: Updated trip entity.
     ///   - reconcilingChecklist: Set by the planner when duration, type or bag order changes.
+    ///   - checklistEdits: Pending manual changes to commit with the trip.
     /// - Returns: The persisted ``Trip`` entity.
     @discardableResult
-    func updateTrip(_ trip: Trip, reconcilingChecklist: Bool) async throws -> Trip
+    func updateTrip(_ trip: Trip, reconcilingChecklist: Bool, checklistEdits: ChecklistEdits?) async throws -> Trip
 }
 
 extension UpdateTripInputBoundary {
     /// Checklist actions persist only the trip fields they edited.
     @discardableResult
     func updateTrip(_ trip: Trip) async throws -> Trip {
-        try await updateTrip(trip, reconcilingChecklist: false)
+        try await updateTrip(trip, reconcilingChecklist: false, checklistEdits: nil)
     }
 }

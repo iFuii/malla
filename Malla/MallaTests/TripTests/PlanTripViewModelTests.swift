@@ -36,7 +36,7 @@ struct PlanTripViewModelTests {
     private final class MockUpdateTripUseCase: UpdateTripInputBoundary {
         private(set) var updatedTrips: [Trip] = []
 
-        func updateTrip(_ trip: Trip, reconcilingChecklist: Bool) async throws -> Trip {
+        func updateTrip(_ trip: Trip, reconcilingChecklist: Bool, checklistEdits: ChecklistEdits?) async throws -> Trip {
             updatedTrips.append(trip)
             return trip
         }
@@ -145,7 +145,7 @@ struct PlanTripViewModelTests {
         await fillValidForm(form, luggageID: bag.id)
         #expect(!form.remindersEnabled)
         form.remindersEnabled = true
-        let id = form.addReminder()
+        let id = try #require(form.addReminder())
         form.updateReminderName(id: id, name: "Verificar passaporte")
         form.setReminderOffset(id, .twoDays)
         form.remindersEnabled = false
@@ -166,7 +166,7 @@ struct PlanTripViewModelTests {
     func addReminderStartsWithEmptyTitle() throws {
         let (viewModel, _, _, _) = makeSUT()
 
-        let addedID = viewModel.addReminder()
+        let addedID = try #require(viewModel.addReminder())
 
         #expect(viewModel.reminders.count == 1)
         let added = try #require(viewModel.reminders.first)
@@ -175,30 +175,48 @@ struct PlanTripViewModelTests {
         #expect(added.offset == .oneDay)
     }
 
-    @Test("It should allow adding multiple reminders in sequence even before filling previous names")
-    func addMultipleRemindersInSequenceBeforeFillingNames() {
+    @Test("Adding another reminder requires a nonblank title, even before the field loses focus")
+    func requireReminderNameBeforeAddingAnother() throws {
         let (viewModel, _, _, _) = makeSUT()
 
-        let firstID = viewModel.addReminder()
-        let secondID = viewModel.addReminder()
-        let thirdID = viewModel.addReminder()
+        #expect(viewModel.canAddReminder)
+        let firstID = try #require(viewModel.addReminder())
+        #expect(!viewModel.canAddReminder)
+        #expect(viewModel.addReminder() == nil)
+        viewModel.updateReminderName(id: firstID, name: "  \n\t ")
+        #expect(!viewModel.canAddReminder)
+        #expect(viewModel.addReminder() == nil)
+        #expect(viewModel.reminders.map(\.id) == [firstID])
 
-        #expect(viewModel.reminders.count == 3)
-        #expect(viewModel.reminders.map(\.id) == [firstID, secondID, thirdID])
-        #expect(viewModel.reminders.allSatisfy { $0.title.isEmpty })
+        viewModel.updateReminderName(id: firstID, name: "Passaporte")
+        #expect(viewModel.canAddReminder)
+        let secondID = try #require(viewModel.addReminder())
+        #expect(!viewModel.canAddReminder)
+        viewModel.removeReminder(secondID)
+        #expect(viewModel.canAddReminder)
+    }
 
-        viewModel.updateReminderName(id: secondID, name: "Passaporte")
-        #expect(viewModel.reminders[0].title.isEmpty)
-        #expect(viewModel.reminders[1].title == "Passaporte")
-        #expect(viewModel.reminders[2].title.isEmpty)
+    @Test("Clearing an earlier reminder blocks adding until the name is restored")
+    func clearedReminderBlocksAddition() throws {
+        let (model, _, _, _) = makeSUT()
+        let first = try #require(model.addReminder())
+        model.updateReminderName(id: first, name: "Passaporte")
+        let second = try #require(model.addReminder())
+        model.updateReminderName(id: second, name: "Check-in")
+
+        model.updateReminderName(id: first, name: "")
+        #expect(!model.canAddReminder)
+        #expect(model.addReminder() == nil)
+        model.updateReminderName(id: first, name: "Documentos")
+        #expect(model.canAddReminder)
     }
 
     @Test("It should edit and sanitize the name of a newly added reminder without breaking form validity")
-    func editAndCommitNewReminderName() async {
+    func editAndCommitNewReminderName() async throws {
         let (viewModel, _, _, luggage) = makeSUT()
         await fillValidForm(viewModel, luggageID: luggage.id)
 
-        let id = viewModel.addReminder()
+        let id = try #require(viewModel.addReminder())
         #expect(viewModel.isValid)
 
         viewModel.updateReminderName(id: id, name: "  ")
@@ -217,15 +235,14 @@ struct PlanTripViewModelTests {
         let (viewModel, createTrip, _, luggage) = makeSUT()
         await fillValidForm(viewModel, luggageID: luggage.id)
 
-        let blankID = viewModel.addReminder()
-        let validID = viewModel.addReminder()
-        let noneOffsetID = viewModel.addReminder()
-
-        viewModel.updateReminderName(id: blankID, name: "   \n  ")
+        let validID = try #require(viewModel.addReminder())
         viewModel.updateReminderName(id: validID, name: "  Levar passaporte\n ")
         viewModel.setReminderOffset(validID, .twoDays)
+        let noneOffsetID = try #require(viewModel.addReminder())
         viewModel.updateReminderName(id: noneOffsetID, name: "Sem alerta")
         viewModel.setReminderOffset(noneOffsetID, .none)
+        let blankID = try #require(viewModel.addReminder())
+        viewModel.updateReminderName(id: blankID, name: "   \n  ")
 
         let savedTrip = try #require(await viewModel.generateList())
 
@@ -296,7 +313,7 @@ struct PlanTripViewModelTests {
         startComponents.minute = 40
         let tripStart = try #require(calendar.date(from: startComponents))
 
-        let reminderID = viewModel.addReminder()
+        let reminderID = try #require(viewModel.addReminder())
         viewModel.updateReminderName(id: reminderID, name: "Chegar ao aeroporto")
         viewModel.setReminderOffset(reminderID, .twoDays)
         viewModel.startDate = tripStart

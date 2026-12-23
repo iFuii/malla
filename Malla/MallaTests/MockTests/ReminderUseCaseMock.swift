@@ -54,7 +54,7 @@ final class MockTripRepository: TripRepository {
         trips.removeAll { $0.id == tripID }
     }
     
-    func update(_ trip: Trip, reconcilingChecklist: Bool) async throws -> Trip {
+    func update(_ trip: Trip, reconcilingChecklist: Bool, checklistEdits: ChecklistEdits?) async throws -> Trip {
         if let errorToThrow { throw errorToThrow }
         return trip
     }

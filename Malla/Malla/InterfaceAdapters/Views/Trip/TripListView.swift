@@ -67,7 +67,7 @@ struct TripListView: View {
                     }
                     .buttonStyle(.plain)
                     .plainRow(bottom: MallaTheme.itemSpacing)
-                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                         swipeButtons(for: trip)
                     }
                     .contextMenu {
@@ -111,50 +111,37 @@ struct TripListView: View {
 
     @ViewBuilder
     private func swipeButtons(for trip: Trip) -> some View {
-        Button(role: .destructive) {
-            tripToDelete = trip
-        } label: {
-            Image.swipeIcon("trash", color: UIColor.systemRed)
-        }
-        .tint(.clear)
-
+        // The first action is also triggered by a full swipe.
         Button {
             coordinator.push(.editTrip(trip.id))
         } label: {
             Image.swipeIcon("pencil", color: Self.editIconColor)
         }
         .tint(.clear)
+
+        Button(role: .destructive) {
+            tripToDelete = trip
+        } label: {
+            Image.swipeIcon("trash", color: UIColor.systemRed)
+        }
+        .tint(.clear)
     }
 
     @ViewBuilder
     private func contextMenuButtons(for trip: Trip) -> some View {
-        if trip.isReturnCompleted {
-            Group {
-                Button(role: .destructive) {
-                    tripToDelete = trip
-                } label: {
-                    Label("Excluir", systemImage: "trash")
-                }
+        Group {
+            Button {
+                coordinator.push(.editTrip(trip.id))
+            } label: {
+                Label("Editar", systemImage: "pencil")
             }
-            .tint(nil)
-        } else {
-            Group {
-                
-                Button {
-                    coordinator.push(.editTrip(trip.id))
-                } label: {
-                    Label("Editar", systemImage: "pencil")
-                }
-                
-                Button(role: .destructive) {
-                    tripToDelete = trip
-                } label: {
-                    Label("Excluir", systemImage: "trash")
-                }
+            Button(role: .destructive) {
+                tripToDelete = trip
+            } label: {
+                Label("Excluir", systemImage: "trash")
             }
-            .tint(nil)
         }
-        
+        .tint(nil)
     }
 
     // MARK: Empty State

@@ -47,6 +47,32 @@ struct ReconcileChecklistIntegrationTests {
         return list
     }
 
+    @Test("One confirmation saves manual checklist edits alongside a change in duration")
+    func sharedEdit() async throws {
+        let (_, container) = try mock.makeSUT()
+        let bag = try mock.seedRegisteredLuggage(in: container)
+        let trip = try await createTrip(container, bag: bag)
+        let list = try await load(trip, in: container)
+        let plan = factory(container).makePlanTripViewModel(tripID: trip.id)
+        plan.prepareForDetails(trip, luggage: list.luggage)
+        list.beginEditing()
+        let socks = try #require(list.activeItems.first { $0.catalogID == "socks" })
+        let deodorant = try #require(list.activeItems.first { $0.catalogID == "deodorant" })
+        await list.setQuantity(socks.id, 9)
+        await list.remove(deodorant.id)
+        try #require(list.stageItem(name: "Livro", essential: false, quantity: 1))
+        plan.endDate = Calendar.current.date(byAdding: .day, value: 5, to: trip.date)
+
+        let saved = try #require(await plan.generateList(checklistEdits: list.pendingEdits))
+        await list.applySavedPlan(saved, luggage: plan.availableLuggage)
+        let reloaded = try await load(saved, in: container)
+        #expect(list.activeItems == reloaded.activeItems)
+        #expect(reloaded.trip?.duration == 6)
+        #expect(reloaded.activeItems.first { $0.id == socks.id }?.quantity == 9)
+        #expect(!reloaded.activeItems.contains { $0.catalogID == "deodorant" })
+        #expect(reloaded.activeItems.filter { $0.name == "Livro" }.count == 1)
+    }
+
     @Test("Repeated edits keep checked rows, custom items, overrides and deletions isolated by trip")
     func repeatedEdits() async throws {
         let (_, container) = try mock.makeSUT()

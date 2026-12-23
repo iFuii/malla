@@ -195,10 +195,11 @@ struct AppViewFactory {
         switch route {
         case .createTrip:
             PlanTripView(viewModel: makePlanTripViewModel(tripID: nil))
-        case .editTrip(let id):
-            PlanTripView(viewModel: makePlanTripViewModel(tripID: id))
-        case .tripDetails(let id):
-            TripDetailView(checklistViewModel: makeChecklistViewModel(tripID: id))
+        case .editTrip(let id), .tripDetails(let id):
+            TripDetailView(checklistViewModel: makeChecklistViewModel(tripID: id),
+                           startEditing: route == .editTrip(id)) {
+                makePlanTripViewModel(tripID: id)
+            }
         case .packingDone:
             PackingDoneView()
         case .bagDetails(let id):

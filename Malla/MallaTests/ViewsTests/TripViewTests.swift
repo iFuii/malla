@@ -71,7 +71,11 @@ struct TripViewTests {
             saveEdits: SaveChecklistEditsUseCase(repository: MockTripItemsRepository())
         )
 
-        let host = try HostedView(TripDetailView(checklistViewModel: viewModel))
+        let host = try HostedView(TripDetailView(checklistViewModel: viewModel) {
+            PlanTripViewModel(tripID: trip.id, getTrips: SpyGetTripUseCase(trips: [trip]),
+                              createTrip: SpyCreateTripUseCase(), updateTrip: SpyUpdateTripUseCase(),
+                              getLuggage: SpyGetLuggageUseCase(), getCities: SpyGetCitiesUseCase())
+        })
         defer { host.close() }
 
         let loaded = try await waitUntil { viewModel.state == .ready }

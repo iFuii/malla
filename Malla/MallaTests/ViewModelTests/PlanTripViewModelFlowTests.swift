@@ -57,9 +57,87 @@ struct PlanTripViewModelFlowTests {
 
         #expect(sut.viewModel.state == .ready)
         #expect(sut.viewModel.isEditing == false)
+        #expect(sut.viewModel.missingFields == [
+            .originState, .destinationState, .destinationCity, .startDate, .purpose, .luggage
+        ])
         #expect(sut.viewModel.isValid == false)
         #expect(sut.viewModel.duration == 1)
         #expect(sut.viewModel.assessment == nil)
+    }
+
+    @Test("Missing fields follow the form order and allow one-day trips without an origin city")
+    func requiredFieldsFollowInput() async {
+        let bag = Fixture.luggage()
+        let model = makeSUT(luggage: [bag]).viewModel
+        await model.load()
+        model.originUF = .sp
+        #expect(model.missingFields == [.destinationState, .destinationCity, .startDate, .purpose])
+
+        model.destinationUF = .rj
+        model.destination = "  \n"
+        model.startDate = .now
+        #expect(model.missingFields == [.destinationCity, .purpose])
+        model.destination = "Rio de Janeiro"
+        #expect(model.missingFields == [.purpose])
+        model.type = .freeTime
+        #expect(model.missingFields.isEmpty)
+        #expect(model.isValid)
+        #expect(model.duration == 1)
+
+        model.isRoundTrip = false
+        #expect(model.isValid)
+        model.toggleLuggageSelection(bag.id)
+        #expect(model.missingFields == [.luggage])
+        #expect(!model.isValid)
+        model.toggleLuggageSelection(bag.id)
+        #expect(model.isValid)
+
+        await model.updateDestinationUF(.sp)
+        #expect(model.missingFields == [.destinationCity])
+        #expect(!model.isValid)
+    }
+
+    @Test("Show actionable errors after submission and clear each one as the form is corrected")
+    func validationAfterSubmit() async {
+        let bag = Fixture.luggage()
+        let sut = makeSUT(luggage: [bag])
+        let model = sut.viewModel
+        await model.load()
+        model.toggleLuggageSelection(bag.id)
+        #expect(model.visibleValidationErrors.isEmpty)
+
+        let result = await model.generateList()
+        #expect(result == nil)
+        #expect(sut.create.createdTrips.isEmpty)
+        #expect(sut.createTripItem.requests.isEmpty)
+        #expect(model.visibleValidationErrors == [.originState, .destinationState, .startDate, .purpose, .luggage])
+
+        model.originUF = .sp
+        #expect(model.visibleValidationErrors.first == .destinationState)
+        model.destinationUF = .rj
+        #expect(model.visibleValidationErrors.first == .destinationCity)
+        model.destination = "Rio de Janeiro"
+        #expect(model.visibleValidationErrors == [.startDate, .purpose, .luggage])
+        model.startDate = .now
+        #expect(model.visibleValidationErrors == [.purpose, .luggage])
+        model.type = .freeTime
+        #expect(model.visibleValidationErrors == [.luggage])
+        model.toggleLuggageSelection(bag.id)
+        #expect(model.visibleValidationErrors.isEmpty)
+
+        let saved = await model.generateList()
+        #expect(saved != nil)
+        #expect(sut.create.createdTrips.count == 1)
+    }
+
+    @Test("No registered luggage blocks generation even when the route, dates and purpose are complete")
+    func requiredLuggageWithoutRegisteredBags() async {
+        let sut = makeSUT()
+        await fillForm(sut.viewModel)
+        #expect(sut.viewModel.missingFields == [.luggage])
+        let result = await sut.viewModel.generateList()
+        #expect(result == nil)
+        #expect(sut.create.createdTrips.isEmpty)
     }
 
     @Test("It should be not found when editing a trip that does not exist")
@@ -175,6 +253,25 @@ struct PlanTripViewModelFlowTests {
         await fillForm(sut.viewModel)
 
         #expect(sut.viewModel.assessment?.isInsufficient == isInsufficient)
+    }
+
+    @Test("Selecting or deselecting luggage keeps the first three bags in place")
+    func stableLuggageOrder() async {
+        let bags = (0..<4).map { _ in Fixture.luggage() }
+        let model = makeSUT(luggage: bags).viewModel
+        await model.load()
+        let visibleIDs = bags.prefix(3).map(\.id)
+
+        model.setSelectedLuggageIDs([bags[3].id])
+        #expect(model.visibleLuggage.map(\.id) == visibleIDs)
+
+        model.toggleLuggageSelection(bags[2].id)
+        #expect(model.visibleLuggage.map(\.id) == visibleIDs)
+        #expect(model.selectedLuggageIDs.contains(bags[2].id))
+
+        model.toggleLuggageSelection(bags[2].id)
+        #expect(model.visibleLuggage.map(\.id) == visibleIDs)
+        #expect(model.selectedLuggageIDs == [bags[3].id])
     }
 
     @Test("It should ignore unknown luggage identifiers")
