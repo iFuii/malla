@@ -210,6 +210,14 @@ struct PlanTripView: View {
                         .foregroundStyle(isOn ? Color.white : MallaTheme.primary)
                         .frame(maxWidth: .infinity).frame(minHeight: 44)
                         .background(Capsule().fill(isOn ? MallaTheme.primary : MallaTheme.tertiary))
+                        .overlay {
+                            if isOn {
+                                Capsule()
+                                    .stroke(MallaTheme.secondary, lineWidth: 1.5)
+                                    .padding(-3)
+                                    .allowsHitTesting(false)
+                            }
+                        }
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(isOn ? .isSelected : [])
