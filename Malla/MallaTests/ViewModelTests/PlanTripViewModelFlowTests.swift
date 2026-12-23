@@ -177,6 +177,25 @@ struct PlanTripViewModelFlowTests {
         #expect(sut.viewModel.assessment?.isInsufficient == isInsufficient)
     }
 
+    @Test("Selecting or deselecting luggage keeps the first three bags in place")
+    func stableLuggageOrder() async {
+        let bags = (0..<4).map { _ in Fixture.luggage() }
+        let model = makeSUT(luggage: bags).viewModel
+        await model.load()
+        let visibleIDs = bags.prefix(3).map(\.id)
+
+        model.setSelectedLuggageIDs([bags[3].id])
+        #expect(model.visibleLuggage.map(\.id) == visibleIDs)
+
+        model.toggleLuggageSelection(bags[2].id)
+        #expect(model.visibleLuggage.map(\.id) == visibleIDs)
+        #expect(model.selectedLuggageIDs.contains(bags[2].id))
+
+        model.toggleLuggageSelection(bags[2].id)
+        #expect(model.visibleLuggage.map(\.id) == visibleIDs)
+        #expect(model.selectedLuggageIDs == [bags[3].id])
+    }
+
     @Test("It should ignore unknown luggage identifiers")
     func unknownLuggage() async {
         let bag = Fixture.luggage()

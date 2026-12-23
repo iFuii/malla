@@ -159,16 +159,6 @@ struct PlanTripView: View {
     
     private var bagSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let assessment = viewModel.assessment, assessment.isInsufficient {
-                VStack(alignment: .leading, spacing: 2) {
-                    Label("A mala pode ser pequena demais para esta viagem.", systemImage: "exclamationmark.triangle.fill")
-                        .font(.jakarta(11, weight: .semibold))
-                    Text("Considere escolher uma mala maior para acomodar os itens necessários (estimativa: \(assessment.neededLiters)L, capacidade: \(assessment.capacityLiters)L).")
-                        .font(.jakarta(10))
-                }
-                .foregroundStyle(MallaTheme.danger)
-            }
-            
             if viewModel.availableLuggage.isEmpty {
                 Text("Você ainda não tem uma bagagem cadastrada. Crie uma para usar nesta viagem.")
                     .font(.jakarta(13))
@@ -182,12 +172,21 @@ struct PlanTripView: View {
                     .font(.jakarta(13))
                     .foregroundStyle(MallaTheme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
+                luggageCard
                 if let selectedCountText = selectedLuggageCountText {
                     Text(selectedCountText)
                         .font(.jakarta(13, weight: .semibold))
                         .foregroundStyle(MallaTheme.TitleGreen)
                 }
-                luggageCard
+                if let assessment = viewModel.assessment, assessment.isInsufficient {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Label("A mala pode ser pequena demais para esta viagem.", systemImage: "exclamationmark.triangle.fill")
+                            .font(.jakarta(11, weight: .semibold))
+                        Text("Considere escolher uma mala maior para acomodar os itens necessários (estimativa: \(assessment.neededLiters)L, capacidade: \(assessment.capacityLiters)L).")
+                            .font(.jakarta(10))
+                    }
+                    .foregroundStyle(MallaTheme.danger)
+                }
                 AddRow(title: "Criar nova bagagem") {
                     coordinator.presentSheet(.createBag)
                 }

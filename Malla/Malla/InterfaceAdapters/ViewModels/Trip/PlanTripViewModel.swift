@@ -423,11 +423,9 @@ final class PlanTripViewModel {
         selectedLuggageIDs.compactMap { id in availableLuggage.first { $0.id == id } }
     }
     
-    /// Bags shown on the plan screen: selected ones first, then the rest, capped at 3.
+    /// Keeps the first three bags in their original order as selection changes.
     var visibleLuggage: [Luggage] {
-        let selected = availableLuggage.filter { selectedLuggageIDs.contains($0.id) }
-        let rest = availableLuggage.filter { !selectedLuggageIDs.contains($0.id) }
-        return Array((selected + rest).prefix(3))
+        Array(availableLuggage.prefix(3))
     }
     
     /// Whether all required trip fields and at least one luggage are filled in.
