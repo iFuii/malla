@@ -54,7 +54,7 @@ struct UpdateTripUseCase: UpdateTripInputBoundary {
         guard let notificationScheduler else { return }
 
         let oldIDs = Set(previousTrip?.reminders.map(\.id) ?? [])
-        let activeReminders = updatedTrip.reminders.filter { $0.offset != TripReminderOffset.none }
+        let activeReminders = updatedTrip.activeReminders
         let activeIDs = Set(activeReminders.map(\.id))
         let disabledIDs = updatedTrip.reminders.filter { $0.offset == TripReminderOffset.none }.map(\.id)
         let idsToCancel = Array(oldIDs.subtracting(activeIDs).union(disabledIDs))
@@ -64,7 +64,7 @@ struct UpdateTripUseCase: UpdateTripInputBoundary {
         }
 
         let shouldReschedule = previousTrip == nil
-            || previousTrip?.reminders != updatedTrip.reminders
+            || previousTrip?.activeReminders != activeReminders
             || previousTrip?.destination != updatedTrip.destination
 
         guard shouldReschedule, !activeReminders.isEmpty else { return }

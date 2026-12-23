@@ -24,6 +24,8 @@ final class TripModel {
 
     @Relationship(deleteRule: .cascade, inverse: \ReminderModel.trip)
     var reminders: [ReminderModel]? = []
+    /// Older trips infer this preference from their existing reminders.
+    var remindersEnabled: Bool? = nil
 
     var duration: Int
     var recurrence: RecurrenceModel?

@@ -30,6 +30,8 @@ nonisolated struct Trip: Identifiable, Equatable, Sendable {
     var luggageIDs: [UUID]
     /// Reminders filled in the planning form (saved together with the trip).
     var reminders: [Reminder]
+    /// Pauses all alerts for this trip without deleting individual reminders.
+    var remindersEnabled: Bool
     /// Whether the trip has been completed (the "Concluídas" tab).
     var isReturnCompleted: Bool
     /// Whether the trip has a return leg (`true`) or is outbound only (`false`).
@@ -52,6 +54,7 @@ nonisolated struct Trip: Identifiable, Equatable, Sendable {
         destination: String,
         luggageIDs: [UUID] = [],
         reminders: [Reminder] = [],
+        remindersEnabled: Bool? = nil,
         isReturnCompleted: Bool = false,
         isRoundTrip: Bool = true,
         isChecklistManuallyCompleted: Bool = false
@@ -69,12 +72,18 @@ nonisolated struct Trip: Identifiable, Equatable, Sendable {
         self.destination = destination
         self.luggageIDs = luggageIDs
         self.reminders = reminders
+        self.remindersEnabled = remindersEnabled ?? !reminders.isEmpty
         self.isReturnCompleted = isReturnCompleted
         self.isRoundTrip = isRoundTrip
         self.isChecklistManuallyCompleted = isChecklistManuallyCompleted
     }
 
     // MARK: Trip rules
+
+    /// Only enabled reminders can request notification access or schedule alerts.
+    var activeReminders: [Reminder] {
+        remindersEnabled ? reminders.filter { $0.offset != TripReminderOffset.none } : []
+    }
 
     /// The itinerary selected during planning, independent of checklist progress.
     var way: WayTypeModel { isRoundTrip ? .roundTrip : .goWay }
