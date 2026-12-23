@@ -8,6 +8,35 @@
 //
 
 import SwiftUI
+#if DEBUG
+import SwiftData
+#endif
+
+private enum TripFormSection: Hashable {
+    case route, period, purpose, luggage
+}
+
+private extension PlanTripViewModel.RequiredField {
+    var section: TripFormSection {
+        switch self {
+        case .originState, .destinationState, .destinationCity: .route
+        case .startDate: .period
+        case .purpose: .purpose
+        case .luggage: .luggage
+        }
+    }
+
+    func prompt(hasLuggage: Bool) -> LocalizedStringKey {
+        switch self {
+        case .originState: "Selecione o estado de origem."
+        case .destinationState: "Selecione o estado de destino."
+        case .destinationCity: "Informe a cidade de destino."
+        case .startDate: "Selecione a data de início da viagem."
+        case .purpose: "Escolha o motivo da viagem."
+        case .luggage: hasLuggage ? "Selecione pelo menos uma bagagem." : "Crie uma bagagem para esta viagem."
+        }
+    }
+}
 
 /// Trip creation and editing form backed by ``PlanTripViewModel``.
 ///
@@ -19,6 +48,7 @@ struct PlanTripView: View {
     @State private var viewModel: PlanTripViewModel
     @State private var showingAllLuggage = false
     @Environment(Coordinator.self) private var coordinator
+    @Environment(\.colorScheme) private var colorScheme
     @State private var isGenerating = false
     @State private var pendingFocusReminderID: UUID?
     @FocusState private var focusedReminderID: UUID?
@@ -66,19 +96,27 @@ struct PlanTripView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: MallaTheme.sectionSpacing) {
-                    section("Para onde você vai?") {
+                    section("Para onde você vai?", .route) {
                         RouteCardView(viewModel: viewModel)
+                        validationMessages(for: .route)
                     }
-                    section("Período") {
+                    section("Período", .period) {
                         RangeCalendarView(start: Bindable(viewModel).startDate, end: Bindable(viewModel).endDate)
+                        validationMessages(for: .period)
                         ToggleRow(title: "Ida e volta", isOn: Bindable(viewModel).isRoundTrip, tint: MallaTheme.greenAny)
                         repeatRow
                     }
-                    section("Motivo") { reasonPicker }
-                    section("Bagagem") { bagSection }
+                    section("Motivo", .purpose) {
+                        reasonPicker
+                        validationMessages(for: .purpose)
+                    }
+                    section("Bagagem", .luggage) {
+                        bagSection
+                        validationMessages(for: .luggage)
+                    }
                     reminderSection
                     if let error = viewModel.errorMessage {
-                        Text(error).font(.jakarta(13)).foregroundStyle(MallaTheme.danger)
+                        Text(error).font(.jakarta(13)).foregroundStyle(MallaTheme.warningText(for: colorScheme))
                     }
                 }
                 .padding(.horizontal, MallaTheme.margin)
@@ -115,14 +153,8 @@ struct PlanTripView: View {
             .safeAreaInset(edge: .bottom) {
                 BottomBar {
                     PrimaryButton(isGenerating ? "Gerando lista…" : "Gerar Lista",
-                                  isEnabled: viewModel.isValid && !isGenerating) {
-                        focusedReminderID = nil
-                        Task {
-                            isGenerating = true
-                            defer { isGenerating = false }
-                            guard let trip = await viewModel.generateList() else { return }
-                            coordinator.showTripDetails(trip.id)
-                        }
+                                  isEnabled: !isGenerating) {
+                        submit(using: proxy)
                     }
                 }
             }
@@ -130,10 +162,40 @@ struct PlanTripView: View {
         }
     }
     
-    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+    private func section<Content: View>(
+        _ title: String, _ section: TripFormSection,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionLabel(title)
             content()
+        }
+        .id(section)
+    }
+
+    private func validationMessages(for section: TripFormSection) -> some View {
+        ForEach(viewModel.visibleValidationErrors.filter { $0.section == section }, id: \.self) { field in
+            Label(field.prompt(hasLuggage: !viewModel.availableLuggage.isEmpty), systemImage: "exclamationmark.circle")
+                .font(.jakarta(12))
+                .foregroundStyle(MallaTheme.warningText(for: colorScheme))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// Scroll only on submission so resolving an error never moves the form to the next one.
+    private func submit(using proxy: ScrollViewProxy) {
+        guard !isGenerating else { return }
+        focusedReminderID = nil
+        isGenerating = true
+        Task {
+            defer { isGenerating = false }
+            if let trip = await viewModel.generateList() {
+                coordinator.showTripDetails(trip.id)
+            } else if let first = viewModel.visibleValidationErrors.first {
+                withAnimation(.easeInOut(duration: 0.25)) {
+                    proxy.scrollTo(first.section, anchor: .top)
+                }
+            }
         }
     }
     
@@ -678,3 +740,27 @@ private struct UFPickerSheet: View {
         text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "pt_BR"))
     }
 }
+
+#if DEBUG
+#Preview("Planejar viagem • Validação") {
+    @Previewable @State var coordinator = Coordinator()
+    @Previewable @State var container = try? ModelContainer(
+        for: TripModel.self, TripItemModel.self, TripLuggageModel.self, LuggageModel.self, ReminderModel.self,
+        configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+    )
+
+    if let container {
+        let factory = AppViewFactory(dependencies: .live(modelContainer: container))
+        NavigationStack(path: $coordinator.tripPath) {
+            PlanTripView(viewModel: factory.makePlanTripViewModel(tripID: nil))
+                .navigationDestination(for: AppRoute.self) { factory.makeView(for: $0) }
+        }
+        .sheet(item: $coordinator.sheet) { route in
+            NavigationStack { factory.makeSheetView(for: route) }
+        }
+        .environment(coordinator)
+    } else {
+        Text("Não foi possível preparar a prévia da viagem.")
+    }
+}
+#endif

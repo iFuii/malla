@@ -70,6 +70,7 @@ final class PlanTripViewModel {
 
     private(set) var availableLuggage: [Luggage] = []
     private(set) var errorMessage: String?
+    private var hasAttemptedGeneration = false
     private(set) var state: ScreenLoadState
     
     static let ufOptions: [UFModel] = UFModel.allCases
@@ -428,14 +429,32 @@ final class PlanTripViewModel {
         Array(availableLuggage.prefix(3))
     }
     
-    /// Whether all required trip fields and at least one luggage are filled in.
-    var isValid: Bool {
-        !destination.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        && originUF != nil
-        && destinationUF != nil
-        && startDate != nil
-        && type != nil
-        && !selectedBags.isEmpty
+    /// Fields that can prevent checklist generation, in form order.
+    enum RequiredField: Hashable {
+        case originState, destinationState, destinationCity, startDate, purpose, luggage
+    }
+
+    /// Keeps the form hints and the save guard in sync. A start date alone is a one-day trip.
+    var missingFields: [RequiredField] {
+        var missing: [RequiredField] = []
+        if originUF == nil { missing.append(.originState) }
+        if destinationUF == nil { missing.append(.destinationState) }
+        if destination.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            missing.append(.destinationCity)
+        }
+        if startDate == nil { missing.append(.startDate) }
+        if type == nil { missing.append(.purpose) }
+        if selectedBags.isEmpty { missing.append(.luggage) }
+        return missing
+    }
+
+    var isValid: Bool { missingFields.isEmpty }
+
+    /// Show actionable errors only after submission. The destination city picker
+    /// becomes available once its state has been selected.
+    var visibleValidationErrors: [RequiredField] {
+        guard hasAttemptedGeneration else { return [] }
+        return missingFields.filter { $0 != .destinationCity || destinationUF != nil }
     }
     
     /// Estimated luggage capacity assessment for the current duration, trip type, and bags.
@@ -544,6 +563,7 @@ final class PlanTripViewModel {
     /// Generates defaults once. Edits reconcile the active checklist only when its inputs change.
     /// - Returns: The persisted ``Trip`` on success, or `nil` when validation or persistence fails.
     func generateList() async -> Trip? {
+        hasAttemptedGeneration = true
         guard isValid, let startDate, let type, let originUF, let destinationUF else { return nil }
         errorMessage = nil
         
