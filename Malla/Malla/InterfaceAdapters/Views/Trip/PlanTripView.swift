@@ -421,16 +421,15 @@ struct PlanTripView: View {
             .accessibilityLabel("Nome do lembrete")
             .accessibilityValue(reminder.title.isEmpty ? "vazio" : reminder.title)
 
-            if focusedReminderID == reminder.id {
-                reminderOffsetMenu(reminder)
-            }
+            reminderOffsetMenu(reminder)
+                .layoutPriority(1)
         }
         .padding(.horizontal, MallaTheme.margin)
         .frame(minHeight: MallaTheme.rowHeight)
         .background(Capsule().fill(MallaTheme.card))
     }
 
-    /// Keep the full title visible until the user starts editing a reminder.
+    /// Keep the menu mounted when opening it dismisses the text field's keyboard.
     private func reminderOffsetMenu(_ reminder: Reminder) -> some View {
         Menu {
             Picker("Alerta", selection: Binding(
