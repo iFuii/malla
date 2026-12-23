@@ -141,6 +141,8 @@ final class SpyGetTripItemsUseCase: GetTripItemInputBoundary {
     var items: [Items]
     var error: (any Error)?
     private(set) var calls: [(luggages: [UUID], tripID: UUID?, isReturn: Bool)] = []
+    private(set) var checklistCalls: [(luggages: [UUID], tripID: UUID)] = []
+    var legacyReturnTripIDs: Set<UUID> = []
 
     init(items: [Items] = []) {
         self.items = items
@@ -148,6 +150,19 @@ final class SpyGetTripItemsUseCase: GetTripItemInputBoundary {
 
     func get(luggages: [UUID], tripID: UUID?, isReturn: Bool) async throws -> [Items] {
         calls.append((luggages, tripID, isReturn))
+        return try filteredItems(luggages: luggages, tripID: tripID, isReturn: isReturn)
+    }
+
+    func getChecklist(luggages: [UUID], tripID: UUID) async throws -> [Items] {
+        checklistCalls.append((luggages, tripID))
+        return try filteredItems(
+            luggages: luggages,
+            tripID: tripID,
+            isReturn: legacyReturnTripIDs.contains(tripID)
+        )
+    }
+
+    private func filteredItems(luggages: [UUID], tripID: UUID?, isReturn: Bool) throws -> [Items] {
         if let error { throw error }
         return items.filter { item in
             item.isReturn == isReturn
@@ -257,45 +272,5 @@ final class SpyUpdateTripItemCheckedUseCase: UpdateTripItemCheckedInputBoundary 
         if let index = source?.items.firstIndex(where: { $0.id == id }) {
             source?.items[index].isChecked = isChecked
         }
-    }
-}
-
-/// Test spy for ``CloseOutboundItemsInputBoundary`` cloning outbound items as unchecked return items.
-@MainActor
-final class SpyCloseOutboundItemsUseCase: CloseOutboundItemsInputBoundary {
-    var error: (any Error)?
-    private(set) var calls: [(luggages: [UUID], tripID: UUID?)] = []
-    private let source: SpyGetTripItemsUseCase?
-
-    init(source: SpyGetTripItemsUseCase? = nil) {
-        self.source = source
-    }
-
-    func execute(luggages: [UUID], tripID: UUID?) async throws {
-        calls.append((luggages, tripID))
-        if let error { throw error }
-        guard let source else { return }
-        let scoped = source.items.filter { item in
-            (item.luggageID.map { luggages.contains($0) } ?? false)
-                && item.tripID == tripID
-        }
-        guard !scoped.contains(where: \.isReturn) else { return }
-        let copies = scoped
-            .filter { !$0.isReturn }
-            .map { item in
-                Items(
-                    id: UUID(),
-                    name: item.name,
-                    quantity: item.quantity,
-                    size: item.size,
-                    isEssencial: item.isEssencial,
-                    isChecked: false,
-                    isReturn: true,
-                    isCustom: item.isCustom,
-                    luggageID: item.luggageID,
-                    tripID: item.tripID
-                )
-            }
-        source.items.append(contentsOf: copies)
     }
 }

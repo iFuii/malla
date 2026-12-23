@@ -24,6 +24,11 @@ final class MockTripItemsRepository: TripItemsRepository, @unchecked Sendable {
     private(set) var getItemsCalls: [[UUID]] = []
     private(set) var getItemsByLuggageCalls: [(ids: [UUID], tripID: UUID?, isReturn: Bool)] = []
     var errorToThrow: Error?
+    private(set) var getChecklistCalls: [
+        (ids: [UUID], tripID: UUID)
+    ] = []
+
+    var legacyReturnTripIDs: Set<UUID> = []
 
     func seed(_ items: [Items]) {
         stored.append(contentsOf: items)
@@ -80,6 +85,15 @@ final class MockTripItemsRepository: TripItemsRepository, @unchecked Sendable {
                 && (item.luggageID.map { ids.contains($0) } ?? false)
                 && item.tripID == tripID
         }
+    }
+
+    func getChecklistItems(luggages ids: [UUID], tripID: UUID) async throws -> [Items] {
+        getChecklistCalls.append((ids, tripID))
+        return try await getItems(
+            luggages: ids,
+            tripID: tripID,
+            isReturn: legacyReturnTripIDs.contains(tripID)
+        )
     }
 
     func closeOutbound(luggages ids: [UUID], tripID: UUID?) async throws {

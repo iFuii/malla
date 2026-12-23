@@ -55,6 +55,7 @@ nonisolated enum TripMapper {
             isRoundTrip: entity.isRoundTrip,
             isChecklistManuallyCompleted: entity.isChecklistManuallyCompleted
         )
+        model.usesLegacyReturnItems = false
         model.reminders = entity.reminders.map { ReminderMapper.toModel($0, trip: model) }
         return model
     }

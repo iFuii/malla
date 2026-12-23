@@ -36,7 +36,6 @@ struct AppViewFactory {
     private let deleteTripItem: any DeleteTripItemInputBoundary
     private let updateTripItemQuantity: any UpdateTripItemQuantityInputBoundary
     private let updateTripItemChecked: any UpdateTripItemCheckedInputBoundary
-    private let closeOutboundItems: any CloseOutboundItemsInputBoundary
 
     /// Initializes the view factory and builds reusable stateless use case instances.
     ///
@@ -74,7 +73,6 @@ struct AppViewFactory {
         self.deleteTripItem = DeleteTripItemUseCase(repository: dependencies.tripItemsRepository)
         self.updateTripItemQuantity = UpdateTripItemQuantityUseCase(repository: dependencies.tripItemsRepository)
         self.updateTripItemChecked = UpdateTripItemCheckedUseCase(repository: dependencies.tripItemsRepository)
-        self.closeOutboundItems = CloseOutboundItemsUseCase(repository: dependencies.tripItemsRepository)
     }
 
     // MARK: ViewModels
@@ -115,7 +113,6 @@ struct AppViewFactory {
             deleteTripItem: deleteTripItem,
             updateQuantity: updateTripItemQuantity,
             updateChecked: updateTripItemChecked,
-            closeOutboundItems: closeOutboundItems
         )
     }
 

@@ -84,6 +84,29 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
         return try modelContext.fetch(descriptor)
     }
 
+    private func resolveChecklistSource(for trip: TripModel) throws -> Bool {
+        if let usesLegacyReturnItems = trip.usesLegacyReturnItems {
+            return usesLegacyReturnItems
+        }
+
+        let luggages = try getLuggages(by: trip.luggage ?? [])
+        let hasReturnItems = luggages.contains { luggage in
+            (luggage.items ?? []).contains { item in
+                item.isReturn &&
+                effectiveTripID(of: item) == trip.id
+            }
+        }
+        trip.usesLegacyReturnItems = hasReturnItems
+
+        do {
+            try modelContext.save()
+            return hasReturnItems
+        } catch {
+            modelContext.rollback()
+            throw error
+        }
+    }
+
     // MARK: - Create / update / delete
 
     /// Persists a new item linked to the given luggage identifier and owning trip scope.
@@ -93,23 +116,27 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
     ///   - id: Identifier of an existing ``TripLuggageModel`` or registered ``LuggageModel``.
     func create(_ item: Items, luggage id: UUID) async throws {
         do {
-            let luggage = try resolveOrCreateLuggage(by: id)
             let model = TripItemMapper.toModel(item)
-            let resolvedTripID = item.tripID ?? luggage.trip?.id
 
-            model.tripID = resolvedTripID
+            var trip: TripModel?
+
+            if let tripID = item.tripID {
+                trip = try fetchTrip(by: tripID)
+            }
+
+            if item.isCustom, let trip {
+                model.isReturn = try resolveChecklistSource(for: trip)
+            }
+
+            let luggage = try resolveOrCreateLuggage(by: id)
+            if item.tripID == nil {
+                trip = luggage.trip
+            }
+
+            model.tripID = item.tripID ?? trip?.id
             modelContext.insert(model)
             model.luggage = luggage
-
-            if let resolvedTripID {
-                if luggage.trip?.id == resolvedTripID {
-                    model.trip = luggage.trip
-                } else {
-                    model.trip = try fetchTrip(by: resolvedTripID)
-                }
-            } else {
-                model.trip = nil
-            }
+            model.trip = trip
 
             if !model.isChecked {
                 model.trip?.isChecklistManuallyCompleted = false
@@ -220,6 +247,14 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
                 }
             }
             .map(TripItemMapper.toEntity)
+    }
+
+    func getChecklistItems(luggages ids: [UUID], tripID: UUID) async throws -> [Items] {
+        guard let trip = try fetchTrip(by: tripID) else {
+            throw ItemsUseCaseError.notFound
+        }
+        let isReturn = try resolveChecklistSource(for: trip)
+        return try await getItems(luggages: ids, tripID: tripID, isReturn: isReturn)
     }
 
     // MARK: - Outbound → return

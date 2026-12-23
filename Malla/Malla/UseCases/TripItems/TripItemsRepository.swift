@@ -31,6 +31,10 @@ protocol TripItemsRepository: Sendable {
     /// Items of the given luggages, scoped to `tripID` when provided, from a single leg (outbound or return).
     func getItems(luggages ids: [UUID], tripID: UUID?, isReturn: Bool) async throws -> [Items]
 
+    /// Returns the unified checklist items for the specified trip,
+    /// preserving compatibility with legacy checklists.
+    func getChecklistItems(luggages ids: [UUID], tripID: UUID) async throws -> [Items]
+
     /// Closes the outbound list for `tripID` (when provided) across `luggages`: copies the items
     /// as return items, all unchecked.
     ///

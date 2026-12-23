@@ -78,7 +78,8 @@ struct ChecklistCompletionIntegrationTests {
         #expect(reloaded.isChecklistCompleted)
         #expect(!reloaded.allChecked)
         #expect(!reloaded.isReturnCompleted)
-        #expect(reloaded.returnItems.isEmpty)
+        let stored = try ModelContext(container).fetch(FetchDescriptor<TripItemModel>())
+        #expect(stored.map(\.id) == before.map(\.id))
     }
 
     @Test("Checking an item preserves manual completion while other items remain unchecked")
@@ -208,6 +209,34 @@ struct ChecklistCompletionIntegrationTests {
         #expect(unaffected.trip?.isChecklistManuallyCompleted == true)
         #expect(unaffected.isChecklistCompleted)
         #expect(!unaffected.isReturnCompleted)
+    }
+
+    @Test("Removing the last legacy return item keeps the checklist empty without deleting outbound data")
+    func emptyLegacyChecklistStaysEmpty() async throws {
+        let (_, container) = try mock.makeSUT()
+        let trip = try mock.seedTrip(in: container)
+        let bagID = try mock.seedRegisteredLuggage(in: container)
+        trip.luggage = [bagID]
+        let bag = TripLuggageModel(id: bagID, name: "Mala", litersTotal: .m, trip: trip, itens: [])
+        container.mainContext.insert(bag)
+        try container.mainContext.save()
+        let outbound = try mock.seedItem(in: container, luggageID: bagID, name: "Camisetas", quantity: 5)
+        let returning = try mock.seedItem(
+            in: container, luggageID: bagID, name: "Camisetas", quantity: 2, isChecked: true, isReturn: true
+        )
+        try #require(trip.usesLegacyReturnItems == nil)
+
+        let loaded = try await load(trip.id, in: container)
+        try #require(loaded.activeItems == [returning])
+        await loaded.remove(returning.id)
+        try #require(loaded.errorMessage == nil)
+        #expect(loaded.activeItems.isEmpty)
+
+        let reloaded = try await load(trip.id, in: container)
+        #expect(reloaded.activeItems.isEmpty)
+        #expect(!reloaded.isChecklistCompleted)
+        let stored = try ModelContext(container).fetch(FetchDescriptor<TripItemModel>())
+        #expect(stored.map(TripItemMapper.toEntity) == [outbound])
     }
 
     @Test("A stored nil completion flag is read as false")

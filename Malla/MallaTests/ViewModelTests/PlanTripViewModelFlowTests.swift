@@ -346,7 +346,6 @@ struct PlanTripViewModelFlowTests {
         let deleteTripItemUseCase = DeleteTripItemUseCase(repository: tripItemsRepo)
         let updateQuantityUseCase = UpdateTripItemQuantityUseCase(repository: tripItemsRepo)
         let updateCheckedUseCase = UpdateTripItemCheckedUseCase(repository: tripItemsRepo)
-        let closeOutboundUseCase = CloseOutboundItemsUseCase(repository: tripItemsRepo)
         let getTripsUseCase = GetTripsUseCase(repository: tripRepo)
         let createTripUseCase = CreateTripUseCase(
             reminderRepository: reminderRepo,
@@ -395,8 +394,7 @@ struct PlanTripViewModelFlowTests {
             createTripItem: createItemUseCase,
             deleteTripItem: deleteTripItemUseCase,
             updateQuantity: updateQuantityUseCase,
-            updateChecked: updateCheckedUseCase,
-            closeOutboundItems: closeOutboundUseCase
+            updateChecked: updateCheckedUseCase
         )
         await checklistVM.load()
 
@@ -426,7 +424,7 @@ struct PlanTripViewModelFlowTests {
         #expect(abs(checklistVM.progress - expectedProgress) < 0.0001)
     }
 
-    @Test("Two trips sharing the same registered luggage keep preset, custom, edited, toggled, deleted, and return items 100% isolated")
+    @Test("Trips sharing a registered bag keep their items and manual checklist completion independent")
     func twoTripsSharingSameLuggageAreCompletelyIsolated() async throws {
         let schema = Schema([
             TripModel.self,
@@ -459,7 +457,6 @@ struct PlanTripViewModelFlowTests {
         let deleteTripItemUseCase = DeleteTripItemUseCase(repository: tripItemsRepo)
         let updateQuantityUseCase = UpdateTripItemQuantityUseCase(repository: tripItemsRepo)
         let updateCheckedUseCase = UpdateTripItemCheckedUseCase(repository: tripItemsRepo)
-        let closeOutboundUseCase = CloseOutboundItemsUseCase(repository: tripItemsRepo)
         let getTripsUseCase = GetTripsUseCase(repository: tripRepo)
         let createTripUseCase = CreateTripUseCase(
             reminderRepository: reminderRepo,
@@ -496,8 +493,7 @@ struct PlanTripViewModelFlowTests {
                 createTripItem: createItemUseCase,
                 deleteTripItem: deleteTripItemUseCase,
                 updateQuantity: updateQuantityUseCase,
-                updateChecked: updateCheckedUseCase,
-                closeOutboundItems: closeOutboundUseCase
+                updateChecked: updateCheckedUseCase
             )
         }
 
@@ -564,20 +560,33 @@ struct PlanTripViewModelFlowTests {
         #expect(!reloadedChecklistB.items.contains(where: { $0.name == "Guarda-chuva dobrável" }))
         #expect(reloadedChecklistB.items.count == 15)
 
-        // 5. Verify edits, toggles, deletes, and closeOutbound in Trip A do not leak to Trip B
+        // 5. Verify edits, toggles, deletes, and manual completion in Trip A do not leak to Trip B
         let shirtsA = try #require(checklistA.items.first(where: { $0.name == "Camisetas" }))
         let notebookA = try #require(checklistA.items.first(where: { $0.name == "Notebook" }))
         await checklistA.setQuantity(shirtsA.id, 9)
         await checklistA.toggle(shirtsA)
         await checklistA.remove(notebookA.id)
-        let closedA = await checklistA.closeOutbound()
-        #expect(closedA)
-        #expect(checklistA.isReturnLeg)
+        let completedA = await checklistA.completeChecklist()
+        try #require(completedA)
+
+        let finalChecklistA = makeChecklistVM(tripID: tripA.id)
+        await finalChecklistA.load()
+        #expect(finalChecklistA.errorMessage == nil)
+        #expect(finalChecklistA.trip?.isChecklistManuallyCompleted == true)
+        #expect(finalChecklistA.isChecklistCompleted)
+        #expect(!finalChecklistA.isReturnCompleted)
+        let editedShirts = try #require(finalChecklistA.items.first { $0.id == shirtsA.id })
+        #expect(editedShirts.isChecked)
+        #expect(editedShirts.quantity == 9)
+        #expect(!finalChecklistA.items.contains { $0.id == notebookA.id })
 
         let finalChecklistB = makeChecklistVM(tripID: tripB.id)
         await finalChecklistB.load()
 
-        #expect(finalChecklistB.isReturnLeg == false)
+        #expect(finalChecklistB.errorMessage == nil)
+        #expect(finalChecklistB.trip?.isChecklistManuallyCompleted == false)
+        #expect(!finalChecklistB.isChecklistCompleted)
+        #expect(finalChecklistB.activeItems == reloadedChecklistB.activeItems)
         #expect(finalChecklistB.items.count == 15)
         let shirtsB = try #require(finalChecklistB.items.first(where: { $0.name == "Camisetas" }))
         #expect(shirtsB.quantity == 6)

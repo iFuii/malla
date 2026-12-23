@@ -43,6 +43,9 @@ final class TripModel {
     var isRoundTrip: Bool? = nil
     /// Explicit checklist completion. Older records may have no value.
     var isChecklistManuallyCompleted: Bool? = nil
+    /// Identifies which legacy checklist supplies the unified checklist.
+    /// A nil value indicates that the legacy source has not been resolved yet.
+    var usesLegacyReturnItems: Bool? = nil
 
     init(
         id: UUID,
