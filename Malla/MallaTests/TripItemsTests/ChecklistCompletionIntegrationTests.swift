@@ -210,6 +210,98 @@ struct ChecklistCompletionIntegrationTests {
         #expect(!reopened.isChecklistCompleted)
     }
 
+    // MARK: - Editing
+
+    @Test("Cancel restores the original selection, items, quantities and manual completion")
+    func cancelChecklistEditing() async throws {
+        let (container, tripID, bagID) = try await makeTrip()
+        let extra = try mock.seedRegisteredLuggage(in: container, name: "Mochila")
+        let model = try await load(tripID, in: container)
+        try await complete(model)
+        let initial = model.activeItems
+        let shirts = try #require(initial.first)
+
+        model.beginEditing()
+        await model.setQuantity(shirts.id, 9)
+        await model.addBags([extra])
+        #expect(model.selectedLuggageID == extra)
+        #expect(model.stageItem(name: "Livro", essential: false, quantity: 2))
+        model.selectedLuggageID = bagID
+        await model.remove(shirts.id)
+        await model.removeSelectedBag()
+        #expect(model.bags.map(\.id) == [extra])
+
+        let during = try await load(tripID, in: container)
+        #expect(during.activeItems == initial)
+        #expect(during.bags.map(\.id) == [bagID])
+        model.cancelEditing()
+        #expect(!model.isEditing)
+        #expect(model.selectedLuggageID == bagID)
+        #expect(model.activeItems == initial)
+        #expect(model.isChecklistCompleted)
+        let reloaded = try await load(tripID, in: container)
+        #expect(reloaded.activeItems == initial)
+        #expect(reloaded.trip?.isChecklistManuallyCompleted == true)
+        #expect(reloaded.bags.map(\.id) == [bagID])
+    }
+
+    @Test("Confirm saves edited quantities, removals and a custom item in the newly selected bag")
+    func confirmChecklistEditing() async throws {
+        let (container, tripID, bagID) = try await makeTrip()
+        let extra = try mock.seedRegisteredLuggage(in: container, name: "Mochila")
+        let model = try await load(tripID, in: container)
+        let shirts = try #require(model.activeItems.first)
+        await model.toggle(shirts)
+        let added = await model.addItem(name: "Chinelo", essential: false)
+        try #require(added)
+        let removed = try #require(model.activeItems.first { $0.name == "Chinelo" })
+        try await complete(model)
+
+        model.beginEditing()
+        await model.setQuantity(shirts.id, 6)
+        await model.remove(removed.id)
+        await model.addBags([extra])
+        #expect(model.stageItem(name: "Livro", essential: false, quantity: 2))
+        let saved = await model.saveAndFinishEditing()
+        #expect(saved)
+        #expect(!model.isEditing)
+        let reloaded = try await load(tripID, in: container)
+        #expect(reloaded.trip?.luggageIDs == [bagID, extra])
+        #expect(!reloaded.isChecklistCompleted)
+        #expect(reloaded.activeItems.count == 2)
+        let changed = try #require(reloaded.activeItems.first { $0.id == shirts.id })
+        #expect(changed.quantity == 6)
+        #expect(changed.isQuantityEdited == true)
+        #expect(changed.isChecked)
+        let book = try #require(reloaded.activeItems.first { $0.name == "Livro" })
+        #expect(book.luggageID == extra)
+        #expect(book.quantity == 2)
+        #expect(book.isCustom)
+    }
+
+    @Test("A failed confirmation leaves the draft editable and the saved list unchanged")
+    func failedEditSaveCanBeCancelled() async throws {
+        let (container, tripID, bagID) = try await makeTrip()
+        let extra = try mock.seedRegisteredLuggage(in: container, name: "Mochila")
+        let model = try await load(tripID, in: container)
+        let shirts = try #require(model.activeItems.first)
+        model.beginEditing()
+        await model.setQuantity(shirts.id, 9)
+        await model.addBags([extra])
+        try await SwiftDataLuggageRepository(modelContainer: container).delete(id: extra)
+        let saved = await model.saveAndFinishEditing()
+        #expect(!saved)
+        #expect(model.isEditing)
+        #expect(model.errorMessage != nil)
+        #expect(model.activeItems.first?.quantity == 9)
+        let persisted = try await load(tripID, in: container)
+        #expect(persisted.activeItems == [shirts])
+        #expect(persisted.trip?.luggageIDs == [bagID])
+        model.cancelEditing()
+        #expect(model.activeItems == [shirts])
+        #expect(!model.isEditing)
+    }
+
     // MARK: - Reset and trip cards
 
     @Test("The trip card updates after manual or automatic completion and reset", arguments: [false, true])

@@ -10,7 +10,7 @@ import Observation
 ///
 /// ``activeItems`` contains the items from all bags. ``items`` filters them by the
 /// selected bag, while ``isChecklistCompleted`` considers the whole checklist.
-/// Item edits are saved individually. Completing the checklist leaves the trip active.
+/// Checkmarks save immediately. The pencil starts a draft committed only on confirmation.
 @MainActor
 @Observable
 final class ChecklistViewModel {
@@ -29,6 +29,18 @@ final class ChecklistViewModel {
     /// All checklist items belonging to the current trip.
     private(set) var activeItems: [Items] = []
     
+    private struct EditSession {
+        let trip: Trip
+        let selectedBag: UUID?
+        let initialItems: [Items]
+        var additionalItems: [Items] = []
+        var detached: [UUID: [Items]] = [:]
+    }
+
+    private var session: EditSession?
+    var isEditing: Bool { session != nil }
+
+    private let saveEdits: any SaveChecklistEditsInputBoundary
     private let tripID: UUID
     private let getTrips: any GetTripInputBoundary
     private let updateTrip: any UpdateTripInputBoundary
@@ -51,6 +63,7 @@ final class ChecklistViewModel {
         deleteTripItem: any DeleteTripItemInputBoundary,
         updateQuantity: any UpdateTripItemQuantityInputBoundary,
         updateChecked: any UpdateTripItemCheckedInputBoundary,
+        saveEdits: any SaveChecklistEditsInputBoundary,
         calculateLuggageOccupation: CalculateLuggageOccupationUseCase = CalculateLuggageOccupationUseCase(),
         evaluateLuggageCapacity: EvaluateLuggageCapacityUseCase = EvaluateLuggageCapacityUseCase()
     ) {
@@ -63,6 +76,7 @@ final class ChecklistViewModel {
         self.deleteTripItem = deleteTripItem
         self.updateQuantity = updateQuantity
         self.updateChecked = updateChecked
+        self.saveEdits = saveEdits
         self.calculateLuggageOccupation = calculateLuggageOccupation
         self.evaluateLuggageCapacity = evaluateLuggageCapacity
     }
@@ -73,6 +87,7 @@ final class ChecklistViewModel {
     ///
     /// Sets ``state`` to `.notFound` if the trip does not exist.
     func load() async {
+        guard !isEditing else { return }
         if trip == nil {
             do {
                 let trips = try await getTrips.getTrip()
@@ -248,12 +263,20 @@ final class ChecklistViewModel {
     }
 
     private(set) var isSavingChecklist = false
+    private var pendingCheckmarks = 0
+
+    /// A draft must include the result of any checkmarks still being saved.
+    var canBeginEditing: Bool {
+        trip != nil && !isEditing && !isSavingChecklist && pendingCheckmarks == 0
+    }
 
     // MARK: Item actions
 
     /// Checks or unchecks an item. The local list changes only after the write succeeds.
     func toggle(_ item: Items) async {
-        guard !isSavingChecklist else { return }
+        guard !isSavingChecklist, !isEditing else { return }
+        pendingCheckmarks += 1
+        defer { pendingCheckmarks -= 1 }
         let target = !item.isChecked
         do {
             try await updateChecked.execute(id: item.id, isChecked: target)
@@ -263,6 +286,23 @@ final class ChecklistViewModel {
         } catch {
             errorMessage = "Não foi possível atualizar o item."
         }
+    }
+
+    /// Stages the current field before a synchronous selection change or confirmation.
+    @discardableResult
+    func stageItem(name: String, essential: Bool, quantity: Int) -> Bool {
+        let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard isEditing, !isSavingChecklist, !cleanName.isEmpty else { return false }
+        guard let bag = selectedLuggageID ?? trip?.luggageIDs.first else {
+            errorMessage = "Selecione uma bagagem para adicionar itens."
+            return false
+        }
+        activeItems = sorted(activeItems + [Items(
+            name: cleanName, quantity: max(1, quantity), isEssencial: essential,
+            isCustom: true, luggageID: bag, tripID: tripID
+        )])
+        errorMessage = nil
+        return true
     }
 
     /// Adds a custom item to the selected bag, falling back to the trip's first bag.
@@ -278,6 +318,7 @@ final class ChecklistViewModel {
     /// - Returns: `true` if the item was persisted successfully.
     @discardableResult
     func addItem(name: String, essential: Bool, quantity: Int = 1) async -> Bool {
+        if isEditing { return stageItem(name: name, essential: essential, quantity: quantity) }
         let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanName.isEmpty else { return false }
 
@@ -314,6 +355,10 @@ final class ChecklistViewModel {
         guard let item = activeItems.first(where: { $0.id == id }),
               let luggageID = item.luggageID else { return }
 
+        if isEditing {
+            activeItems.removeAll { $0.id == id }
+            return
+        }
         do {
             try await deleteTripItem.deleteTripItem(itemIds: [id], luggage: luggageID, tripID: tripID)
             activeItems.removeAll { $0.id == id }
@@ -326,6 +371,10 @@ final class ChecklistViewModel {
     /// Sets an item's quantity (minimum 1).
     func setQuantity(_ id: UUID, _ quantity: Int) async {
         let value = max(1, quantity)
+        if isEditing {
+            applyQuantity(id: id, value: value)
+            return
+        }
         do {
             try await updateQuantity.execute(id: id, quantity: value)
             applyQuantity(id: id, value: value)
@@ -356,11 +405,29 @@ final class ChecklistViewModel {
 
     /// Adds registered luggage to the trip. Unknown or duplicate identifiers are ignored.
     func addBags(_ ids: [UUID]) async {
-        guard var current = trip else { return }
+        guard var current = trip, !isSavingChecklist else { return }
         let added = ids.filter { candidate in
             !current.luggageIDs.contains(candidate) && luggage.contains { $0.id == candidate }
         }
         guard !added.isEmpty else { return }
+        if var draft = session {
+            isSavingChecklist = true
+            defer { isSavingChecklist = false }
+            do {
+                let freshIDs = added.filter { draft.detached[$0] == nil }
+                let fetched = try await getTripItems.getChecklist(luggages: freshIDs, tripID: tripID)
+                draft.additionalItems.append(contentsOf: fetched)
+                let restored = added.flatMap { draft.detached.removeValue(forKey: $0) ?? [] }
+                activeItems = sorted(activeItems + fetched + restored)
+                session = draft
+                trip?.luggageIDs.append(contentsOf: added)
+                selectedLuggageID = added.first
+                errorMessage = nil
+            } catch {
+                errorMessage = "Não foi possível carregar os itens da bagagem."
+            }
+            return
+        }
         current.luggageIDs.append(contentsOf: added)
         if selectedLuggageID == nil { selectedLuggageID = added.first }
         guard await persist(current) else { return }
@@ -374,6 +441,13 @@ final class ChecklistViewModel {
     func removeSelectedBag() async {
         guard canRemoveBag, let id = selectedLuggageID, var current = trip else { return }
         current.luggageIDs.removeAll { $0 == id }
+        if isEditing {
+            session?.detached[id] = items
+            activeItems.removeAll { $0.luggageID == id }
+            trip = current
+            selectedLuggageID = current.luggageIDs.first
+            return
+        }
         selectedLuggageID = current.luggageIDs.first
         guard await persist(current) else { return }
         await loadItems()
@@ -381,18 +455,56 @@ final class ChecklistViewModel {
 
     // MARK: - Checklist completion and editing
 
-    /// Saves the current state of the trip (luggage, reminders, completion).
-    ///
-    /// - Returns: `true` if the trip was saved.
+    /// Captures the persisted values before the first edit, including the selected bag.
+    func beginEditing() {
+        guard canBeginEditing, let trip else { return }
+        session = EditSession(trip: trip, selectedBag: selectedLuggageID, initialItems: activeItems)
+        errorMessage = nil
+    }
+
+    /// Discards the in-memory draft without performing any writes.
+    func cancelEditing() {
+        guard let draft = session, !isSavingChecklist else { return }
+        trip = draft.trip
+        selectedLuggageID = draft.selectedBag
+        activeItems = draft.initialItems
+        session = nil
+        errorMessage = nil
+    }
+
+    /// A failed save leaves the draft open for retry or cancellation.
     @discardableResult
     func saveAndFinishEditing() async -> Bool {
-        guard let current = trip else { return false }
-        return await persist(current)
+        guard let draft = session, let current = trip, !isSavingChecklist else { return false }
+        isSavingChecklist = true
+        defer { isSavingChecklist = false }
+        let edits = ChecklistEdits(
+            tripID: tripID, luggageIDs: current.luggageIDs,
+            original: draft.initialItems + draft.additionalItems, edited: activeItems
+        )
+        if edits.luggageIDs == draft.trip.luggageIDs, edits.removals.isEmpty,
+           edits.additions.isEmpty, edits.quantities.isEmpty {
+            session = nil
+            activeItems = draft.initialItems
+            errorMessage = nil
+            return true
+        }
+        do {
+            try await saveEdits.execute(edits)
+            if !edits.additions.isEmpty { trip?.isChecklistManuallyCompleted = false }
+            session = nil
+            errorMessage = nil
+            await loadItems()
+            return true
+        } catch {
+            errorMessage = "Não foi possível salvar as alterações. Tente novamente."
+            return false
+        }
     }
-    
+
     /// Clears all bags together. Keep edits and current selection intact on success or failure.
     func resetChecklist() async {
-        guard canResetChecklist, !isSavingChecklist else { return }
+        guard canResetChecklist, !isSavingChecklist, !isEditing else { return }
         isSavingChecklist = true
         defer { isSavingChecklist = false }
 
@@ -412,7 +524,7 @@ final class ChecklistViewModel {
     /// Adding an unchecked item or changing any checkmark clears manual completion.
     @discardableResult
     func completeChecklist() async -> Bool {
-        guard var current = trip, !isSavingChecklist else { return false }
+        guard var current = trip, !isSavingChecklist, !isEditing else { return false }
         isSavingChecklist = true
         defer { isSavingChecklist = false }
 

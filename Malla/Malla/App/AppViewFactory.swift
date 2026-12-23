@@ -110,6 +110,7 @@ struct AppViewFactory {
             deleteTripItem: deleteTripItem,
             updateQuantity: updateTripItemQuantity,
             updateChecked: updateTripItemChecked,
+            saveEdits: SaveChecklistEditsUseCase(repository: dependencies.tripItemsRepository)
         )
     }
 

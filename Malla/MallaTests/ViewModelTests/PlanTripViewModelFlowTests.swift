@@ -372,7 +372,8 @@ struct PlanTripViewModelFlowTests {
             createTripItem: createItemUseCase,
             deleteTripItem: deleteTripItemUseCase,
             updateQuantity: updateQuantityUseCase,
-            updateChecked: updateCheckedUseCase
+            updateChecked: updateCheckedUseCase,
+            saveEdits: SaveChecklistEditsUseCase(repository: tripItemsRepo)
         )
         await checklistVM.load()
 
@@ -469,7 +470,8 @@ struct PlanTripViewModelFlowTests {
                 createTripItem: createItemUseCase,
                 deleteTripItem: deleteTripItemUseCase,
                 updateQuantity: updateQuantityUseCase,
-                updateChecked: updateCheckedUseCase
+                updateChecked: updateCheckedUseCase,
+                saveEdits: SaveChecklistEditsUseCase(repository: tripItemsRepo)
             )
         }
 

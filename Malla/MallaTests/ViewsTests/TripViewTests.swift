@@ -67,7 +67,8 @@ struct TripViewTests {
             createTripItem: SpyCreateTripItemUseCase(source: getItems),
             deleteTripItem: SpyDeleteTripItemUseCase(source: getItems),
             updateQuantity: SpyUpdateTripItemQuantityUseCase(source: getItems),
-            updateChecked: SpyUpdateTripItemCheckedUseCase(source: getItems)
+            updateChecked: SpyUpdateTripItemCheckedUseCase(source: getItems),
+            saveEdits: SaveChecklistEditsUseCase(repository: MockTripItemsRepository())
         )
 
         let host = try HostedView(TripDetailView(checklistViewModel: viewModel))

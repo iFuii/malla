@@ -105,6 +105,7 @@ struct EvaluateLuggageCapacityTests {
             deleteTripItem: SpyDeleteTripItemUseCase(source: getItems),
             updateQuantity: SpyUpdateTripItemQuantityUseCase(source: getItems),
             updateChecked: SpyUpdateTripItemCheckedUseCase(source: getItems),
+            saveEdits: SaveChecklistEditsUseCase(repository: MockTripItemsRepository()),
         )
 
         await viewModel.load()

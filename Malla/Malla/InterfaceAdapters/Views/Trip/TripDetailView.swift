@@ -33,6 +33,7 @@ struct TripDetailView: View {
                 second: (title: "Informações", value: .information)
             )
             .padding(.horizontal, MallaTheme.margin)
+            .disabled(checklistViewModel.isEditing)
             
             switch selectedSection {
             case .checklist:
@@ -46,6 +47,7 @@ struct TripDetailView: View {
         .padding(.top, 8)
         .background(MallaTheme.background.ignoresSafeArea())
         .appNavigationTitle("Detalhes da Viagem")
+        .navigationBarBackButtonHidden(checklistViewModel.isEditing)
         .toolbar(.hidden, for: .tabBar)
         .task {
             await checklistViewModel.load()

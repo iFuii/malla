@@ -9,12 +9,12 @@ import TipKit
 /// Displays the selected bag and the completion status of the entire checklist.
 ///
 /// ``TripDetailView`` owns the shared ``ChecklistViewModel``. This view keeps the
-/// editing draft, gestures and confirmation dialogs in local state. Confirming
-/// completion asks the view model to save the checklist without ending the trip.
+/// unfinished text field, gestures and dialogs in local state. The view model
+/// owns the edit session and commits its changes when the user confirms.
 struct ChecklistView: View {
     @Bindable var viewModel: ChecklistViewModel
     @Environment(Coordinator.self) private var coordinator
-    @State private var isEditing = false
+    private var isEditing: Bool { viewModel.isEditing }
     @State private var essentialsExpanded = true
     @State private var showingLuggagePicker = false
     @State private var showingRemoveBag = false
@@ -77,8 +77,8 @@ struct ChecklistView: View {
                     }
                 }
                 .animation(.snappy, value: viewModel.fullLuggageWarning)
-                BagChips(bags: viewModel.bags, selected: $viewModel.selectedLuggageID,
-                         onAdd: isEditing ? { showingLuggagePicker = true } : nil)
+                BagChips(bags: viewModel.bags, selected: bagSelection,
+                         onAdd: isEditing ? { openBagPicker() } : nil)
                 
                 EssentialsCard(
                     isExpanded: $essentialsExpanded,
@@ -110,49 +110,12 @@ struct ChecklistView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .onPreferenceChange(ChecklistFramePreferenceKey.self) { checkmarkFrames = $0 }
-        .toolbar {
-            if !isEditing {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        organizeTip.invalidate(reason: .actionPerformed)
-                        withAnimation(.snappy) {
-                            essentialsExpanded = true
-                            isEditing = true
-                        }
-                    } label: { Image(systemName: "square.and.pencil").foregroundStyle(MallaTheme.titleNormal) }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Editar checklist")
-                        .popoverTip(organizeTip, arrowEdge: .top)
-                        .tipViewStyle(AppTipStyle())
-                }
-            } else {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        coordinator.presentSheet(.createTripLuggage(trip.id))
-                    } label: {
-                        Image(systemName: "suitcase.rolling.fill")
-                            .foregroundStyle(MallaTheme.titleNormal)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Nova bagagem da viagem")
-                }
-            }
-        }
+        .toolbar { checklistToolbar }
         .safeAreaInset(edge: .bottom) {
-            if isEditing {
+            if isEditing, viewModel.canRemoveBag, let bag = viewModel.selectedBag {
                 BottomBar {
-                    PrimaryButton("Salvar alterações", isWide: true) {
-                        Task {
-                            await commitDraftAsync()
-                            guard viewModel.errorMessage == nil else { return }
-                            if await viewModel.saveAndFinishEditing() {
-                                withAnimation(.snappy) { isEditing = false }
-                            }
-                        }
-                    }
-                    if let bag = viewModel.selectedBag {
-                        PrimaryButton("Excluir \(bag.name)", style: .secondary, isWide: true,
-                                      isEnabled: viewModel.canRemoveBag) { showingRemoveBag = true }
+                    PrimaryButton("Excluir \(bag.name)", style: .secondary, isWide: true) {
+                        showingRemoveBag = true
                     }
                 }
             }
@@ -160,12 +123,15 @@ struct ChecklistView: View {
         .disabled(viewModel.isSavingChecklist)
         .sheet(isPresented: $showingLuggagePicker) {
             SelectLuggageSheet(luggage: viewModel.bagsAvailableToAdd, initialSelection: []) { ids in
-                Task { await viewModel.addBags(ids) }
+                Task { if isEditing { await viewModel.addBags(ids) } }
             }
             .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
         }
         .alert("Excluir \(viewModel.selectedBag?.name ?? "mala")?", isPresented: $showingRemoveBag) {
-            Button("Excluir", role: .destructive) { Task { await viewModel.removeSelectedBag() } }
+            Button("Excluir", role: .destructive) {
+                clearDraft()
+                Task { if isEditing { await viewModel.removeSelectedBag() } }
+            }
             Button("Cancelar", role: .cancel) { }
         } message: {
             Text("A mala e os itens dela serão removidos desta viagem. Ela continuará cadastrada em Minhas Bagagens.")
@@ -194,13 +160,78 @@ struct ChecklistView: View {
         } message: {
             Text("A lista será concluída mesmo que existam itens desmarcados. Você poderá continuar editando os itens quando quiser.")
         }
-        .onChange(of: coordinator.sheet) { oldValue, newValue in
-            if case .createTripLuggage = oldValue, newValue == nil {
-                Task { await viewModel.loadLuggage() }
+    }
+
+    @ToolbarContentBuilder
+    private var checklistToolbar: some ToolbarContent {
+        if isEditing {
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    clearDraft()
+                    withAnimation(.snappy) { viewModel.cancelEditing() }
+                } label: {
+                    Image(systemName: "xmark").foregroundStyle(MallaTheme.titleNormal)
+                }
+                .disabled(viewModel.isSavingChecklist)
+                .accessibilityLabel("Descartar alterações")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                confirmButton
+                    .tint(MallaTheme.greenAny)
+                    .disabled(viewModel.isSavingChecklist)
+                    .accessibilityLabel("Confirmar alterações")
+            }
+        } else {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    organizeTip.invalidate(reason: .actionPerformed)
+                    withAnimation(.snappy) {
+                        essentialsExpanded = true
+                        viewModel.beginEditing()
+                    }
+                } label: {
+                    Image(systemName: "pencil").foregroundStyle(MallaTheme.titleNormal)
+                }
+                .disabled(!viewModel.canBeginEditing)
+                .accessibilityLabel("Editar checklist")
+                .popoverTip(organizeTip, arrowEdge: .top)
+                .tipViewStyle(AppTipStyle())
             }
         }
     }
-    
+
+    @ViewBuilder
+    private var confirmButton: some View {
+        let button = Button {
+            guard commitDraft() else { return }
+            Task { await viewModel.saveAndFinishEditing() }
+        } label: {
+            Image(systemName: "checkmark")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(.white)
+        }
+        if #available(iOS 26.0, *) {
+            button.buttonStyle(.glassProminent).buttonBorderShape(.circle)
+        } else {
+            button.buttonStyle(.borderedProminent).buttonBorderShape(.circle)
+        }
+    }
+
+    private func openBagPicker() {
+        guard commitDraft() else { return }
+        showingLuggagePicker = true
+    }
+
+    private var bagSelection: Binding<UUID?> {
+        Binding(
+            get: { viewModel.selectedLuggageID },
+            set: { id in
+                guard commitDraft() else { return }
+                viewModel.selectedLuggageID = id
+            }
+        )
+    }
+
     /// Summary header displaying trip info, occupation progress bar, and luggage illustration.
     private func summaryCard(_ trip: Trip) -> some View {
         AdaptiveStack(spacing: 12) {
@@ -269,7 +300,7 @@ struct ChecklistView: View {
             .frame(minHeight: MallaTheme.rowHeight)
         } else {
             Button {
-                commitDraft()
+                guard commitDraft() else { return }
                 newName = ""
                 newQuantity = 1
                 draftEssential = essential
@@ -290,7 +321,7 @@ struct ChecklistView: View {
     private func itemRow(_ item: Items, dark: Bool) -> some View {
         if isEditing {
             HStack(spacing: 12) {
-                Button { Task { await viewModel.remove(item.id) } } label: {
+                Button { Task { if isEditing { await viewModel.remove(item.id) } } } label: {
                     Image(systemName: "minus.circle.fill").font(.system(size: 22)).foregroundStyle(MallaTheme.remove)
                 }
                 .buttonStyle(.plain)
@@ -307,7 +338,7 @@ struct ChecklistView: View {
                 Spacer()
                 Menu {
                     Picker("Quantidade", selection: Binding(get: { item.quantity }, set: { value in
-                        Task { await viewModel.setQuantity(item.id, value) }
+                        Task { if isEditing { await viewModel.setQuantity(item.id, value) } }
                     })) {
                         ForEach(1...30, id: \.self) { Text("\($0)x").tag($0) }
                     }
@@ -340,34 +371,22 @@ struct ChecklistView: View {
         }
     }
     
-    private func consumeDraft() -> (name: String, essential: Bool, quantity: Int)? {
-        guard let essential = draftEssential else { return nil }
-        let value = newName
-        let quantity = newQuantity
+    private func clearDraft() {
         newName = ""
         newQuantity = 1
         draftEssential = nil
         draftFocused = false
-        return (value, essential, quantity)
     }
-    
-    private func commitDraft() {
-        guard let draft = consumeDraft() else { return }
-        Task {
-            await viewModel.addItem(
-                name: draft.name,
-                essential: draft.essential,
-                quantity: draft.quantity
-            )
+
+    @discardableResult
+    private func commitDraft() -> Bool {
+        guard let essential = draftEssential else { return true }
+        if !newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            guard viewModel.stageItem(name: newName, essential: essential, quantity: newQuantity) else {
+                return false
+            }
         }
-    }
-    
-    private func commitDraftAsync() async {
-        guard let draft = consumeDraft() else { return }
-        await viewModel.addItem(
-            name: draft.name,
-            essential: draft.essential,
-            quantity: draft.quantity
-        )
+        clearDraft()
+        return true
     }
 }

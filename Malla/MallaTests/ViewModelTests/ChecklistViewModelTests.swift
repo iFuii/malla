@@ -52,7 +52,8 @@ struct ChecklistViewModelTests {
             createTripItem: createItem,
             deleteTripItem: deleteItem,
             updateQuantity: updateQuantity,
-            updateChecked: updateChecked
+            updateChecked: updateChecked,
+            saveEdits: SaveChecklistEditsUseCase(repository: MockTripItemsRepository())
         )
         await viewModel.load()
 
@@ -96,6 +97,23 @@ struct ChecklistViewModelTests {
         #expect(!model.canResetChecklist)
         #expect(model.activeItems == [sut.shirts, sut.sunscreen])
         #expect(sut.updateChecked.resetTripIDs.count == 2)
+    }
+
+    @Test("Editing waits for a pending checkmark and discarding keeps that checkmark")
+    func editAfterCheckmark() async {
+        let sut = await makeLoadedSUT()
+        let model = sut.viewModel
+        sut.updateChecked.onCheckStarted = {
+            #expect(!model.canBeginEditing)
+            model.beginEditing()
+            #expect(!model.isEditing)
+        }
+        await model.toggle(sut.shirts)
+        #expect(model.canBeginEditing)
+        model.beginEditing()
+        await model.remove(sut.shirts.id)
+        model.cancelEditing()
+        #expect(model.activeItems.first { $0.id == sut.shirts.id }?.isChecked == true)
     }
 
     @Test("Manual completion should preserve unchecked items")
@@ -249,7 +267,8 @@ struct ChecklistViewModelTests {
             createTripItem: SpyCreateTripItemUseCase(source: getItems),
             deleteTripItem: SpyDeleteTripItemUseCase(source: getItems),
             updateQuantity: SpyUpdateTripItemQuantityUseCase(source: getItems),
-            updateChecked: SpyUpdateTripItemCheckedUseCase(source: getItems)
+            updateChecked: SpyUpdateTripItemCheckedUseCase(source: getItems),
+            saveEdits: SaveChecklistEditsUseCase(repository: MockTripItemsRepository())
         )
 
         await viewModel.load()
