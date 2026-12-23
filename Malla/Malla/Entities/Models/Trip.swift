@@ -38,7 +38,10 @@ nonisolated struct Trip: Identifiable, Equatable, Sendable {
     var isReturnCompleted: Bool
     /// Whether the trip has a return leg (`true`) or is outbound only (`false`).
     var isRoundTrip: Bool
-
+    /// Whether the user explicitly completed the packing checklist,
+    /// even when some items remain unchecked.
+    var isChecklistManuallyCompleted: Bool
+    
     init(
         id: UUID = UUID(),
         name: String,
@@ -54,7 +57,8 @@ nonisolated struct Trip: Identifiable, Equatable, Sendable {
         luggageIDs: [UUID] = [],
         reminders: [Reminder] = [],
         isReturnCompleted: Bool = false,
-        isRoundTrip: Bool = true
+        isRoundTrip: Bool = true,
+        isChecklistManuallyCompleted: Bool = false
     ) {
         self.id = id
         self.name = name
@@ -71,6 +75,7 @@ nonisolated struct Trip: Identifiable, Equatable, Sendable {
         self.reminders = reminders
         self.isReturnCompleted = isReturnCompleted
         self.isRoundTrip = isRoundTrip
+        self.isChecklistManuallyCompleted = isChecklistManuallyCompleted
     }
 
     // MARK: Trip rules

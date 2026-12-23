@@ -270,6 +270,11 @@ final class ChecklistViewModel {
     var isReturnCompleted: Bool { trip?.isReturnCompleted ?? false }
     /// Whether every active item is checked.
     var allChecked: Bool { !activeItems.isEmpty && activeItems.allSatisfy(\.isChecked) }
+    
+    /// Whether the checklist was completed automatically or manually.
+    var isChecklistCompleted: Bool {
+        allChecked || (trip?.isChecklistManuallyCompleted ?? false)
+    }
 
     // MARK: Item actions
 
@@ -279,6 +284,9 @@ final class ChecklistViewModel {
         do {
             try await updateChecked.execute(id: item.id, isChecked: target)
             applyChecked(id: item.id, isChecked: target)
+            if !target {
+                trip?.isChecklistManuallyCompleted = false
+            }
             errorMessage = nil
         } catch {
             errorMessage = "Não foi possível atualizar o item."
@@ -321,6 +329,7 @@ final class ChecklistViewModel {
                     tripID: tripID
                 )
             )
+            trip?.isChecklistManuallyCompleted = false
             await loadItems()
             return errorMessage == nil
         } catch {
@@ -450,6 +459,16 @@ final class ChecklistViewModel {
     @discardableResult
     func saveAndFinishEditing() async -> Bool {
         guard let current = trip else { return false }
+        return await persist(current)
+    }
+    
+    /// Explicitly completes the checklist without changing individual items.
+    @discardableResult
+    func completeChecklist() async -> Bool {
+        guard var current = trip else { return false }
+
+        current.isChecklistManuallyCompleted = true
+
         return await persist(current)
     }
 

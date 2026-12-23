@@ -41,6 +41,8 @@ final class TripModel {
     var isReturnCompleted: Bool? = nil
     /// `true` = ida e volta; `false` = somente ida. `nil` in old stores reads as `true`.
     var isRoundTrip: Bool? = nil
+    /// Explicit checklist completion. Older records may have no value.
+    var isChecklistManuallyCompleted: Bool? = nil
 
     init(
         id: UUID,
@@ -57,7 +59,8 @@ final class TripModel {
         origin: String,
         destination: String,
         isReturnCompleted: Bool? = nil,
-        isRoundTrip: Bool? = nil
+        isRoundTrip: Bool? = nil,
+        isChecklistManuallyCompleted: Bool? = nil
     ) {
         self.id = id
         self.name = name
@@ -74,5 +77,6 @@ final class TripModel {
         self.destination = destination
         self.isReturnCompleted = isReturnCompleted
         self.isRoundTrip = isRoundTrip
+        self.isChecklistManuallyCompleted = isChecklistManuallyCompleted
     }
 }

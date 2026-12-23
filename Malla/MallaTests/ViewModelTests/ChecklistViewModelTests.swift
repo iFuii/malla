@@ -75,6 +75,104 @@ struct ChecklistViewModelTests {
             sunscreen: sunscreen
         )
     }
+    
+    // MARK: Manual checklist completion
+    
+    @Test("Manual completion should preserve unchecked items")
+    func completeChecklistManually() async {
+        let sut = await makeLoadedSUT()
+
+        let completed = await sut.viewModel.completeChecklist()
+
+        #expect(completed)
+        #expect(sut.viewModel.isChecklistCompleted)
+        #expect(sut.viewModel.allChecked == false)
+        #expect(sut.viewModel.isReturnCompleted == false)
+        #expect(sut.update.updatedTrips.last?.isChecklistManuallyCompleted == true)
+    }
+    
+    @Test("Unchecking an item should reopen a manually completed checklist")
+    func uncheckReopensChecklist() async throws {
+        let sut = await makeLoadedSUT()
+
+        await sut.viewModel.toggle(sut.shirts)
+        await sut.viewModel.completeChecklist()
+
+        #expect(sut.viewModel.isChecklistCompleted)
+
+        let checkedItem = try #require(
+            sut.viewModel.activeItems.first {
+                $0.id == sut.shirts.id
+            }
+        )
+
+        await sut.viewModel.toggle(checkedItem)
+
+        #expect(sut.viewModel.isChecklistCompleted == false)
+        #expect(sut.viewModel.trip?.isChecklistManuallyCompleted == false)
+        #expect(sut.updateChecked.calls.last?.isChecked == false)
+    }
+    
+    @Test("Failed manual completion should restore the previous state")
+    func manualCompletionFailure() async {
+        let sut = await makeLoadedSUT()
+
+        sut.update.error = SpyError.failed
+
+        let completed = await sut.viewModel.completeChecklist()
+
+        #expect(completed == false)
+        #expect(sut.viewModel.isChecklistCompleted == false)
+        #expect(sut.viewModel.errorMessage != nil)
+    }
+    
+    @Test("Failed uncheck should preserve manual completion")
+    func failedUncheckPreservesCompletion() async throws {
+        let sut = await makeLoadedSUT()
+
+        await sut.viewModel.toggle(sut.shirts)
+        await sut.viewModel.completeChecklist()
+
+        let checkedItem = try #require(
+            sut.viewModel.activeItems.first {
+                $0.id == sut.shirts.id
+            }
+        )
+
+        sut.updateChecked.error = SpyError.failed
+
+        await sut.viewModel.toggle(checkedItem)
+
+        #expect(sut.viewModel.isChecklistCompleted)
+        #expect(sut.viewModel.errorMessage != nil)
+        #expect(sut.viewModel.activeItems.contains {
+            $0.id == checkedItem.id && $0.isChecked
+        })
+    }
+    
+    @Test("Adding an item should reopen a completed checklist")
+    func addItemReopensChecklist() async {
+        let sut = await makeLoadedSUT()
+
+        let completed = await sut.viewModel.completeChecklist()
+
+        #expect(completed)
+        #expect(sut.viewModel.isChecklistCompleted)
+
+        let added = await sut.viewModel.addItem(
+            name: "Passaporte",
+            essential: true,
+            quantity: 1
+        )
+
+        #expect(added)
+        #expect(sut.viewModel.activeItems.contains {
+            $0.name == "Passaporte" && $0.isEssencial && !$0.isChecked
+        })
+        #expect(sut.viewModel.trip?.isChecklistManuallyCompleted == false)
+        #expect(!sut.viewModel.isChecklistCompleted)
+        #expect(!sut.viewModel.isReturnCompleted)
+    }
 
     // MARK: Loading
 

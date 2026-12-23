@@ -92,23 +92,34 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
     ///   - item: Domain item value to persist (carrying optional ``Items/tripID``).
     ///   - id: Identifier of an existing ``TripLuggageModel`` or registered ``LuggageModel``.
     func create(_ item: Items, luggage id: UUID) async throws {
-        let luggage = try resolveOrCreateLuggage(by: id)
-        let model = TripItemMapper.toModel(item)
-        let resolvedTripID = item.tripID ?? luggage.trip?.id
+        do {
+            let luggage = try resolveOrCreateLuggage(by: id)
+            let model = TripItemMapper.toModel(item)
+            let resolvedTripID = item.tripID ?? luggage.trip?.id
 
-        model.tripID = resolvedTripID
-        modelContext.insert(model)
-        model.luggage = luggage
-        if let resolvedTripID {
-            if luggage.trip?.id == resolvedTripID {
-                model.trip = luggage.trip
+            model.tripID = resolvedTripID
+            modelContext.insert(model)
+            model.luggage = luggage
+
+            if let resolvedTripID {
+                if luggage.trip?.id == resolvedTripID {
+                    model.trip = luggage.trip
+                } else {
+                    model.trip = try fetchTrip(by: resolvedTripID)
+                }
             } else {
-                model.trip = try fetchTrip(by: resolvedTripID)
+                model.trip = nil
             }
-        } else {
-            model.trip = nil
+
+            if !model.isChecked {
+                model.trip?.isChecklistManuallyCompleted = false
+            }
+
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            throw error
         }
-        try modelContext.save()
     }
 
     /// Deletes the items with the given identifiers from the specified luggage within `tripID`.
@@ -168,8 +179,20 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
             throw ItemsUseCaseError.notFound
         }
 
+        if !isChecked,
+           let tripID = effectiveTripID(of: model),
+           let trip = try fetchTrip(by: tripID) {
+            trip.isChecklistManuallyCompleted = false
+        }
+
         model.isChecked = isChecked
-        try modelContext.save()
+
+        do {
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            throw error
+        }
     }
 
     // MARK: - Reads
