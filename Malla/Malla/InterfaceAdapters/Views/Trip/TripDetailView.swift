@@ -19,6 +19,11 @@ struct TripDetailView: View {
     }
     
     @State private var selectedSection: TripDetailSection = .checklist
+    @State private var checklistViewModel: ChecklistViewModel
+    
+    init(checklistViewModel: ChecklistViewModel) {
+        _checklistViewModel = State(initialValue: checklistViewModel)
+    }
     
     var body: some View {
         VStack(spacing: MallaTheme.sectionSpacing) {
@@ -31,23 +36,19 @@ struct TripDetailView: View {
             
             switch selectedSection {
             case .checklist:
-                Text("Conteúdo do checklist")
+                ChecklistView(viewModel: checklistViewModel)
 
             case .information:
                 Text("Informações da viagem")
             }
-
-            Spacer()
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .padding(.top, 8)
         .background(MallaTheme.background.ignoresSafeArea())
         .appNavigationTitle("Detalhes da Viagem")
         .toolbar(.hidden, for: .tabBar)
-    }
-}
-
-#Preview {
-    NavigationStack {
-        TripDetailView()
+        .task {
+            await checklistViewModel.load()
+        }
     }
 }

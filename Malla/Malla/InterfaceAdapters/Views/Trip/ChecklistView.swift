@@ -20,7 +20,7 @@ import TipKit
 /// Navigation happens only after the view model reports a successful operation, so a failed write
 /// keeps the user on the screen where the error message is shown.
 struct ChecklistView: View {
-    @State private var viewModel: ChecklistViewModel
+    @Bindable var viewModel: ChecklistViewModel
     @Environment(Coordinator.self) private var coordinator
     @State private var isEditing = false
     @State private var essentialsExpanded = true
@@ -34,8 +34,6 @@ struct ChecklistView: View {
     @FocusState private var draftFocused: Bool
     private let organizeTip = OrganizeChecklistTip()
 
-    init(viewModel: ChecklistViewModel) { _viewModel = State(initialValue: viewModel) }
-
     var body: some View {
         Group {
             switch viewModel.state {
@@ -48,10 +46,6 @@ struct ChecklistView: View {
                 if let trip = viewModel.trip { content(trip) }
             }
         }
-        .background(MallaTheme.background.ignoresSafeArea())
-        .appNavigationTitle("Checklist da viagem")
-        .toolbar(.hidden, for: .tabBar)
-        .task { await viewModel.load() }
     }
 
     // MARK: Conteúdo
@@ -67,7 +61,7 @@ struct ChecklistView: View {
                     }
                 }
                 .animation(.snappy, value: viewModel.fullLuggageWarning)
-                BagChips(bags: viewModel.bags, selected: Bindable(viewModel).selectedLuggageID,
+                BagChips(bags: viewModel.bags, selected: $viewModel.selectedLuggageID,
                          onAdd: isEditing ? { showingLuggagePicker = true } : nil)
 
                 EssentialsCard(
@@ -165,7 +159,7 @@ struct ChecklistView: View {
         }
         .alert(
             "Terminou de arrumar suas malas?",
-            isPresented: Bindable(viewModel).isShowingFinishPackingAlert
+            isPresented: $viewModel.isShowingFinishPackingAlert
         ) {
             Button("Voltar à lista", role: .cancel) {
                 viewModel.cancelFinishPacking()
@@ -189,7 +183,6 @@ struct ChecklistView: View {
                 Text("Ao confirmar, sua lista de ida será fechada e não poderá mais ser editada. Você ainda poderá adicionar itens à lista de volta.")
             }
         }
-        .onAppear { Task { await viewModel.loadLuggage() } }
         .onChange(of: coordinator.sheet) { oldValue, newValue in
             if case .createTripLuggage = oldValue, newValue == nil {
                 Task { await viewModel.loadLuggage() }

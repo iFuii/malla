@@ -203,7 +203,7 @@ struct AppViewFactory {
         case .editTrip(let id):
             PlanTripView(viewModel: makePlanTripViewModel(tripID: id))
         case .tripDetails(let id):
-            ChecklistView(viewModel: makeChecklistViewModel(tripID: id))
+            TripDetailView(checklistViewModel: makeChecklistViewModel(tripID: id))
         case .packingDone:
             PackingDoneView()
         case .bagDetails(let id):
