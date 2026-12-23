@@ -234,28 +234,38 @@ struct ChecklistView: View {
 
     /// Summary header displaying trip info, occupation progress bar, and luggage illustration.
     private func summaryCard(_ trip: Trip) -> some View {
-        AdaptiveStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Resumo das informações")
-                    .font(.jakarta(11)).foregroundStyle(MallaTheme.DarkGreen)
-                Text(trip.destination).font(.serif(22)).foregroundStyle(MallaTheme.DarkGreen)
-                Text("\(trip.periodText) • \(trip.nights) noites • \(trip.type.rawValue)")
-                    .font(.jakarta(12)).foregroundStyle(MallaTheme.DarkGreen)
-                Text(viewModel.occupationSummaryText)
-                    .font(.jakarta(11, weight: .semibold))
-                    .foregroundStyle(viewModel.isLuggageFull ? MallaTheme.danger : MallaTheme.DarkGreen)
-                    .padding(.top, 8)
-                ProgressView(value: viewModel.progress)
-                    .tint(viewModel.isLuggageFull ? MallaTheme.danger : MallaTheme.DarkGreen)
-                    .animation(.snappy, value: viewModel.progress)
-                    .accessibilityLabel("Ocupação da mala")
-                    .accessibilityValue("\(viewModel.luggageOccupation.percentage)%")
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: MallaTheme.itemSpacing) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Resumo das informações")
+                        .font(.jakarta(11)).foregroundStyle(MallaTheme.DarkGreen)
+                    Text(trip.destination).font(.serif(22)).foregroundStyle(MallaTheme.DarkGreen)
+                    Text("\(trip.periodText) • \(trip.nights) noites • \(trip.type.rawValue)")
+                        .font(.jakarta(12)).foregroundStyle(MallaTheme.DarkGreen)
+                    Text(viewModel.occupationSummaryText)
+                        .font(.jakarta(11, weight: .semibold))
+                        .foregroundStyle(viewModel.isLuggageFull ? MallaTheme.danger : MallaTheme.DarkGreen)
+                        .padding(.top, 8)
+                    ProgressView(value: viewModel.progress)
+                        .tint(viewModel.isLuggageFull ? MallaTheme.danger : MallaTheme.DarkGreen)
+                        .animation(.snappy, value: viewModel.progress)
+                        .accessibilityLabel("Ocupação da mala")
+                        .accessibilityValue("\(viewModel.luggageOccupation.percentage)%")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+
+                Image(viewModel.selectedBag?.liters.imageName ?? LitersModel.l.imageName)
+                    .resizable().scaledToFit().frame(width: 76, height: 76)
+                    .accessibilityHidden(true)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            
-            Image(viewModel.selectedBag?.liters.imageName ?? LitersModel.l.imageName)
-                .resizable().scaledToFit().frame(width: 76, height: 76)
-                .accessibilityHidden(true)
+
+            if let caption = viewModel.customItemCaption {
+                Label(caption, systemImage: "info.circle")
+                    .font(.jakarta(11))
+                    .foregroundStyle(MallaTheme.DarkGreen)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(MallaTheme.margin)
         .background(RoundedRectangle(cornerRadius: MallaTheme.cardRadius).fill(MallaTheme.sage))
@@ -266,37 +276,29 @@ struct ChecklistView: View {
     @ViewBuilder
     private func addRow(title: String, essential: Bool) -> some View {
         if draftEssential == essential {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 12) {
-                    Button { commitDraft() } label: {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.system(size: 22))
-                            .foregroundStyle(MallaTheme.add)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Confirmar novo item")
-                    TextField("", text: $newName, prompt: Text("Nome do item")
-                        .foregroundColor(essential ? .white.opacity(0.6) : MallaTheme.textSecondary.opacity(0.7)))
-                    .font(.jakarta(14)).foregroundStyle(essential ? Color.white : MallaTheme.textSecondary)
-                    .focused($draftFocused).submitLabel(.done).onSubmit { commitDraft() }
-                    .onAppear { draftFocused = true }
-                    Menu {
-                        Picker("Quantidade", selection: $newQuantity) {
-                            ForEach(1...30, id: \.self) { Text("\($0)x").tag($0) }
-                        }
-                    } label: {
-                        QuantityGlassButtonLabel(quantity: newQuantity, onDarkSurface: essential)
-                    }
-                    .accessibilityLabel("Quantidade do novo item")
-                    .accessibilityValue("\(newQuantity)x")
+            HStack(spacing: 12) {
+                Button { commitDraft() } label: {
+                    Image(systemName: "plus.circle.fill")
+                        .font(.system(size: 22))
+                        .foregroundStyle(MallaTheme.add)
                 }
-                Label(viewModel.addCustomItemHelperCaption, systemImage: "info.circle")
-                    .font(.jakarta(11))
-                    .foregroundStyle(essential ? Color.white.opacity(0.78) : MallaTheme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.leading, 34)
+                .buttonStyle(.plain)
+                .accessibilityLabel("Confirmar novo item")
+                TextField("", text: $newName, prompt: Text("Nome do item")
+                    .foregroundColor(essential ? .white.opacity(0.6) : MallaTheme.textSecondary.opacity(0.7)))
+                .font(.jakarta(14)).foregroundStyle(essential ? Color.white : MallaTheme.textSecondary)
+                .focused($draftFocused).submitLabel(.done).onSubmit { commitDraft() }
+                .onAppear { draftFocused = true }
+                Menu {
+                    Picker("Quantidade", selection: $newQuantity) {
+                        ForEach(1...30, id: \.self) { Text("\($0)x").tag($0) }
+                    }
+                } label: {
+                    QuantityGlassButtonLabel(quantity: newQuantity, onDarkSurface: essential)
+                }
+                .accessibilityLabel("Quantidade do novo item")
+                .accessibilityValue("\(newQuantity)x")
             }
-            .padding(.vertical, 4)
             .frame(minHeight: MallaTheme.rowHeight)
         } else {
             Button {
@@ -326,15 +328,7 @@ struct ChecklistView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Remover \(item.name)")
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.name).font(.jakarta(14)).foregroundStyle(dark ? Color.white : MallaTheme.primary)
-                    if let caption = viewModel.occupationCaption(for: item) {
-                        Label(caption, systemImage: "info.circle")
-                            .font(.jakarta(11))
-                            .foregroundStyle(dark ? Color.white.opacity(0.75) : MallaTheme.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
+                Text(item.name).font(.jakarta(14)).foregroundStyle(dark ? Color.white : MallaTheme.primary)
                 Spacer()
                 Menu {
                     Picker("Quantidade", selection: Binding(get: { item.quantity }, set: { value in
@@ -348,11 +342,9 @@ struct ChecklistView: View {
                 .accessibilityLabel("Quantidade de \(item.name)")
                 .accessibilityValue("\(item.quantity)x")
             }
-            .padding(.vertical, viewModel.occupationCaption(for: item) == nil ? 0 : 4)
             .frame(minHeight: MallaTheme.rowHeight)
         } else {
             ChecklistVisualRow(item: item, dark: dark,
-                               caption: viewModel.occupationCaption(for: item),
                                onToggle: { Task { await viewModel.toggle(item) } },
                                onDragChanged: { updateDrag(at: $0) },
                                onDragEnded: { dragVisited.removeAll() })

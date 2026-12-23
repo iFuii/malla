@@ -5,13 +5,10 @@
 
 import SwiftUI
 
-/// Interactive checklist row supporting tap-to-toggle, drag-to-check gesture tracking, and optional
-/// informational captions beneath custom items.
+/// Interactive checklist row supporting tap-to-toggle and drag-to-check gestures.
 struct ChecklistVisualRow: View {
     let item: Items
     let dark: Bool
-    /// Optional informational caption displayed beneath the item name (for example, on custom items).
-    var caption: String? = nil
     let onToggle: () -> Void
     var onDragChanged: ((CGPoint) -> Void)? = nil
     var onDragEnded: (() -> Void)? = nil
@@ -39,24 +36,15 @@ struct ChecklistVisualRow: View {
                     .onChanged { onDragChanged?($0.location) }
                     .onEnded { _ in onDragEnded?() }
             )
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.name)
-                    .font(.jakarta(14))
-                    .strikethrough(item.isChecked)
-                    .foregroundStyle(dark ? Color.white : MallaTheme.primary)
-                if let caption {
-                    Label(caption, systemImage: "info.circle")
-                        .font(.jakarta(11))
-                        .foregroundStyle(dark ? Color.white.opacity(0.75) : MallaTheme.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
+            Text(item.name)
+                .font(.jakarta(14))
+                .strikethrough(item.isChecked)
+                .foregroundStyle(dark ? Color.white : MallaTheme.primary)
             Spacer()
             Text("\(item.quantity)x")
                 .font(.jakarta(12))
                 .foregroundStyle(dark ? .white.opacity(0.6) : MallaTheme.textSecondary)
         }
-        .padding(.vertical, caption == nil ? 0 : 4)
         .frame(minHeight: MallaTheme.rowHeight)
         .background {
             GeometryReader { geometry in

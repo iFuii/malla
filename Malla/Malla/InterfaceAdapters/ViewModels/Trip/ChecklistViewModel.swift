@@ -207,13 +207,6 @@ final class ChecklistViewModel {
         fullLuggageWarning != nil
     }
 
-    /// Caption explaining that manually added items cannot be included in luggage occupation.
-    static let customItemOccupationCaption =
-        "Itens personalizados não podem ser calculados na ocupação da mala."
-
-    /// Short per-row caption shown beneath custom user-added items.
-    static let customItemRowCaption = "Não calculado na ocupação da mala"
-
     /// Whether the given item was manually added by the user and cannot be calculated in
     /// the luggage occupation.
     ///
@@ -228,25 +221,11 @@ final class ChecklistViewModel {
         items.contains(where: isCustomNonCalculable)
     }
 
-    /// Informational caption shown in the summary card when the selected luggage contains custom
-    /// items, or `nil` when all items in the bag are calculable.
+    /// Shown once under the progress bar when the selected bag has items without a known volume.
     var customItemCaption: String? {
-        hasCustomItemsInSelectedBag ? Self.customItemOccupationCaption : nil
+        hasCustomItemsInSelectedBag ? "A estimativa de ocupação considera apenas itens com volume conhecido." : nil
     }
 
-    /// Helper caption displayed while the user is typing a new manually added item.
-    var addCustomItemHelperCaption: String {
-        Self.customItemOccupationCaption
-    }
-
-    /// Per-item informational caption explaining why the item is excluded from occupation,
-    /// or `nil` for calculable catalog items.
-    ///
-    /// - Parameter item: Luggage item to inspect.
-    /// - Returns: A caption string for non-calculable custom items, or `nil` otherwise.
-    func occupationCaption(for item: Items) -> String? {
-        isCustomNonCalculable(item) ? Self.customItemRowCaption : nil
-    }
     /// Whether the trip has been completed.
     var isReturnCompleted: Bool { trip?.isReturnCompleted ?? false }
     /// Whether every active item is checked.
