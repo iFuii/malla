@@ -15,7 +15,13 @@ enum SpyError: Error {
 
 /// Test spy for ``GetTripInputBoundary`` returning configured trips and counting invocations.
 @MainActor
-final class SpyGetTripUseCase: GetTripInputBoundary {
+final class SpyGetTripUseCase: GetTripInputBoundary, GetTripListInputBoundary {
+    var fullyCheckedTripIDs: Set<UUID> = []
+
+    func getTripList() async throws -> TripListSnapshot {
+        TripListSnapshot(trips: try await getTrip(), fullyCheckedTripIDs: fullyCheckedTripIDs)
+    }
+
     var trips: [Trip]
     var error: (any Error)?
     private(set) var callCount = 0

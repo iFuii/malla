@@ -17,8 +17,7 @@ struct TripViewTests {
         let get = SpyGetTripUseCase()
         let viewModel = TripListViewModel(
             getTrips: get,
-            deleteTrip: SpyDeleteTripUseCase(source: get),
-            items: MockTripItemsRepository()
+            deleteTrip: SpyDeleteTripUseCase(source: get)
         )
         let coordinator = Coordinator()
         let host = try HostedView(TripListView(viewModel: viewModel), coordinator: coordinator)

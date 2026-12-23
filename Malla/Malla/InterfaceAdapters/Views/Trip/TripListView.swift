@@ -52,20 +52,17 @@ struct TripListView: View {
                 emptyState.plainRow(bottom: 0)
             } else {
                 ForEach(viewModel.filteredTrips) { trip in
-                    let isReturnLeg = viewModel.returnLegIDs.contains(trip.id)
                     Button { coordinator.push(.tripDetails(trip.id)) } label: {
-                        // Na volta a viagem já está indo para a origem: foto e título trocam.
                         CardTripComponent(
-                            ufModel: isReturnLeg ? trip.ufOrigin : trip.ufDestination,
+                            ufModel: trip.ufDestination,
                             typeTrip: trip.type,
                             legLabel: trip.isReturnCompleted
                                 ? "Concluída"
-                                : (isReturnLeg ? "Volta" : "Ida"),
-                            title: isReturnLeg ? trip.ufOrigin : trip.ufDestination,
+                                : trip.way.rawValue,
+                            title: trip.ufDestination,
                             interval: trip.periodText,
-                            heading: isReturnLeg && !trip.origin.isEmpty
-                                ? trip.origin
-                                : trip.destination
+                            heading: trip.destination,
+                            isChecklistCompleted: viewModel.isChecklistCompleted(for: trip)
                         )
                     }
                     .buttonStyle(.plain)
@@ -83,9 +80,9 @@ struct TripListView: View {
         .scrollContentBackground(.hidden)
         .background(MallaTheme.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .task { await viewModel.loadTrips() }
-        .onChange(of: coordinator.tripPath.count) { _, count in
-            if count == 0 { Task { await viewModel.loadTrips() } }
+        .task(id: coordinator.currentTab == .trip && coordinator.tripPath.isEmpty) {
+            guard coordinator.currentTab == .trip, coordinator.tripPath.isEmpty else { return }
+            await viewModel.loadTrips()
         }
         .alert("Excluir viagem?", isPresented: isDeleteAlertPresented, presenting: tripToDelete) { trip in
             Button("Excluir", role: .destructive) { Task { await viewModel.delete(trip) } }
@@ -168,7 +165,7 @@ struct TripListView: View {
             EmptyStateView(systemName: "exclamationmark.triangle", title: "Algo deu errado", message: error)
         } else if viewModel.showsDone {
             EmptyStateView(systemName: "checkmark.circle", title: "Nenhuma viagem concluída",
-                           message: "As viagens com a lista de volta concluída aparecem aqui.")
+                           message: "Suas viagens concluídas aparecerão aqui.")
         } else if viewModel.typeFilter != nil {
             EmptyStateView(systemName: "line.3.horizontal.decrease", title: "Nenhuma viagem neste filtro",
                            message: "Escolha outro motivo para ver suas viagens.")
