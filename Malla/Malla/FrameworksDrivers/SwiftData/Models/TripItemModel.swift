@@ -28,6 +28,10 @@ final class TripItemModel {
     var isReturn: Bool = false
     /// `true` when manually added by the user (excluded from luggage occupation).
     var isCustom: Bool = false
+    /// Nil for older records whose quantity has no recorded edit history.
+    var isQuantityEdited: Bool? = nil
+    /// Stable catalog key, independent of the row UUID and localized label.
+    var catalogID: String? = nil
     /// Identifier of the owning trip for isolated per-trip queries (optional with `nil` default
     /// so SwiftData performs an automatic lightweight migration on existing stores).
     var tripID: UUID? = nil
@@ -44,6 +48,8 @@ final class TripItemModel {
         isChecked: Bool = false,
         isReturn: Bool = false,
         isCustom: Bool = false,
+        isQuantityEdited: Bool? = nil,
+        catalogID: String? = nil,
         tripID: UUID? = nil
     ) {
         self.id = id
@@ -54,6 +60,8 @@ final class TripItemModel {
         self.isChecked = isChecked
         self.isReturn = isReturn
         self.isCustom = isCustom
+        self.isQuantityEdited = isQuantityEdited
+        self.catalogID = catalogID
         self.tripID = tripID
     }
 }

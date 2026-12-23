@@ -26,6 +26,10 @@ nonisolated struct Items: Identifiable, Sendable, Equatable {
     var isReturn: Bool
     /// `true` when manually added by the user (excluded from luggage occupation calculations).
     var isCustom: Bool
+    /// Nil for older records whose quantity has no recorded edit history.
+    var isQuantityEdited: Bool?
+    /// Stable catalog key, independent of the row UUID and localized label.
+    var catalogID: String?
     /// Identifier of the luggage that owns this item.
     var luggageID: UUID?
     /// Identifier of the trip that owns this item, or `nil` for standalone luggage items.
@@ -40,6 +44,8 @@ nonisolated struct Items: Identifiable, Sendable, Equatable {
         isChecked: Bool = false,
         isReturn: Bool = false,
         isCustom: Bool = false,
+        isQuantityEdited: Bool? = false,
+        catalogID: String? = nil,
         luggageID: UUID? = nil,
         tripID: UUID? = nil
     ) {
@@ -51,6 +57,8 @@ nonisolated struct Items: Identifiable, Sendable, Equatable {
         self.isChecked = isChecked
         self.isReturn = isReturn
         self.isCustom = isCustom
+        self.isQuantityEdited = isQuantityEdited
+        self.catalogID = catalogID
         self.luggageID = luggageID
         self.tripID = tripID
     }
