@@ -124,7 +124,16 @@ final class Coordinator {
 
     // MARK: - Domain navigation flows
 
-    /// Replaces the trip planning screen with the trip checklist in a single stack update.
+    /// Leaves the checklist celebration and opens the trip list, even when entered from Search.
+    func returnToTripList() {
+        if currentTab == .search {
+            searchPath = NavigationPath()
+        }
+        currentTab = .trip
+        tripPath = NavigationPath()
+    }
+
+    /// Replaces the planning screen with the details of the saved trip.
     ///
     /// - Parameter id: Identifier of the trip to display.
     func showTripDetails(_ id: UUID) {
@@ -133,7 +142,7 @@ final class Coordinator {
         push(.tripDetails(id))
     }
 
-    /// Navigates directly to a trip's checklist when the user taps a local notification.
+    /// Opens the trip details from a local notification, clearing the previous trip stack.
     ///
     /// - Parameter id: Unique identifier of the trip associated with the notification.
     func openTripFromNotification(_ id: UUID) {

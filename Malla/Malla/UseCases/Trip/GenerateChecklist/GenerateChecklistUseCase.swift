@@ -16,7 +16,7 @@ import Foundation
 /// first selected luggage and extras to the last selected luggage.
 nonisolated struct GenerateChecklistUseCase: Sendable {
 
-    /// Generates the default outbound checklist items for the given trip.
+    /// Generates the default packing suggestions for the trip.
     ///
     /// Quantities for daily clothing scale with `max(1, trip.duration)`:
     /// - `"Roupas íntimas"`: `days + 1`

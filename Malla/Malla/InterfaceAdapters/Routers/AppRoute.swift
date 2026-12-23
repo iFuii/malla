@@ -9,9 +9,7 @@ import Foundation
 
 /// Represents stack-based navigation destinations pushed onto a tab's `NavigationStack`.
 ///
-/// Tab roots live in ``TabModel`` and modal sheets live in ``AppSheetRoute``, preventing invalid
-/// push calls (such as pushing a tab root or presenting a confirmation screen as a sheet) at
-/// compile time.
+/// Tab roots use ``TabModel`` and modal sheets use ``AppSheetRoute``.
 enum AppRoute: Hashable {
 
     // MARK: - Trips
@@ -24,12 +22,12 @@ enum AppRoute: Hashable {
     /// - Parameter id: The unique identifier of the trip to edit.
     case editTrip(UUID)
 
-    /// The checklist detail screen for a specific trip.
+    /// The trip detail screen containing the checklist and trip information.
     ///
     /// - Parameter id: The unique identifier of the trip to display.
     case tripDetails(UUID)
 
-    /// The confirmation screen shown after closing the outbound checklist.
+    /// Celebrates a saved checklist while the trip remains active.
     case packingDone
 
     // MARK: - Luggages

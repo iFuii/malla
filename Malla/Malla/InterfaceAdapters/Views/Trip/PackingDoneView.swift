@@ -4,18 +4,12 @@
 //
 //  Created by Felipe Colares Cardoso on 03/12/26.
 //
-//
-//  PackingDoneView.swift
-//  Malla
-//
-//  Tela exibida ao concluir a lista de ida ("Boa Viagem!").
-//
 
 import SwiftUI
 import UIKit
 import ImageIO
 
-/// Displays the completion screen shown after the outbound packing checklist is finished.
+/// Celebrates manual checklist completion after the changes have been saved.
 struct PackingDoneView: View {
     @Environment(Coordinator.self)
     private var coordinator
@@ -46,7 +40,7 @@ struct PackingDoneView: View {
                 .foregroundStyle(MallaTheme.TitleGreen)
                 .padding(.bottom, 15)
 
-            Text("Quando chegar a hora de voltar, vamos lembrar você dos itens que precisa levar para não deixar nada para trás!")
+            Text("Lista concluída! Você pode voltar à sua lista e editar os itens a qualquer momento.")
                 .font(.jakarta(14))
                 .foregroundStyle(MallaTheme.TitleGreen)
                 .multilineTextAlignment(.center)
@@ -57,7 +51,7 @@ struct PackingDoneView: View {
             Spacer()
 
             PrimaryButton("Prosseguir") {
-                coordinator.popToRoot()
+                coordinator.returnToTripList()
             }
             .padding(.bottom, 32)
         }

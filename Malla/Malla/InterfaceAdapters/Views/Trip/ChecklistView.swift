@@ -158,8 +158,13 @@ struct ChecklistView: View {
             Button("Cancelar", role: .cancel) { }
 
             Button("Concluir") {
+                let tab = coordinator.currentTab
+                let path = coordinator.path
                 Task {
-                    await viewModel.completeChecklist()
+                    guard await viewModel.completeChecklist(),
+                          coordinator.currentTab == tab,
+                          coordinator.path == path else { return }
+                    coordinator.push(.packingDone)
                 }
             }
         } message: {
