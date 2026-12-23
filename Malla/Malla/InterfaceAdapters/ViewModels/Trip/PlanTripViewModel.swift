@@ -44,20 +44,16 @@ final class PlanTripViewModel {
             refreshReminderDates()
         }
     }
-    /// Return date for round-trip journeys, or `nil` when not set.
+    /// Last day of the planned period, independent of the itinerary.
     var endDate: Date?
     /// Ordered identifiers of luggages assigned to the trip.
     var selectedLuggageIDs: [UUID] = []
     /// Draft and persisted reminders configured for this trip.
     var reminders: [Reminder] = []
+    /// Disabling alerts keeps the reminder titles and lead times available for reuse.
+    var remindersEnabled = false
     /// Recurrence choice shown in the trip repetition picker.
     var repeatChoice: TripRepeatChoice = .never
-    
-    /// Whether the "Ida e volta" toggle should be shown.
-    ///
-    /// Only same-day trips offer the choice: longer trips are always round trips, so the control
-    /// would have nothing to decide.
-    var showsRoundTripToggle: Bool { duration == 1 }
     
     private(set) var originCities: [Municipality] = []
     private(set) var destinationCities: [Municipality] = []
@@ -198,6 +194,7 @@ final class PlanTripViewModel {
         endDate = trip.endDate
         selectedLuggageIDs = trip.luggageIDs
         reminders = trip.reminders
+        remindersEnabled = trip.remindersEnabled
         repeatChoice = TripRepeatChoice(recurrence: trip.recurrence)
         isRoundTrip = trip.isRoundTrip
     }
@@ -472,6 +469,7 @@ final class PlanTripViewModel {
     /// - Returns: The unique identifier of the newly created reminder.
     @discardableResult
     func addReminder() -> UUID {
+        remindersEnabled = true
         let id = UUID()
         reminders.append(
             Reminder(
@@ -578,6 +576,7 @@ final class PlanTripViewModel {
             copy.title = cleanTitle
             return copy
         }
+        trip.remindersEnabled = remindersEnabled && !trip.reminders.isEmpty
         trip.recurrence = recurrence(for: repeatChoice, date: startDate)
         
         do {

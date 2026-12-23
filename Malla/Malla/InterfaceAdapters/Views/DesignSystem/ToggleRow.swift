@@ -15,6 +15,7 @@ struct ToggleRow: View {
     let title: String
     /// Binding to the toggle's boolean state.
     @Binding var isOn: Bool
+    var tint: Color = MallaTheme.add
 
     var body: some View {
         Toggle(isOn: $isOn) {
@@ -22,7 +23,7 @@ struct ToggleRow: View {
                 .font(.jakarta(14))
                 .foregroundStyle(MallaTheme.secondary)
         }
-        .tint(MallaTheme.add)
+        .tint(tint)
         .padding(.horizontal, MallaTheme.margin)
         .frame(minHeight: MallaTheme.rowHeight)
         .background(Capsule().fill(MallaTheme.card))

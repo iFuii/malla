@@ -71,17 +71,12 @@ struct PlanTripView: View {
                     }
                     section("Período") {
                         RangeCalendarView(start: Bindable(viewModel).startDate, end: Bindable(viewModel).endDate)
-                        // Define se a viagem é só de ida ou de ida e volta (selo do card).
-                        if viewModel.showsRoundTripToggle {
-                            ToggleRow(title: "Ida e volta", isOn: Bindable(viewModel).isRoundTrip)
-                        }
-                        }
-                    section("Motivo") { reasonPicker }
-                    section("Bagagem") {
-                        bagSection
+                        ToggleRow(title: "Ida e volta", isOn: Bindable(viewModel).isRoundTrip, tint: MallaTheme.greenAny)
                         repeatRow
                     }
-                    section("Lembretes (Opcional)") { reminderSection }
+                    section("Motivo") { reasonPicker }
+                    section("Bagagem") { bagSection }
+                    reminderSection
                     if let error = viewModel.errorMessage {
                         Text(error).font(.jakarta(13)).foregroundStyle(MallaTheme.danger)
                     }
@@ -257,21 +252,20 @@ struct PlanTripView: View {
     
     private var repeatRow: some View {
         HStack(spacing: 8) {
-            Text("Repetir viagem (Opcional)")
+            Text("Repetir Viagem")
                 .font(.jakarta(14))
                 .foregroundStyle(MallaTheme.titleNormal)
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
-            // O Spacer empurra o picker para a borda direita da cápsula.
             Spacer(minLength: 8)
-            Picker("Repetir viagem (Opcional)", selection: Bindable(viewModel).repeatChoice) {
+            Picker("Repetir Viagem", selection: Bindable(viewModel).repeatChoice) {
                 ForEach(TripRepeatChoice.allCases) { Text($0.rawValue).tag($0) }
             }
             .labelsHidden()
             .pickerStyle(.menu)
-            .tint(MallaTheme.TitleGreen)
+            .tint(.secondary)
             .fixedSize()
-            .accessibilityLabel("Repetir viagem (Opcional)")
+            .accessibilityLabel("Repetir Viagem")
         }
         .padding(.horizontal, MallaTheme.margin).frame(minHeight: MallaTheme.rowHeight)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -281,22 +275,30 @@ struct PlanTripView: View {
     // MARK: Lembretes
     
     private var reminderSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if !viewModel.reminders.isEmpty {
-                VStack(spacing: 0) {
-                    ForEach(viewModel.reminders) { reminder in
-                        reminderRow(reminder)
-                            .id(reminder.id)
-                        Divider().padding(.leading, 34)
-                    }
+        VStack(alignment: .leading, spacing: MallaTheme.itemSpacing) {
+            Toggle(isOn: Bindable(viewModel).remindersEnabled) {
+                Text("Lembretes")
+                    .font(.serif(20))
+                    .foregroundStyle(MallaTheme.titleNormal)
+            }
+            .tint(MallaTheme.greenAny)
+            .onChange(of: viewModel.remindersEnabled) { _, enabled in
+                if !enabled {
+                    pendingFocusReminderID = nil
+                    focusedReminderID = nil
                 }
-                .padding(.horizontal, 10)
             }
-            AddRow(title: "Adicionar lembrete") {
-                let newID = viewModel.addReminder()
-                pendingFocusReminderID = newID
+
+            if viewModel.remindersEnabled {
+                ForEach(viewModel.reminders) { reminder in
+                    reminderRow(reminder)
+                        .id(reminder.id)
+                }
+                AddRow(title: "Adicionar lembrete") {
+                    pendingFocusReminderID = viewModel.addReminder()
+                }
+                .id(Self.addReminderAnchorID)
             }
-            .id(Self.addReminderAnchorID)
         }
     }
 
@@ -341,29 +343,38 @@ struct PlanTripView: View {
             .accessibilityLabel("Nome do lembrete")
             .accessibilityValue(reminder.title.isEmpty ? "vazio" : reminder.title)
 
-            Menu {
-                Picker("Alerta", selection: Binding(
-                    get: { reminder.offset ?? TripReminderOffset.none },
-                    set: { viewModel.setReminderOffset(reminder.id, $0) }
-                )) {
-                    ForEach(TripReminderOffset.allCases) { Text($0.rawValue).tag($0) }
-                }
-            } label: {
-                HStack(spacing: 4) {
-                    Text((reminder.offset ?? TripReminderOffset.none).rawValue)
-                        .font(.jakarta(12))
-                        .lineLimit(1)
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.system(size: 10, weight: .semibold))
-                }
-                .foregroundStyle(MallaTheme.tertiaryText)
-                .frame(minHeight: 44, alignment: .trailing)
-                .contentShape(Rectangle())
+            if focusedReminderID == reminder.id {
+                reminderOffsetMenu(reminder)
             }
-            .accessibilityLabel("Antecedência do lembrete")
-            .accessibilityValue((reminder.offset ?? TripReminderOffset.none).rawValue)
         }
+        .padding(.horizontal, MallaTheme.margin)
         .frame(minHeight: MallaTheme.rowHeight)
+        .background(Capsule().fill(MallaTheme.card))
+    }
+
+    /// Keep the full title visible until the user starts editing a reminder.
+    private func reminderOffsetMenu(_ reminder: Reminder) -> some View {
+        Menu {
+            Picker("Alerta", selection: Binding(
+                get: { reminder.offset ?? TripReminderOffset.none },
+                set: { viewModel.setReminderOffset(reminder.id, $0) }
+            )) {
+                ForEach(TripReminderOffset.allCases) { Text($0.rawValue).tag($0) }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text((reminder.offset ?? TripReminderOffset.none).rawValue)
+                    .font(.jakarta(12))
+                    .lineLimit(1)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 10, weight: .semibold))
+            }
+            .foregroundStyle(MallaTheme.tertiaryText)
+            .frame(minHeight: 44, alignment: .trailing)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Antecedência do lembrete")
+        .accessibilityValue((reminder.offset ?? TripReminderOffset.none).rawValue)
     }
 }
 
