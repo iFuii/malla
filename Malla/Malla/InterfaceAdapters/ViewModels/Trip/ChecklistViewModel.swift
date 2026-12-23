@@ -2,26 +2,15 @@
 //  ChecklistViewModel.swift
 //  Malla
 //
-//  ViewModel da tela "Checklist da viagem".
-//
-//  Itens são linhas de `TripItemModel`: cada ação (marcar, adicionar, remover, quantidade) passa
-//  por um use case de item, não pelo save da viagem.
-//
 
 import Foundation
 import Observation
 
-/// View model for the trip checklist screen.
+/// Manages one packing checklist for the trip displayed in ``TripDetailView``.
 ///
-/// [CHANGED] The checklist no longer comes from `Trip`. The items are read from
-/// ``GetTripItemInputBoundary`` and written through the item boundaries, so checking a box updates one
-/// row instead of rewriting the whole trip.
-///
-/// [CHANGED] `isReturnLeg` is derived from the data: the trip is on the return leg once it has
-/// return items. Nothing is stored on the trip for it, and closing the outbound list only copies
-/// the items — no trip save is involved.
-///
-/// Navigation stays in the ``Coordinator``, called by the view, so this type knows no routes.
+/// ``activeItems`` contains the items from all bags. ``items`` filters them by the
+/// selected bag, while ``isChecklistCompleted`` considers the whole checklist.
+/// Item edits are saved individually. Completing the checklist leaves the trip active.
 @MainActor
 @Observable
 final class ChecklistViewModel {
@@ -32,8 +21,6 @@ final class ChecklistViewModel {
     private(set) var state: ScreenLoadState = .loading
     /// A user-facing message for the last failure, or `nil` when there is none.
     private(set) var errorMessage: String?
-    /// Whether the outbound finish-packing confirmation alert is visible.
-    var isShowingFinishPackingAlert = false
     /// All registered luggage.
     private(set) var luggage: [Luggage] = []
     /// The luggage (tab) selected in the chip selector.
@@ -82,7 +69,7 @@ final class ChecklistViewModel {
 
     // MARK: Loading
 
-    /// Loads the trip, the luggage list and both checklist legs, then marks the screen as ready.
+    /// Loads the trip if needed, refreshes its bags and fetches the unified checklist.
     ///
     /// Sets ``state`` to `.notFound` if the trip does not exist.
     func load() async {
@@ -272,7 +259,7 @@ final class ChecklistViewModel {
         }
     }
 
-    /// Adds a custom item manually entered by the user to the selected luggage and active leg.
+    /// Adds a custom item to the selected bag, falling back to the trip's first bag.
     ///
     /// Blank names are ignored and quantities below `1` are clamped to `1`. Reports a user-facing
     /// error in ``errorMessage`` when no luggage is available or when persistence fails so failures
@@ -386,27 +373,7 @@ final class ChecklistViewModel {
         await loadItems()
     }
 
-    // MARK: Outbound → return cycle
-
-    /// Opens the confirmation alert before closing the outbound checklist.
-    func requestFinishPacking() {
-        isShowingFinishPackingAlert = true
-    }
-
-    /// Dismisses the confirmation alert and keeps the user on the outbound checklist.
-    func cancelFinishPacking() {
-        isShowingFinishPackingAlert = false
-    }
-
-    /// Completes the trip (it moves to the "Completed" tab).
-    ///
-    /// - Returns: `true` if the trip was saved.
-    @discardableResult
-    func finishReturn() async -> Bool {
-        guard var current = trip else { return false }
-        current.isReturnCompleted = true
-        return await persist(current)
-    }
+    // MARK: - Checklist completion and editing
 
     /// Saves the current state of the trip (luggage, reminders, completion).
     ///
@@ -417,7 +384,8 @@ final class ChecklistViewModel {
         return await persist(current)
     }
     
-    /// Explicitly completes the checklist without changing individual items.
+    /// Saves manual completion without changing item checkmarks or completing the trip.
+    /// Adding an unchecked item or unchecking an item clears manual completion.
     @discardableResult
     func completeChecklist() async -> Bool {
         guard var current = trip else { return false }

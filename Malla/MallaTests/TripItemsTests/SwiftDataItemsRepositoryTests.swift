@@ -10,7 +10,7 @@ import Testing
 import SwiftData
 @testable import Malla
 
-/// Integration tests for ``SwiftDataTripItemsRepository`` covering CRUD, bridging, and outbound close.
+/// Tests SwiftData item persistence, registered bags and isolation between trips.
 @Suite("SwiftDataTripItemsRepository")
 @MainActor
 struct SwiftDataItemsRepositoryTests {
@@ -369,55 +369,6 @@ struct SwiftDataItemsRepositoryTests {
         #expect(empty.isEmpty)
     }
 
-    // MARK: - closeOutbound
-
-    @Test("closeOutbound copies outbound items as unchecked return items and is idempotent")
-    func closeOutboundCopiesAndIsIdempotent() async throws {
-        let (repository, container) = try mock.makeSUT()
-        let trip = try mock.seedTrip(in: container)
-        let luggageID = try mock.seedLuggage(in: container, name: "Mala Principal", trip: trip)
-
-        _ = try mock.seedItem(
-            in: container,
-            luggageID: luggageID,
-            name: "Camisetas",
-            quantity: 4,
-            size: 1.5,
-            isEssencial: true,
-            isChecked: true,
-            isReturn: false,
-            isCustom: false
-        )
-        _ = try mock.seedItem(
-            in: container,
-            luggageID: luggageID,
-            name: "Violão",
-            quantity: 1,
-            size: nil,
-            isEssencial: false,
-            isChecked: true,
-            isReturn: false,
-            isCustom: true
-        )
-
-        try await repository.closeOutbound(luggages: [luggageID])
-
-        let returnItems = try await repository.getItems(luggages: [luggageID], isReturn: true)
-        #expect(returnItems.count == 2)
-        #expect(returnItems.allSatisfy { $0.isReturn && !$0.isChecked && $0.luggageID == luggageID })
-        let customCopy = try #require(returnItems.first(where: { $0.name == "Violão" }))
-        #expect(customCopy.isCustom == true)
-        let shirtCopy = try #require(returnItems.first(where: { $0.name == "Camisetas" }))
-        #expect(shirtCopy.quantity == 4)
-        #expect(shirtCopy.size == 1.5)
-        #expect(shirtCopy.isEssencial == true)
-
-        // Second call must be idempotent and not duplicate items
-        try await repository.closeOutbound(luggages: [luggageID])
-        let returnItemsAfterSecondCall = try await repository.getItems(luggages: [luggageID], isReturn: true)
-        #expect(returnItemsAfterSecondCall.count == 2)
-    }
-
     // MARK: - Registered LuggageModel bridging
 
     @Test("create persists both essential and non-essential items for a registered LuggageModel")
@@ -540,9 +491,8 @@ struct SwiftDataItemsRepositoryTests {
         #expect(persistedB.tripID == tripB.id)
         #expect(persistedB.trip?.id == tripB.id)
     }
-
-    @Test("delete and closeOutbound on Trip A never mutate or leak into Trip B sharing the same luggage")
-    func deleteAndCloseOutboundIsolatedAcrossTrips() async throws {
+    @Test("Deleting items from one trip preserves other trips sharing the same luggage")
+    func deleteIsolatedAcrossTrips() async throws {
         let (repository, container) = try mock.makeSUT()
         let tripA = try mock.seedTrip(in: container, name: "Viagem A")
         let tripB = try mock.seedTrip(in: container, name: "Viagem B")
@@ -566,35 +516,6 @@ struct SwiftDataItemsRepositoryTests {
         try await repository.create(itemA, luggage: sharedLuggageID)
         try await repository.create(itemB, luggage: sharedLuggageID)
 
-        // Attempt to delete both IDs under Trip A scope: only Trip A's item is removed if deleted,
-        // so first test closeOutbound on Trip A while both items exist.
-        try await repository.updateChecked(id: itemA.id, isChecked: true)
-        try await repository.updateQuantity(id: itemA.id, quantity: 4)
-        try await repository.closeOutbound(luggages: [sharedLuggageID], tripID: tripA.id)
-
-        let returnA = try await repository.getItems(luggages: [sharedLuggageID], tripID: tripA.id, isReturn: true)
-        let returnB = try await repository.getItems(luggages: [sharedLuggageID], tripID: tripB.id, isReturn: true)
-        let outboundB = try await repository.getItems(luggages: [sharedLuggageID], tripID: tripB.id, isReturn: false)
-
-        #expect(returnA.count == 1)
-        #expect(returnA.first?.quantity == 4)
-        #expect(returnA.first?.isChecked == false)
-        #expect(returnA.first?.tripID == tripA.id)
-
-        // Trip B must NOT have any return items and its outbound item must be unchanged
-        #expect(returnB.isEmpty)
-        #expect(outboundB.count == 1)
-        #expect(outboundB.first?.id == itemB.id)
-        #expect(outboundB.first?.quantity == 6)
-        #expect(outboundB.first?.isChecked == false)
-
-        // Closing outbound for Trip B still works independently after Trip A already closed
-        try await repository.closeOutbound(luggages: [sharedLuggageID], tripID: tripB.id)
-        let returnBAfterClose = try await repository.getItems(luggages: [sharedLuggageID], tripID: tripB.id, isReturn: true)
-        #expect(returnBAfterClose.count == 1)
-        #expect(returnBAfterClose.first?.quantity == 6)
-        #expect(returnBAfterClose.first?.tripID == tripB.id)
-
         // Deleting with Trip A scope cannot delete Trip B's item even if itemB.id is passed
         try await repository.delete(item: [itemA.id, itemB.id], luggage: sharedLuggageID, tripID: tripA.id)
         let remainingOutboundA = try await repository.getItems(luggages: [sharedLuggageID], tripID: tripA.id, isReturn: false)
@@ -602,4 +523,5 @@ struct SwiftDataItemsRepositoryTests {
         #expect(remainingOutboundA.isEmpty)
         #expect(remainingOutboundB.map(\.id) == [itemB.id])
     }
+
 }

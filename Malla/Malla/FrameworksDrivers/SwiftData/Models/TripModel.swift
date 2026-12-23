@@ -8,14 +8,10 @@
 import Foundation
 import SwiftData
 
-/// The SwiftData model of a trip.
+/// Persists the trip, its bag identifiers and its checklist settings.
 ///
-/// [CHANGED] `checklistData` and `returnChecklistData` are gone. The checklist used to be a JSON
-/// blob inside this table only because ``TripItemModel`` had no checked state and no notion of
-/// outbound/return; both now exist, so the items live where they belong.
-///
-/// Nothing was added here: the leg of the checklist is derived from the items, so this table does
-/// not need a flag for it.
+/// Each ``TripItemModel`` stores its own quantity and checkmark. For older trips,
+/// ``usesLegacyReturnItems`` records which list supplies the unified checklist.
 @Model
 final class TripModel {
 

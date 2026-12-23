@@ -1,5 +1,5 @@
 //
-//  SwiftDataItemsRepository.swift
+//  SwiftDataTripItemsRepository.swift
 //  Malla
 //
 //  Created by Pedro Monge Silveira on 30/11/26.
@@ -10,8 +10,9 @@ import SwiftData
 
 /// SwiftData implementation of ``TripItemsRepository``.
 ///
-/// Scopes item reads, deletions, and outbound-to-return copies by `tripID` so multiple trips
-/// sharing the same registered ``LuggageModel`` keep completely independent checklists.
+/// Scopes items by trip so the same bag can be reused across trips. Checklist reads
+/// and custom item creation use ``ChecklistStorage`` to select the same persisted list,
+/// even after the last item in a legacy return list has been removed.
 @ModelActor
 actor SwiftDataTripItemsRepository: TripItemsRepository {
 
@@ -205,41 +206,5 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
             }
         }
         return try await getItems(luggages: ids, tripID: tripID, isReturn: isReturn)
-    }
-
-    // MARK: - Outbound → return
-
-    func closeOutbound(luggages ids: [UUID], tripID: UUID?) async throws {
-        let luggages = try storage.getLuggages(by: ids)
-        let items = luggages.flatMap { luggage -> [TripItemModel] in
-            let expectedTripID = tripID ?? luggage.trip?.id
-            return (luggage.items ?? []).filter {
-                effectiveTripID(of: $0) == expectedTripID
-            }
-        }
-
-        // Idempotent: the return list already exists for this trip scope, nothing to copy.
-        guard !items.contains(where: { $0.isReturn }) else { return }
-
-        for item in items where !item.isReturn {
-            let copy = TripItemModel(
-                id: UUID(),
-                name: item.name,
-                quantity: item.quantity,
-                size: item.size,
-                isEssencial: item.isEssencial,
-                isChecked: false,
-                isReturn: true,
-                isCustom: item.isCustom,
-                isQuantityEdited: item.isQuantityEdited,
-                catalogID: item.catalogID,
-                tripID: effectiveTripID(of: item) ?? tripID
-            )
-            copy.luggage = item.luggage
-            copy.trip = item.trip
-            modelContext.insert(copy)
-        }
-
-        try modelContext.save()
     }
 }

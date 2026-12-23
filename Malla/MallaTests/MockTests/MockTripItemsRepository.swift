@@ -10,15 +10,14 @@ import Foundation
 
 /// In-memory double for ``TripItemsRepository`` used by the use case tests.
 ///
-/// `getItems(luggages:tripID:isReturn:)`, `delete(item:luggage:tripID:)`, and
-/// `closeOutbound(luggages:tripID:)` enforce `tripID` scoping so tests verify per-trip isolation.
+/// Filters reads and deletions by trip and bag. Tests can set ``legacyReturnTripIDs``
+/// to simulate a trip whose checklist uses its saved return items.
 final class MockTripItemsRepository: TripItemsRepository, @unchecked Sendable {
 
     private(set) var stored: [Items] = []
     private(set) var deletedCalls: [(ids: [UUID], luggageID: UUID, tripID: UUID?)] = []
     private(set) var updatedCalls: [(id: UUID, quantity: Int)] = []
     private(set) var checkedCalls: [(id: UUID, isChecked: Bool)] = []
-    private(set) var closedOutboundCalls: [(luggages: [UUID], tripID: UUID?)] = []
     private(set) var createdItems: [Items] = []
     private(set) var createdLuggageIDs: [UUID] = []
     private(set) var getItemsCalls: [[UUID]] = []
@@ -95,24 +94,5 @@ final class MockTripItemsRepository: TripItemsRepository, @unchecked Sendable {
             tripID: tripID,
             isReturn: legacyReturnTripIDs.contains(tripID)
         )
-    }
-
-    func closeOutbound(luggages ids: [UUID], tripID: UUID?) async throws {
-        if let errorToThrow { throw errorToThrow }
-        closedOutboundCalls.append((ids, tripID))
-
-        let scoped = stored.filter { item in
-            (item.luggageID.map { ids.contains($0) } ?? false)
-                && item.tripID == tripID
-        }
-        guard !scoped.contains(where: { $0.isReturn }) else { return }
-
-        for item in scoped where !item.isReturn {
-            var copy = item
-            copy.id = UUID()
-            copy.isChecked = false
-            copy.isReturn = true
-            stored.append(copy)
-        }
     }
 }

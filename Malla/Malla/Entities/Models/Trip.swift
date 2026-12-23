@@ -7,15 +7,11 @@
 
 import Foundation
 
-/// A user trip (the **Entities** layer: only `Foundation`, no SwiftUI/SwiftData).
+/// A planned trip with its itinerary, bags, reminders and completion state.
 ///
-/// [CHANGED] The checklist left this entity. `items`, `returnItems`, `activeItems` and
-/// `closeOutboundList()` were removed: the items are now rows in ``TripItemModel``, owned by
-/// ``TripItemsRepository``, so the checklist screen no longer loads the whole trip to show them.
-///
-/// [CHANGED] `leg` was removed with them. The leg is no longer a property of the trip: it is
-/// derived from the checklist itself (the trip is on the return leg once it has return items), and
-/// that derivation belongs to the checklist view model, which is the only place that needs it.
+/// ``isReturnCompleted`` controls whether the trip appears under completed trips.
+/// ``isChecklistManuallyCompleted`` records the user's decision to finish packing.
+/// The checklist items are stored separately through ``TripItemsRepository``.
 nonisolated struct Trip: Identifiable, Equatable, Sendable {
 
     let id: UUID
@@ -80,10 +76,7 @@ nonisolated struct Trip: Identifiable, Equatable, Sendable {
 
     // MARK: Trip rules
 
-    /// The trip type shown on the card: "Ida" or "Ida e volta".
-    ///
-    /// Different from the checklist leg, which is derived from the items and lives in the
-    /// checklist view model.
+    /// The itinerary selected during planning, independent of checklist progress.
     var way: WayTypeModel { isRoundTrip ? .roundTrip : .goWay }
 
     var endDate: Date {

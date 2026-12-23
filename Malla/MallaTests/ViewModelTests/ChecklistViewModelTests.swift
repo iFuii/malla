@@ -400,27 +400,4 @@ struct ChecklistViewModelTests {
 
         #expect(sut.viewModel.trip?.luggageIDs == [sut.first.id, sut.second.id, extra.id])
     }
-
-    // MARK: Trip completion
-
-    @Test("It should mark the trip as completed")
-    func finishReturn() async {
-        let sut = await makeLoadedSUT()
-
-        let saved = await sut.viewModel.finishReturn()
-
-        #expect(saved)
-        #expect(sut.viewModel.isReturnCompleted)
-    }
-
-    @Test("It should toggle finish-packing confirmation alert state declaratively")
-    func finishPackingAlertState() async {
-        let sut = await makeLoadedSUT()
-
-        #expect(sut.viewModel.isShowingFinishPackingAlert == false)
-        sut.viewModel.requestFinishPacking()
-        #expect(sut.viewModel.isShowingFinishPackingAlert == true)
-        sut.viewModel.cancelFinishPacking()
-        #expect(sut.viewModel.isShowingFinishPackingAlert == false)
-    }
 }

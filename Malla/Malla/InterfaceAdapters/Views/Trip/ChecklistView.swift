@@ -2,23 +2,15 @@
 //  ChecklistView.swift
 //  Malla
 //
-//  Tela "Checklist da viagem" com o visual aprovado.
-//  Estado e regras (progresso, filtro por bagagem, ida → volta, persistência) estão no
-//  `ChecklistViewModel`. A View guarda apenas estado visual: modo de edição, rascunho do novo item,
-//  seção expandida e o arrasto para marcar vários itens.
-//
+
 import SwiftUI
 import TipKit
 
-/// The trip checklist screen: summary card, luggage chips, essential and other items, and the
-/// edit / conclude actions.
+/// Displays the selected bag and the completion status of the entire checklist.
 ///
-/// State and rules (progress, per-luggage filter, outbound → return cycle, persistence) live in
-/// ``ChecklistViewModel``. The view keeps only visual state (edit mode, the new-item draft, the
-/// expanded section, and the drag that checks several items).
-///
-/// Navigation happens only after the view model reports a successful operation, so a failed write
-/// keeps the user on the screen where the error message is shown.
+/// ``TripDetailView`` owns the shared ``ChecklistViewModel``. This view keeps the
+/// editing draft, gestures and confirmation dialogs in local state. Confirming
+/// completion asks the view model to save the checklist without ending the trip.
 struct ChecklistView: View {
     @Bindable var viewModel: ChecklistViewModel
     @Environment(Coordinator.self) private var coordinator
@@ -26,6 +18,7 @@ struct ChecklistView: View {
     @State private var essentialsExpanded = true
     @State private var showingLuggagePicker = false
     @State private var showingRemoveBag = false
+    @State private var showingChecklistCompletion = false
     @State private var checkmarkFrames: [UUID: CGRect] = [:]
     @State private var dragVisited: Set<UUID> = []
     @State private var draftEssential: Bool?
@@ -92,7 +85,7 @@ struct ChecklistView: View {
                             .frame(maxWidth: .infinity)
                     } else {
                         PrimaryButton("Concluir Lista", isWide: true) {
-                            concludeList()
+                            showingChecklistCompletion = true
                         }
                     }
                 }
@@ -161,10 +154,8 @@ struct ChecklistView: View {
         } message: {
             Text("A mala e os itens dela serão removidos desta viagem. Ela continuará cadastrada em Minhas Bagagens.")
         }
-        .alert("Concluir lista?", isPresented: $viewModel.isShowingFinishPackingAlert) {
-            Button("Cancelar", role: .cancel) {
-                viewModel.cancelFinishPacking()
-            }
+        .alert("Concluir lista?", isPresented: $showingChecklistCompletion) {
+            Button("Cancelar", role: .cancel) { }
 
             Button("Concluir") {
                 Task {
@@ -172,7 +163,7 @@ struct ChecklistView: View {
                 }
             }
         } message: {
-            Text("A lista será concluída mesmo que existam itens desmarcados. Você poderá reiniciá-la quando quiser.")
+            Text("A lista será concluída mesmo que existam itens desmarcados. Você poderá continuar editando os itens quando quiser.")
         }
         .onChange(of: coordinator.sheet) { oldValue, newValue in
             if case .createTripLuggage = oldValue, newValue == nil {
@@ -318,11 +309,6 @@ struct ChecklistView: View {
         if let item = viewModel.items.first(where: { $0.id == id }), !item.isChecked {
             Task { await viewModel.toggle(item) }
         }
-    }
-    
-    /// Requests confirmation before manually completing the checklist.
-    private func concludeList() {
-        viewModel.requestFinishPacking()
     }
     
     private func consumeDraft() -> (name: String, essential: Bool, quantity: Int)? {

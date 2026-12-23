@@ -17,8 +17,8 @@ import Observation
 /// repositories. Domain failures are reported through ``ItemsUseCaseError`` and translated into
 /// user-facing messages here.
 ///
-/// The screen reads the outbound list of ``luggage``. Return items are copies created when the
-/// outbound checklist of a trip is closed, so showing them here would duplicate every row.
+/// The bag screen excludes legacy return copies to avoid showing items twice.
+/// The trip checklist resolves its own active list through ``GetTripItemInputBoundary``.
 ///
 /// ## Loading state
 ///
