@@ -1,5 +1,5 @@
 //
-//  TripItemsModel.swift
+//  TripItemsRepository.swift
 //  Malla
 //
 //  Created by Pedro Monge Silveira on 02/12/26.
@@ -9,8 +9,8 @@ import Foundation
 
 /// Persistence contract for luggage items.
 ///
-/// Operations that read, delete, or close outbound items accept an optional `tripID` so multiple
-/// trips sharing the same registered luggage keep completely isolated checklists.
+/// Reads and deletions use the trip identifier to isolate checklists that share a bag.
+/// Use ``getChecklistItems(luggages:tripID:)`` to load a trip's active items.
 protocol TripItemsRepository: Sendable {
 
     /// Persists a new item linked to the given luggage (and scoped to `item.tripID` when present).
@@ -25,17 +25,21 @@ protocol TripItemsRepository: Sendable {
     /// Checks or unchecks the item in the checklist.
     func updateChecked(id: UUID, isChecked: Bool) async throws
 
+    /// Applies a confirmed draft in one transaction, preserving unrelated rows.
+    func saveChecklistEdits(_ edits: ChecklistEdits) async throws
+
+    /// Clears every checkmark and manual completion for the active checklist in one save.
+    func resetChecklist(tripID: UUID) async throws
+
     /// Fetches items matching the specified identifiers.
     func getItems(ids: [UUID]) async throws -> [Items]
 
     /// Items of the given luggages, scoped to `tripID` when provided, from a single leg (outbound or return).
     func getItems(luggages ids: [UUID], tripID: UUID?, isReturn: Bool) async throws -> [Items]
 
-    /// Closes the outbound list for `tripID` (when provided) across `luggages`: copies the items
-    /// as return items, all unchecked.
-    ///
-    /// Idempotent: does nothing when the return list already exists for that scope.
-    func closeOutbound(luggages ids: [UUID], tripID: UUID?) async throws
+    /// Returns the unified checklist items for the specified trip,
+    /// preserving compatibility with legacy checklists.
+    func getChecklistItems(luggages ids: [UUID], tripID: UUID) async throws -> [Items]
 }
 
 extension TripItemsRepository {
@@ -48,10 +52,5 @@ extension TripItemsRepository {
     /// Reads items of the given luggages without an explicit trip scope.
     func getItems(luggages ids: [UUID], isReturn: Bool) async throws -> [Items] {
         try await getItems(luggages: ids, tripID: nil, isReturn: isReturn)
-    }
-
-    /// Closes the outbound list for the given luggages without an explicit trip scope.
-    func closeOutbound(luggages ids: [UUID]) async throws {
-        try await closeOutbound(luggages: ids, tripID: nil)
     }
 }

@@ -132,6 +132,7 @@ final class TripItemMock {
             isChecked: model.isChecked,
             isReturn: model.isReturn,
             isCustom: model.isCustom,
+            isQuantityEdited: model.isQuantityEdited,
             luggageID: luggageID,
             tripID: resolvedTripID
         )

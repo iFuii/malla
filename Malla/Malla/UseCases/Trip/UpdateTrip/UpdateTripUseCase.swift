@@ -32,10 +32,12 @@ struct UpdateTripUseCase: UpdateTripInputBoundary {
 
     /// Validates `trip`, updates it in storage, and synchronizes pending notifications.
     ///
-    /// - Parameter trip: Updated trip entity.
+    /// - Parameters:
+    ///   - trip: Updated trip entity.
+    ///   - reconcilingChecklist: Reconcile catalog items in the same transaction as the trip.
     /// - Returns: The persisted ``Trip`` entity.
     /// - Throws: ``TripError/emptyName`` when the trimmed trip name is empty.
-    func updateTrip(_ trip: Trip) async throws -> Trip {
+    func updateTrip(_ trip: Trip, reconcilingChecklist: Bool = false) async throws -> Trip {
         let name = trip.name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw TripError.emptyName }
 
@@ -43,7 +45,7 @@ struct UpdateTripUseCase: UpdateTripInputBoundary {
         entity.name = name
 
         let previousTrip = try? await repository.get().first(where: { $0.id == entity.id })
-        let updatedTrip = try await repository.update(entity)
+        let updatedTrip = try await repository.update(entity, reconcilingChecklist: reconcilingChecklist)
         await syncNotifications(previousTrip: previousTrip, updatedTrip: updatedTrip)
         return updatedTrip
     }
@@ -52,7 +54,7 @@ struct UpdateTripUseCase: UpdateTripInputBoundary {
         guard let notificationScheduler else { return }
 
         let oldIDs = Set(previousTrip?.reminders.map(\.id) ?? [])
-        let activeReminders = updatedTrip.reminders.filter { $0.offset != TripReminderOffset.none }
+        let activeReminders = updatedTrip.activeReminders
         let activeIDs = Set(activeReminders.map(\.id))
         let disabledIDs = updatedTrip.reminders.filter { $0.offset == TripReminderOffset.none }.map(\.id)
         let idsToCancel = Array(oldIDs.subtracting(activeIDs).union(disabledIDs))
@@ -62,7 +64,7 @@ struct UpdateTripUseCase: UpdateTripInputBoundary {
         }
 
         let shouldReschedule = previousTrip == nil
-            || previousTrip?.reminders != updatedTrip.reminders
+            || previousTrip?.activeReminders != activeReminders
             || previousTrip?.destination != updatedTrip.destination
 
         guard shouldReschedule, !activeReminders.isEmpty else { return }

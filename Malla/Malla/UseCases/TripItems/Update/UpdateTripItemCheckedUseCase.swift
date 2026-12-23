@@ -7,18 +7,18 @@
 
 import Foundation
 
-/// Checks or unchecks an item in the checklist.
-///
-/// This is the operation the checklist was missing. Before the SwiftData migration, checking
-/// an item was a JSON mutation inside `TripModel`, saved with the whole trip through
-/// `UpdateTripInputBoundary`. Now each tap writes a single row, so the checklist does not rewrite
-/// the trip on every check.
+/// Updates a single checkmark or resets the checklist. The repository clears
+/// manual completion in the same save as the changed checkmarks.
 struct UpdateTripItemCheckedUseCase: UpdateTripItemCheckedInputBoundary {
 
     private let repository: any TripItemsRepository
 
     init(repository: any TripItemsRepository) {
         self.repository = repository
+    }
+
+    func resetChecklist(tripID: UUID) async throws {
+        try await repository.resetChecklist(tripID: tripID)
     }
 
     func execute(id: UUID, isChecked: Bool) async throws {

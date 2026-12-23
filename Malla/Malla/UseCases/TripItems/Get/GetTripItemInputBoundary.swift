@@ -9,8 +9,7 @@ import Foundation
 
 /// Read boundary of the checklist items.
 ///
-/// Queries every luggage of a trip for a single leg, scoped to `tripID` when provided so trips
-/// reusing the same registered luggage never share items.
+/// Supports unified trip checklists and explicit leg queries for existing callers.
 protocol GetTripItemInputBoundary: Sendable {
     /// Returns the items of `luggages` for the specified leg, scoped to `tripID` when present.
     ///
@@ -20,6 +19,9 @@ protocol GetTripItemInputBoundary: Sendable {
     ///   - isReturn: `false` for outbound items, `true` for return items.
     /// - Returns: The matching domain items.
     func get(luggages: [UUID], tripID: UUID?, isReturn: Bool) async throws -> [Items]
+
+    /// Returns the unified checklist for the specified trip.
+    func getChecklist(luggages: [UUID], tripID: UUID) async throws -> [Items]
 }
 
 extension GetTripItemInputBoundary {

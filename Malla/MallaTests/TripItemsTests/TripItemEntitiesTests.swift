@@ -26,6 +26,7 @@ struct TripItemEntitiesTests {
         #expect(defaultItem.isChecked == false)
         #expect(defaultItem.isReturn == false)
         #expect(defaultItem.isCustom == false)
+        #expect(defaultItem.isQuantityEdited == false)
         #expect(defaultItem.luggageID == nil)
         #expect(defaultItem.tripID == nil)
 
@@ -99,9 +100,18 @@ struct TripItemEntitiesTests {
         #expect(model.quantity == 1)
         #expect(model.size == nil)
         #expect(model.isEssencial == false)
+        #expect(model.isQuantityEdited == nil)
         #expect(model.trip == nil)
         #expect(model.tripID == nil)
         #expect(model.luggage == nil)
+    }
+
+    @Test("Mapping preserves catalog identity and all three quantity states", arguments: [nil, false, true] as [Bool?])
+    func mapEditHistory(edited: Bool?) {
+        let item = Items(name: "Meias", quantity: 3, isQuantityEdited: edited, catalogID: "socks")
+        let model = TripItemMapper.toModel(item)
+        #expect(model.isQuantityEdited == edited)
+        #expect(TripItemMapper.toEntity(model) == item)
     }
 
     // MARK: - ItemsUseCaseError

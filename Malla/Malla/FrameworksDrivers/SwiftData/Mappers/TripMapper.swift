@@ -27,8 +27,10 @@ nonisolated enum TripMapper {
             destination: model.destination,
             luggageIDs: model.luggage ?? [],
             reminders: (model.reminders ?? []).map(ReminderMapper.toEntity),
+            remindersEnabled: model.remindersEnabled,
             isReturnCompleted: model.isReturnCompleted ?? false,
-            isRoundTrip: model.isRoundTrip ?? true
+            isRoundTrip: model.isRoundTrip ?? true,
+            isChecklistManuallyCompleted: model.isChecklistManuallyCompleted ?? false
         )
     }
 
@@ -51,8 +53,11 @@ nonisolated enum TripMapper {
             origin: entity.origin,
             destination: entity.destination,
             isReturnCompleted: entity.isReturnCompleted,
-            isRoundTrip: entity.isRoundTrip
+            isRoundTrip: entity.isRoundTrip,
+            isChecklistManuallyCompleted: entity.isChecklistManuallyCompleted
         )
+        model.remindersEnabled = entity.remindersEnabled
+        model.usesLegacyReturnItems = false
         model.reminders = entity.reminders.map { ReminderMapper.toModel($0, trip: model) }
         return model
     }
@@ -76,5 +81,8 @@ nonisolated enum TripMapper {
         model.luggage = entity.luggageIDs
         model.isReturnCompleted = entity.isReturnCompleted
         model.isRoundTrip = entity.isRoundTrip
+        model.remindersEnabled = entity.remindersEnabled
+        model.isChecklistManuallyCompleted = entity.isChecklistManuallyCompleted
+        
     }
 }

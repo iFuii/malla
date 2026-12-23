@@ -22,7 +22,7 @@ struct CalculateLuggageOccupationTests {
 
     private final class MockUpdateTrip: UpdateTripInputBoundary {
         private(set) var updatedTrips: [Trip] = []
-        func updateTrip(_ trip: Trip) async throws -> Trip {
+        func updateTrip(_ trip: Trip, reconcilingChecklist: Bool) async throws -> Trip {
             updatedTrips.append(trip)
             return trip
         }
@@ -183,7 +183,7 @@ struct CalculateLuggageOccupationTests {
             deleteTripItem: SpyDeleteTripItemUseCase(source: getItems),
             updateQuantity: SpyUpdateTripItemQuantityUseCase(source: getItems),
             updateChecked: SpyUpdateTripItemCheckedUseCase(source: getItems),
-            closeOutboundItems: SpyCloseOutboundItemsUseCase(source: getItems)
+            saveEdits: SaveChecklistEditsUseCase(repository: MockTripItemsRepository()),
         )
 
         await viewModel.load()

@@ -16,7 +16,7 @@ private enum TestRepositoryError: Error, Equatable {
 
 // MARK: - CreateItemUseCase
 
-/// Unit tests for trip item creation, retrieval, deletion, quantity, checked, and outbound close use cases.
+/// Tests item creation, input validation and persistence errors in ``CreateItemUseCase``.
 @Suite("CreateItemUseCase")
 @MainActor
 struct UseCaseTripItensTests {
@@ -453,60 +453,6 @@ struct UpdateTripItemCheckedUseCaseTests {
 
         await #expect(throws: ItemsUseCaseError.notFound) {
             try await sut.execute(id: UUID(), isChecked: true)
-        }
-    }
-}
-
-// MARK: - CloseOutboundItemsUseCase
-
-/// Unit tests for ``CloseOutboundItemsUseCase``.
-@Suite("CloseOutboundItemsUseCase")
-@MainActor
-struct CloseOutboundItemsUseCaseTests {
-
-    private func makeSUT() -> (sut: CloseOutboundItemsUseCase, repository: MockTripItemsRepository) {
-        let repository = MockTripItemsRepository()
-        let sut = CloseOutboundItemsUseCase(repository: repository)
-        return (sut, repository)
-    }
-
-    @Test("It should throw emptyLuggage when luggages is empty and not call repository")
-    func throwsWhenLuggagesEmpty() async {
-        let (sut, repository) = makeSUT()
-
-        await #expect(throws: ItemsUseCaseError.emptyLuggage) {
-            try await sut.execute(luggages: [])
-        }
-        #expect(repository.closedOutboundCalls.isEmpty)
-    }
-
-    @Test("It should copy outbound items to unchecked return items via repository")
-    func closesOutboundSuccessfully() async throws {
-        let (sut, repository) = makeSUT()
-        let luggageID = UUID()
-        let tripID = UUID()
-        let outbound = Items(name: "Camiseta", quantity: 3, isChecked: true, isReturn: false, luggageID: luggageID, tripID: tripID)
-        repository.seed([outbound])
-
-        try await sut.execute(luggages: [luggageID], tripID: tripID)
-
-        #expect(repository.closedOutboundCalls.count == 1)
-        #expect(repository.closedOutboundCalls.first?.luggages == [luggageID])
-        #expect(repository.closedOutboundCalls.first?.tripID == tripID)
-        let returnItems = repository.stored.filter(\.isReturn)
-        #expect(returnItems.count == 1)
-        #expect(returnItems.first?.name == "Camiseta")
-        #expect(returnItems.first?.isChecked == false)
-        #expect(returnItems.first?.tripID == tripID)
-    }
-
-    @Test("It should propagate repository errors")
-    func propagatesError() async {
-        let (sut, repository) = makeSUT()
-        repository.errorToThrow = TestRepositoryError.persistenceFailure
-
-        await #expect(throws: TestRepositoryError.persistenceFailure) {
-            try await sut.execute(luggages: [UUID()])
         }
     }
 }

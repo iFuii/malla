@@ -8,7 +8,7 @@
 
 /// User-selectable recurrence option shown in the trip planning form.
 enum TripRepeatChoice: String, CaseIterable, Identifiable {
-    case never = "Nunca"
+    case never = "Não"
     case daily = "Todos os dias"
     case weekly = "Todas as semanas"
     case monthly = "Todos os meses"

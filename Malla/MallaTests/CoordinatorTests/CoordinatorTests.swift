@@ -42,7 +42,7 @@ struct CoordinatorTests {
     @Test("It should empty the active tab stack on popToRoot")
     func popToRoot() {
         coordinator.push(.createTrip)
-        coordinator.push(.packingDone)
+        coordinator.push(.tripDetails(UUID()))
 
         coordinator.popToRoot()
         #expect(coordinator.path.isEmpty)
@@ -50,9 +50,10 @@ struct CoordinatorTests {
 
     @Test("It should remove the requested number of routes on pop(count:)")
     func popCount() {
+        let tripID = UUID()
         coordinator.push(.createTrip)
-        coordinator.push(.tripDetails(UUID()))
-        coordinator.push(.packingDone)
+        coordinator.push(.tripDetails(tripID))
+        coordinator.push(.editTrip(tripID))
 
         coordinator.pop(count: 2)
         #expect(coordinator.path.count == 1)
@@ -70,6 +71,27 @@ struct CoordinatorTests {
 
         coordinator.dismissSheet()
         #expect(coordinator.sheet == nil)
+    }
+
+    @Test("Continuing after packing opens the trip list from Trips or Search",
+          arguments: [TabModel.trip, .search])
+    func returnToTripListAfterPacking(from origin: TabModel) {
+        coordinator.currentTab = .luggage
+        coordinator.push(.bagDetails(UUID()))
+        coordinator.currentTab = .trip
+        if origin == .search {
+            coordinator.push(.tripDetails(UUID()))
+        }
+        coordinator.currentTab = origin
+        coordinator.push(.tripDetails(UUID()))
+        coordinator.push(.packingDone)
+
+        coordinator.returnToTripList()
+
+        #expect(coordinator.currentTab == .trip)
+        #expect(coordinator.tripPath.isEmpty)
+        #expect(coordinator.searchPath.isEmpty)
+        #expect(coordinator.luggagePath.count == 1)
     }
 
     @Test("It should switch to the trip tab and replace the top route on showTripDetails")

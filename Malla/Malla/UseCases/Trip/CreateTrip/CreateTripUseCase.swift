@@ -54,7 +54,7 @@ final class CreateTripUseCase: CreateTripInputBoundary, Sendable {
         
         try await tripRepository.create(tripEntity)
 
-        let activeReminders = tripEntity.reminders.filter { $0.offset != TripReminderOffset.none }
+        let activeReminders = tripEntity.activeReminders
         if !activeReminders.isEmpty, let notificationScheduler {
             let granted = await notificationScheduler.requestAuthorizationIfNeeded()
             if granted {

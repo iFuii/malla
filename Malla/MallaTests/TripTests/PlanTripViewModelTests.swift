@@ -36,7 +36,7 @@ struct PlanTripViewModelTests {
     private final class MockUpdateTripUseCase: UpdateTripInputBoundary {
         private(set) var updatedTrips: [Trip] = []
 
-        func updateTrip(_ trip: Trip) async throws -> Trip {
+        func updateTrip(_ trip: Trip, reconcilingChecklist: Bool) async throws -> Trip {
             updatedTrips.append(trip)
             return trip
         }
@@ -116,6 +116,51 @@ struct PlanTripViewModelTests {
     }
 
     // MARK: - Tests
+
+    @Test("Changing the date range preserves the itinerary when creating and editing a trip",
+          arguments: [false, true])
+    func itineraryIndependentOfPeriod(roundTrip: Bool) async throws {
+        let (form, _, _, bag) = makeSUT()
+        await fillValidForm(form, luggageID: bag.id)
+        form.endDate = nil
+        form.isRoundTrip = roundTrip
+        let start = try #require(form.startDate)
+        form.endDate = Calendar.current.date(byAdding: .day, value: 6, to: start)
+        let trip = try #require(await form.generateList())
+        #expect(trip.duration == 7)
+        #expect(trip.isRoundTrip == roundTrip)
+
+        let (editor, _, _, _) = makeSUT(tripID: trip.id, existingTrips: [trip], luggages: [bag])
+        await editor.load()
+        #expect(editor.isRoundTrip == roundTrip)
+        editor.endDate = editor.startDate
+        let edited = try #require(await editor.generateList())
+        #expect(edited.duration == 1)
+        #expect(edited.isRoundTrip == roundTrip)
+    }
+
+    @Test("Disabling reminders keeps their names and offsets when the form is reopened")
+    func pauseReminders() async throws {
+        let (form, _, _, bag) = makeSUT()
+        await fillValidForm(form, luggageID: bag.id)
+        #expect(!form.remindersEnabled)
+        form.remindersEnabled = true
+        let id = form.addReminder()
+        form.updateReminderName(id: id, name: "Verificar passaporte")
+        form.setReminderOffset(id, .twoDays)
+        form.remindersEnabled = false
+        let trip = try #require(await form.generateList())
+        #expect(trip.activeReminders.isEmpty)
+        #expect(trip.reminders.first?.id == id)
+
+        let (editor, _, _, _) = makeSUT(tripID: trip.id, existingTrips: [trip], luggages: [bag])
+        await editor.load()
+        #expect(!editor.remindersEnabled)
+        editor.remindersEnabled = true
+        let edited = try #require(await editor.generateList())
+        #expect(edited.activeReminders.first?.title == "Verificar passaporte")
+        #expect(edited.activeReminders.first?.offset == .twoDays)
+    }
 
     @Test("It should add a new reminder with an empty title and default offset")
     func addReminderStartsWithEmptyTitle() throws {
@@ -227,6 +272,7 @@ struct PlanTripViewModelTests {
         )
 
         await viewModel.load()
+        #expect(viewModel.remindersEnabled)
         viewModel.updateReminderName(id: existingReminder.id, name: "  Emitir cartão de embarque  ")
 
         let updatedTrip = try #require(await viewModel.generateList())

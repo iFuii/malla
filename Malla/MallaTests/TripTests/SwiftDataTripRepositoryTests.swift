@@ -53,6 +53,29 @@ struct SwiftDataTripRepositoryTests {
     }
     
     
+    @Test("The reminder switch survives a reload and older trips infer it from saved reminders")
+    func remindersEnabledPersists() async throws {
+        let (repository, container) = try makeSUT()
+        var trip = makeTrip()
+        trip.reminders = [Reminder(id: UUID(), date: trip.date, time: trip.date, title: "Passaporte",
+                                   reminderDescription: "", tripID: trip.id, offset: .oneDay)]
+        trip.remindersEnabled = false
+        try await repository.create(trip)
+
+        let model = try #require(ModelContext(container).fetch(FetchDescriptor<TripModel>()).first)
+        let paused = TripMapper.toEntity(model)
+        #expect(!paused.remindersEnabled)
+        #expect(paused.reminders.first?.title == "Passaporte")
+        model.remindersEnabled = nil
+        #expect(TripMapper.toEntity(model).remindersEnabled)
+
+        trip.remindersEnabled = true
+        _ = try await repository.update(trip)
+        let reader = SwiftDataTripRepository(modelContainer: container)
+        let reloaded = try #require(try await reader.get().first)
+        #expect(reloaded.activeReminders.first?.id == trip.reminders.first?.id)
+    }
+
     @Test("It should be able to create a trip")
     func create() async throws {
         let (repository, container) = try makeSUT()

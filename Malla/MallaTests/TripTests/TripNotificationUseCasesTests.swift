@@ -53,6 +53,33 @@ struct TripNotificationUseCasesTests {
         )
     }
 
+    @Test("Paused reminders never request permission, and re-enabling schedules the same reminders")
+    func pauseAndResumeNotifications() async throws {
+        let repository = MockTripRepository()
+        let scheduler = MockNotificationScheduler()
+        let create = CreateTripUseCase(
+            reminderRepository: ReminderUseCaseMocks(), tripRepository: repository, notificationScheduler: scheduler
+        )
+        let update = UpdateTripUseCase(repository: repository, notificationScheduler: scheduler)
+        let id = UUID()
+        let reminder = makeReminder(tripID: id)
+        var trip = makeTrip(id: id, reminders: [reminder])
+        trip.remindersEnabled = false
+        try await create.createTrip(trip)
+        #expect(await scheduler.requestAuthorizationCallCount == 0)
+        #expect(await scheduler.scheduledRecords.isEmpty)
+
+        trip.remindersEnabled = true
+        try await update.updateTrip(trip)
+        #expect(await scheduler.scheduledRecords.map(\.reminder) == [reminder])
+
+        repository.setTrips([trip])
+        trip.remindersEnabled = false
+        try await update.updateTrip(trip)
+        #expect(await scheduler.cancelledReminderIDs == [reminder.id])
+        #expect(await scheduler.requestAuthorizationCallCount == 1)
+    }
+
     @Test("CreateTripUseCase should request permission and schedule active reminders")
     func createTripSchedulesActiveReminders() async throws {
         let tripRepo = MockTripRepository()

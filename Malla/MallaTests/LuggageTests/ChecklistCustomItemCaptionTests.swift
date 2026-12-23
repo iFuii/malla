@@ -22,7 +22,7 @@ struct ChecklistCustomItemCaptionTests {
 
     private final class MockUpdateTrip: UpdateTripInputBoundary {
         private(set) var updatedTrips: [Trip] = []
-        func updateTrip(_ trip: Trip) async throws -> Trip {
+        func updateTrip(_ trip: Trip, reconcilingChecklist: Bool) async throws -> Trip {
             updatedTrips.append(trip)
             return trip
         }
@@ -54,7 +54,7 @@ struct ChecklistCustomItemCaptionTests {
 
     // MARK: - Tests
 
-    @Test("Manually added items are marked as custom and trigger informational captions")
+    @Test("Manually added items trigger the occupation note in the bag summary")
     func addingCustomItemEnablesCaptions() async throws {
         let bag = Luggage(id: UUID(), name: "Mala M", liters: .m, occupation: 1.0)
         let trip = makeTrip(luggageIDs: [bag.id])
@@ -71,14 +71,13 @@ struct ChecklistCustomItemCaptionTests {
             deleteTripItem: SpyDeleteTripItemUseCase(source: getItems),
             updateQuantity: SpyUpdateTripItemQuantityUseCase(source: getItems),
             updateChecked: SpyUpdateTripItemCheckedUseCase(source: getItems),
-            closeOutboundItems: SpyCloseOutboundItemsUseCase(source: getItems)
+            saveEdits: SaveChecklistEditsUseCase(repository: MockTripItemsRepository()),
         )
 
         await viewModel.load()
 
         #expect(viewModel.hasCustomItemsInSelectedBag == false)
         #expect(viewModel.customItemCaption == nil)
-        #expect(viewModel.occupationCaption(for: standardItem) == nil)
 
         await viewModel.addItem(name: "Câmera analógica", essential: false)
 
@@ -86,8 +85,7 @@ struct ChecklistCustomItemCaptionTests {
         #expect(added.isCustom == true)
         #expect(viewModel.isCustomNonCalculable(added) == true)
         #expect(viewModel.hasCustomItemsInSelectedBag == true)
-        #expect(viewModel.customItemCaption == ChecklistViewModel.customItemOccupationCaption)
-        #expect(viewModel.occupationCaption(for: added) == ChecklistViewModel.customItemRowCaption)
+        #expect(viewModel.customItemCaption == "A estimativa de ocupação considera apenas itens com volume conhecido.")
     }
 
     @Test("Custom item caption tracks only the currently selected luggage and clears when removed")
@@ -109,7 +107,7 @@ struct ChecklistCustomItemCaptionTests {
             deleteTripItem: SpyDeleteTripItemUseCase(source: getItems),
             updateQuantity: SpyUpdateTripItemQuantityUseCase(source: getItems),
             updateChecked: SpyUpdateTripItemCheckedUseCase(source: getItems),
-            closeOutboundItems: SpyCloseOutboundItemsUseCase(source: getItems)
+            saveEdits: SaveChecklistEditsUseCase(repository: MockTripItemsRepository())
         )
 
         await viewModel.load()

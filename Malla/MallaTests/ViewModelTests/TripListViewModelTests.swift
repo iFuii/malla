@@ -19,7 +19,7 @@ struct TripListViewModelTests {
         let get = SpyGetTripUseCase(trips: trips)
         let delete = SpyDeleteTripUseCase(source: get)
         return (
-            TripListViewModel(getTrips: get, deleteTrip: delete, items: MockTripItemsRepository()),
+            TripListViewModel(getTrips: get, deleteTrip: delete),
             get,
             delete
         )

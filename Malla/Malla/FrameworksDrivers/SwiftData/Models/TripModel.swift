@@ -8,14 +8,10 @@
 import Foundation
 import SwiftData
 
-/// The SwiftData model of a trip.
+/// Persists the trip, its bag identifiers and its checklist settings.
 ///
-/// [CHANGED] `checklistData` and `returnChecklistData` are gone. The checklist used to be a JSON
-/// blob inside this table only because ``TripItemModel`` had no checked state and no notion of
-/// outbound/return; both now exist, so the items live where they belong.
-///
-/// Nothing was added here: the leg of the checklist is derived from the items, so this table does
-/// not need a flag for it.
+/// Each ``TripItemModel`` stores its own quantity and checkmark. For older trips,
+/// ``usesLegacyReturnItems`` records which list supplies the unified checklist.
 @Model
 final class TripModel {
 
@@ -28,6 +24,8 @@ final class TripModel {
 
     @Relationship(deleteRule: .cascade, inverse: \ReminderModel.trip)
     var reminders: [ReminderModel]? = []
+    /// Older trips infer this preference from their existing reminders.
+    var remindersEnabled: Bool? = nil
 
     var duration: Int
     var recurrence: RecurrenceModel?
@@ -41,6 +39,13 @@ final class TripModel {
     var isReturnCompleted: Bool? = nil
     /// `true` = ida e volta; `false` = somente ida. `nil` in old stores reads as `true`.
     var isRoundTrip: Bool? = nil
+    /// Explicit checklist completion. Older records may have no value.
+    var isChecklistManuallyCompleted: Bool? = nil
+    /// Identifies which legacy checklist supplies the unified checklist.
+    /// A nil value indicates that the legacy source has not been resolved yet.
+    var usesLegacyReturnItems: Bool? = nil
+    /// Catalog suggestions removed by the user, including extras from previous trip types.
+    var excludedChecklistIDs: [String]? = nil
 
     init(
         id: UUID,
@@ -57,7 +62,8 @@ final class TripModel {
         origin: String,
         destination: String,
         isReturnCompleted: Bool? = nil,
-        isRoundTrip: Bool? = nil
+        isRoundTrip: Bool? = nil,
+        isChecklistManuallyCompleted: Bool? = nil
     ) {
         self.id = id
         self.name = name
@@ -74,5 +80,6 @@ final class TripModel {
         self.destination = destination
         self.isReturnCompleted = isReturnCompleted
         self.isRoundTrip = isRoundTrip
+        self.isChecklistManuallyCompleted = isChecklistManuallyCompleted
     }
 }

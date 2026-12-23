@@ -22,6 +22,8 @@ nonisolated enum TripItemMapper {
             isChecked: model.isChecked,
             isReturn: model.isReturn,
             isCustom: model.isCustom,
+            isQuantityEdited: model.isQuantityEdited,
+            catalogID: model.catalogID,
             luggageID: model.luggage?.id,
             tripID: model.tripID ?? model.trip?.id
         )
@@ -41,6 +43,8 @@ nonisolated enum TripItemMapper {
             isChecked: entity.isChecked,
             isReturn: entity.isReturn,
             isCustom: entity.isCustom,
+            isQuantityEdited: entity.isQuantityEdited,
+            catalogID: entity.catalogID,
             tripID: entity.tripID
         )
     }

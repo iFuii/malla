@@ -9,9 +9,8 @@ import Foundation
 
 /// Reads the checklist items of a trip.
 ///
-/// [CHANGED] It takes every luggage of the trip plus the leg instead of a single luggage, and
-/// simply forwards to ``TripItemsRepository``. The leg filter is applied by the repository, so the
-/// checklist asks once for the whole trip instead of once per luggage.
+/// The repository selects the source of a unified checklist. Existing callers can
+/// still request items for a specific leg.
 struct GetTripItemUseCase: GetTripItemInputBoundary {
 
     private let tripItemsRepository: any TripItemsRepository
@@ -31,5 +30,15 @@ struct GetTripItemUseCase: GetTripItemInputBoundary {
     func get(luggages ids: [UUID], tripID: UUID? = nil, isReturn: Bool) async throws -> [Items] {
         guard !ids.isEmpty else { return [] }
         return try await tripItemsRepository.getItems(luggages: ids, tripID: tripID, isReturn: isReturn)
+    }
+
+    /// Loads the unified checklist for a trip.
+    func getChecklist(luggages ids: [UUID], tripID: UUID) async throws -> [Items] {
+        guard !ids.isEmpty else { return [] }
+
+        return try await tripItemsRepository.getChecklistItems(
+            luggages: ids,
+            tripID: tripID
+        )
     }
 }

@@ -15,7 +15,7 @@ struct AppViewFactory {
 
     // MARK: Stored Use Cases (exposed only as input boundaries)
 
-    private let getTrips: any GetTripInputBoundary
+    private let getTrips: any GetTripInputBoundary & GetTripListInputBoundary
     private let deleteTrip: any DeleteTripInputBoundary
     private let updateTrip: any UpdateTripInputBoundary
     private let searchTrips: any SearchTripsInputBoundary
@@ -36,7 +36,6 @@ struct AppViewFactory {
     private let deleteTripItem: any DeleteTripItemInputBoundary
     private let updateTripItemQuantity: any UpdateTripItemQuantityInputBoundary
     private let updateTripItemChecked: any UpdateTripItemCheckedInputBoundary
-    private let closeOutboundItems: any CloseOutboundItemsInputBoundary
 
     /// Initializes the view factory and builds reusable stateless use case instances.
     ///
@@ -74,17 +73,15 @@ struct AppViewFactory {
         self.deleteTripItem = DeleteTripItemUseCase(repository: dependencies.tripItemsRepository)
         self.updateTripItemQuantity = UpdateTripItemQuantityUseCase(repository: dependencies.tripItemsRepository)
         self.updateTripItemChecked = UpdateTripItemCheckedUseCase(repository: dependencies.tripItemsRepository)
-        self.closeOutboundItems = CloseOutboundItemsUseCase(repository: dependencies.tripItemsRepository)
     }
 
     // MARK: ViewModels
 
-    /// Creates a ``TripListViewModel`` configured with trip listing, deletion and item lookups.
+    /// Creates a ``TripListViewModel`` for loading, filtering and deleting trips.
     func makeTripListViewModel() -> TripListViewModel {
         TripListViewModel(
             getTrips: getTrips,
-            deleteTrip: deleteTrip,
-            items: dependencies.tripItemsRepository
+            deleteTrip: deleteTrip
         )
     }
 
@@ -97,9 +94,7 @@ struct AppViewFactory {
             updateTrip: updateTrip,
             getLuggage: getLuggage,
             getCities: getCities,
-            createTripItem: createTripItem,
-            getTripItems: getTripItems,
-            deleteTripItem: deleteTripItem
+            createTripItem: createTripItem
         )
     }
 
@@ -115,7 +110,7 @@ struct AppViewFactory {
             deleteTripItem: deleteTripItem,
             updateQuantity: updateTripItemQuantity,
             updateChecked: updateTripItemChecked,
-            closeOutboundItems: closeOutboundItems
+            saveEdits: SaveChecklistEditsUseCase(repository: dependencies.tripItemsRepository)
         )
     }
 
@@ -203,7 +198,7 @@ struct AppViewFactory {
         case .editTrip(let id):
             PlanTripView(viewModel: makePlanTripViewModel(tripID: id))
         case .tripDetails(let id):
-            ChecklistView(viewModel: makeChecklistViewModel(tripID: id))
+            TripDetailView(checklistViewModel: makeChecklistViewModel(tripID: id))
         case .packingDone:
             PackingDoneView()
         case .bagDetails(let id):

@@ -20,4 +20,7 @@ protocol UpdateTripItemCheckedInputBoundary: Sendable {
     ///   - isChecked: The new state.
     /// - Throws: ``ItemsUseCaseError/notFound`` when the item does not exist.
     func execute(id: UUID, isChecked: Bool) async throws
+
+    /// Reopens the checklist across all bags without removing or regenerating items.
+    func resetChecklist(tripID: UUID) async throws
 }

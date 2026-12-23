@@ -7,18 +7,18 @@
 import SwiftUI
 
 /// Visual card displaying a trip summary with state photo background, purpose/direction badges,
-/// destination heading, and formatted travel period.
+/// destination, travel period and checklist completion independent of the trip status.
 struct CardTripComponent: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     let ufModel: UFModel
     let typeTrip: TripType
-    /// Leg label shown in the second badge: "Ida", "Volta" or "Concluída".
-    ///
-    /// Resolved by the caller, because the leg comes from the checklist items and the card
-    /// only knows how to draw it.
+    /// Shows the planned itinerary ("Ida" or "Ida e volta") or "Concluída" for a completed trip.
     let legLabel: String
     let title: UFModel
     let interval: String
     var heading: String? = nil
+    var isChecklistCompleted = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -35,9 +35,21 @@ struct CardTripComponent: View {
                     .foregroundStyle(.white)
                     .lineLimit(2)
 
-                Text(interval)
-                    .font(.jakarta(13))
-                    .foregroundStyle(MallaTheme.sage)
+                if isChecklistCompleted {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) {
+                            period
+                            Spacer(minLength: 0)
+                            completionBadge
+                        }
+                        VStack(alignment: .leading, spacing: 6) {
+                            period
+                            completionBadge
+                        }
+                    }
+                } else {
+                    period
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(12)
@@ -47,6 +59,26 @@ struct CardTripComponent: View {
         .clipShape(RoundedRectangle(cornerRadius: MallaTheme.cardRadius, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(heading ?? title.rawValue), \(interval), \(typeTrip.rawValue), \(legLabel.lowercased())")
+        .accessibilityValue(isChecklistCompleted ? "Lista concluída" : "")
+    }
+
+    private var period: some View {
+        Text(interval)
+            .font(.jakarta(13))
+            .foregroundStyle(colorScheme == .dark ? MallaTheme.titleNormal : MallaTheme.sage)
+    }
+
+    private var completionBadge: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 16, weight: .semibold))
+            Text("Lista concluída")
+                .font(.jakarta(12, weight: .semibold))
+        }
+        .foregroundStyle(MallaTheme.DarkGreen)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5)
+        .background(MallaTheme.sage, in: Capsule())
     }
 
     /// Trip purpose and direction badges arranged side by side when space allows, or stacked vertically.
@@ -80,8 +112,8 @@ struct CardTripComponent: View {
     ScrollView {
         VStack(spacing: 16) {
             CardTripComponent(ufModel: .ma, typeTrip: .freeTime, legLabel: "Ida", title: .ma,
-                              interval: "12–18 dez.", heading: "São Luís")
-            CardTripComponent(ufModel: .ac, typeTrip: .work, legLabel: "Volta", title: .ac,
+                              interval: "12–18 dez.", heading: "São Luís", isChecklistCompleted: true)
+            CardTripComponent(ufModel: .ac, typeTrip: .work, legLabel: "Ida e volta", title: .ac,
                               interval: "12–18 dez.")
             CardTripComponent(ufModel: .sp, typeTrip: .freeTime, legLabel: "Concluída", title: .sp,
                               interval: "12–18 dez.")

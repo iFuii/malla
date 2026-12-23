@@ -2,30 +2,24 @@
 //  ChecklistView.swift
 //  Malla
 //
-//  Tela "Checklist da viagem" com o visual aprovado.
-//  Estado e regras (progresso, filtro por bagagem, ida → volta, persistência) estão no
-//  `ChecklistViewModel`. A View guarda apenas estado visual: modo de edição, rascunho do novo item,
-//  seção expandida e o arrasto para marcar vários itens.
-//
+
 import SwiftUI
 import TipKit
 
-/// The trip checklist screen: summary card, luggage chips, essential and other items, and the
-/// edit / conclude actions.
+/// Displays the selected bag and the completion status of the entire checklist.
 ///
-/// State and rules (progress, per-luggage filter, outbound → return cycle, persistence) live in
-/// ``ChecklistViewModel``. The view keeps only visual state (edit mode, the new-item draft, the
-/// expanded section, and the drag that checks several items).
-///
-/// Navigation happens only after the view model reports a successful operation, so a failed write
-/// keeps the user on the screen where the error message is shown.
+/// ``TripDetailView`` owns the shared ``ChecklistViewModel``. This view keeps the
+/// unfinished text field, gestures and dialogs in local state. The view model
+/// owns the edit session and commits its changes when the user confirms.
 struct ChecklistView: View {
-    @State private var viewModel: ChecklistViewModel
+    @Bindable var viewModel: ChecklistViewModel
     @Environment(Coordinator.self) private var coordinator
-    @State private var isEditing = false
+    private var isEditing: Bool { viewModel.isEditing }
     @State private var essentialsExpanded = true
     @State private var showingLuggagePicker = false
     @State private var showingRemoveBag = false
+    @State private var showingChecklistCompletion = false
+    @State private var showingChecklistReset = false
     @State private var checkmarkFrames: [UUID: CGRect] = [:]
     @State private var dragVisited: Set<UUID> = []
     @State private var draftEssential: Bool?
@@ -33,9 +27,7 @@ struct ChecklistView: View {
     @State private var newQuantity = 1
     @FocusState private var draftFocused: Bool
     private let organizeTip = OrganizeChecklistTip()
-
-    init(viewModel: ChecklistViewModel) { _viewModel = State(initialValue: viewModel) }
-
+    
     var body: some View {
         Group {
             switch viewModel.state {
@@ -48,13 +40,31 @@ struct ChecklistView: View {
                 if let trip = viewModel.trip { content(trip) }
             }
         }
-        .background(MallaTheme.background.ignoresSafeArea())
-        .appNavigationTitle("Checklist da viagem")
-        .toolbar(.hidden, for: .tabBar)
-        .task { await viewModel.load() }
     }
-
+    
     // MARK: Conteúdo
+    
+    private var checklistActions: some View {
+        VStack(spacing: MallaTheme.itemSpacing) {
+            if viewModel.isChecklistCompleted {
+                Label("Lista concluída", systemImage: "checkmark.circle.fill")
+                    .font(.jakarta(16, weight: .semibold))
+                    .foregroundStyle(MallaTheme.TitleGreen)
+                    .frame(maxWidth: .infinity)
+            } else {
+                PrimaryButton("Concluir Lista", isWide: true) {
+                    showingChecklistCompletion = true
+                }
+            }
+
+            if viewModel.canResetChecklist {
+                PrimaryButton("Reiniciar lista", style: .secondary, isWide: true,
+                              titleColor: MallaTheme.titleNormal) {
+                    showingChecklistReset = true
+                }
+            }
+        }
+    }
 
     private func content(_ trip: Trip) -> some View {
         ScrollView {
@@ -67,9 +77,9 @@ struct ChecklistView: View {
                     }
                 }
                 .animation(.snappy, value: viewModel.fullLuggageWarning)
-                BagChips(bags: viewModel.bags, selected: Bindable(viewModel).selectedLuggageID,
-                         onAdd: isEditing ? { showingLuggagePicker = true } : nil)
-
+                BagChips(bags: viewModel.bags, selected: bagSelection,
+                         onAdd: isEditing ? { openBagPicker() } : nil)
+                
                 EssentialsCard(
                     isExpanded: $essentialsExpanded,
                     isExpandable: isEditing || viewModel.hasEssentialItems
@@ -77,7 +87,7 @@ struct ChecklistView: View {
                     if isEditing { addRow(title: "Adicionar item essencial", essential: true) }
                     ForEach(viewModel.items(essential: true)) { item in itemRow(item, dark: true) }
                 }
-
+                
                 SectionLabel("Outros itens").padding(.top, 4)
                 VStack(spacing: 0) {
                     if isEditing { addRow(title: "Adicionar item", essential: false) }
@@ -87,9 +97,12 @@ struct ChecklistView: View {
                     }
                 }
                 .padding(.horizontal, 10)
-
+                
                 if let error = viewModel.errorMessage {
                     Text(error).font(.jakarta(13)).foregroundStyle(MallaTheme.danger)
+                }
+                if !isEditing && !viewModel.isReturnCompleted {
+                    checklistActions
                 }
             }
             .padding(.horizontal, MallaTheme.margin).padding(.top, 8).padding(.bottom, 20)
@@ -97,175 +110,199 @@ struct ChecklistView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .onPreferenceChange(ChecklistFramePreferenceKey.self) { checkmarkFrames = $0 }
-        .toolbar {
-            if !isEditing {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        organizeTip.invalidate(reason: .actionPerformed)
-                        withAnimation(.snappy) {
-                            essentialsExpanded = true
-                            isEditing = true
-                        }
-                    } label: { Image(systemName: "square.and.pencil").foregroundStyle(MallaTheme.titleNormal) }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Editar checklist")
-                    .popoverTip(organizeTip, arrowEdge: .top)
-                    .tipViewStyle(AppTipStyle())
-                }
-            } else {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        coordinator.presentSheet(.createTripLuggage(trip.id))
-                    } label: {
-                        Image(systemName: "suitcase.rolling.fill")
-                            .foregroundStyle(MallaTheme.titleNormal)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Nova bagagem da viagem")
-                }
-            }
-        }
+        .toolbar { checklistToolbar }
         .safeAreaInset(edge: .bottom) {
-            BottomBar {
-                if isEditing {
-                    PrimaryButton("Salvar alterações", isWide: true) {
-                        Task {
-                            await commitDraftAsync()
-                            guard viewModel.errorMessage == nil else { return }
-                            if await viewModel.saveAndFinishEditing() {
-                                withAnimation(.snappy) { isEditing = false }
-                            }
-                        }
-                    }
-                    if let bag = viewModel.selectedBag {
-                        PrimaryButton("Excluir \(bag.name)", style: .secondary, isWide: true,
-                                      isEnabled: viewModel.canRemoveBag) { showingRemoveBag = true }
-                    }
-                } else {
-                    if !viewModel.isReturnCompleted {
-                        PrimaryButton("Concluir Lista", isWide: true) { concludeList() }
-                    }
-                    PrimaryButton("Salvar alterações", style: .secondary, isWide: true) {
-                        Task { if await viewModel.saveAndFinishEditing() { coordinator.pop() } }
+            if isEditing, viewModel.canRemoveBag, let bag = viewModel.selectedBag {
+                BottomBar {
+                    PrimaryButton("Excluir \(bag.name)", style: .secondary, isWide: true) {
+                        showingRemoveBag = true
                     }
                 }
             }
         }
+        .disabled(viewModel.isSavingChecklist)
         .sheet(isPresented: $showingLuggagePicker) {
             SelectLuggageSheet(luggage: viewModel.bagsAvailableToAdd, initialSelection: []) { ids in
-                Task { await viewModel.addBags(ids) }
+                Task { if isEditing { await viewModel.addBags(ids) } }
             }
             .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
         }
         .alert("Excluir \(viewModel.selectedBag?.name ?? "mala")?", isPresented: $showingRemoveBag) {
-            Button("Excluir", role: .destructive) { Task { await viewModel.removeSelectedBag() } }
+            Button("Excluir", role: .destructive) {
+                clearDraft()
+                Task { if isEditing { await viewModel.removeSelectedBag() } }
+            }
             Button("Cancelar", role: .cancel) { }
         } message: {
             Text("A mala e os itens dela serão removidos desta viagem. Ela continuará cadastrada em Minhas Bagagens.")
         }
-        .alert(
-            "Terminou de arrumar suas malas?",
-            isPresented: Bindable(viewModel).isShowingFinishPackingAlert
-        ) {
-            Button("Voltar à lista", role: .cancel) {
-                viewModel.cancelFinishPacking()
+        .alert("Reiniciar lista?", isPresented: $showingChecklistReset) {
+            Button("Cancelar", role: .cancel) { }
+            Button("Reiniciar", role: .destructive) {
+                Task { await viewModel.resetChecklist() }
             }
-            Button("Finalizar") {
-                // Capturado antes: fechar a lista de ida muda a perna ativa para a volta.
-                let isReturn = viewModel.isReturnLeg
+        } message: {
+            Text("A lista ficará em aberto. Os itens de todas as bagagens desta viagem serão desmarcados, sem alterar as quantidades.")
+        }
+        .alert("Concluir lista?", isPresented: $showingChecklistCompletion) {
+            Button("Cancelar", role: .cancel) { }
+
+            Button("Concluir") {
+                let tab = coordinator.currentTab
+                let path = coordinator.path
                 Task {
-                    let done = isReturn
-                        ? await viewModel.finishReturn()
-                        : await viewModel.closeOutbound()
-                    if done {
-                        coordinator.push(.packingDone)
-                    }
+                    guard await viewModel.completeChecklist(),
+                          coordinator.currentTab == tab,
+                          coordinator.path == path else { return }
+                    coordinator.push(.packingDone)
                 }
             }
         } message: {
-            if viewModel.isReturnLeg {
-                Text("Ao confirmar, sua viagem será concluída e movida para a aba de concluídas.")
-            } else {
-                Text("Ao confirmar, sua lista de ida será fechada e não poderá mais ser editada. Você ainda poderá adicionar itens à lista de volta.")
+            Text("A lista será concluída mesmo que existam itens desmarcados. Você poderá continuar editando os itens quando quiser.")
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var checklistToolbar: some ToolbarContent {
+        if isEditing {
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    clearDraft()
+                    withAnimation(.snappy) { viewModel.cancelEditing() }
+                } label: {
+                    Image(systemName: "xmark").foregroundStyle(MallaTheme.titleNormal)
+                }
+                .disabled(viewModel.isSavingChecklist)
+                .accessibilityLabel("Descartar alterações")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                confirmButton
+                    .tint(MallaTheme.greenAny)
+                    .disabled(viewModel.isSavingChecklist)
+                    .accessibilityLabel("Confirmar alterações")
+            }
+        } else {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    organizeTip.invalidate(reason: .actionPerformed)
+                    withAnimation(.snappy) {
+                        essentialsExpanded = true
+                        viewModel.beginEditing()
+                    }
+                } label: {
+                    Image(systemName: "pencil").foregroundStyle(MallaTheme.titleNormal)
+                }
+                .disabled(!viewModel.canBeginEditing)
+                .accessibilityLabel("Editar checklist")
+                .popoverTip(organizeTip, arrowEdge: .top)
+                .tipViewStyle(AppTipStyle())
             }
         }
-        .onAppear { Task { await viewModel.loadLuggage() } }
-        .onChange(of: coordinator.sheet) { oldValue, newValue in
-            if case .createTripLuggage = oldValue, newValue == nil {
-                Task { await viewModel.loadLuggage() }
-            }
+    }
+
+    @ViewBuilder
+    private var confirmButton: some View {
+        let button = Button {
+            guard commitDraft() else { return }
+            Task { await viewModel.saveAndFinishEditing() }
+        } label: {
+            Image(systemName: "checkmark")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(.white)
         }
+        if #available(iOS 26.0, *) {
+            button.buttonStyle(.glassProminent).buttonBorderShape(.circle)
+        } else {
+            button.buttonStyle(.borderedProminent).buttonBorderShape(.circle)
+        }
+    }
+
+    private func openBagPicker() {
+        guard commitDraft() else { return }
+        showingLuggagePicker = true
+    }
+
+    private var bagSelection: Binding<UUID?> {
+        Binding(
+            get: { viewModel.selectedLuggageID },
+            set: { id in
+                guard commitDraft() else { return }
+                viewModel.selectedLuggageID = id
+            }
+        )
     }
 
     /// Summary header displaying trip info, occupation progress bar, and luggage illustration.
     private func summaryCard(_ trip: Trip) -> some View {
-        AdaptiveStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Resumo das informações • Lista de \(viewModel.leg.rawValue.lowercased())")
-                    .font(.jakarta(11)).foregroundStyle(MallaTheme.DarkGreen)
-                Text(trip.destination).font(.serif(22)).foregroundStyle(MallaTheme.DarkGreen)
-                Text("\(trip.periodText) • \(trip.nights) noites • \(trip.type.rawValue)")
-                    .font(.jakarta(12)).foregroundStyle(MallaTheme.DarkGreen)
-                Text(viewModel.occupationSummaryText)
-                    .font(.jakarta(11, weight: .semibold))
-                    .foregroundStyle(viewModel.isLuggageFull ? MallaTheme.danger : MallaTheme.DarkGreen)
-                    .padding(.top, 8)
-                ProgressView(value: viewModel.progress)
-                    .tint(viewModel.isLuggageFull ? MallaTheme.danger : MallaTheme.DarkGreen)
-                    .animation(.snappy, value: viewModel.progress)
-                    .accessibilityLabel("Ocupação da mala")
-                    .accessibilityValue("\(viewModel.luggageOccupation.percentage)%")
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: MallaTheme.itemSpacing) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Resumo das informações")
+                        .font(.jakarta(11)).foregroundStyle(MallaTheme.DarkGreen)
+                    Text(trip.destination).font(.serif(22)).foregroundStyle(MallaTheme.DarkGreen)
+                    Text("\(trip.periodText) • \(trip.nights) noites • \(trip.type.rawValue)")
+                        .font(.jakarta(12)).foregroundStyle(MallaTheme.DarkGreen)
+                    Text(viewModel.occupationSummaryText)
+                        .font(.jakarta(11, weight: .semibold))
+                        .foregroundStyle(viewModel.isLuggageFull ? MallaTheme.danger : MallaTheme.DarkGreen)
+                        .padding(.top, 8)
+                    ProgressView(value: viewModel.progress)
+                        .tint(viewModel.isLuggageFull ? MallaTheme.danger : MallaTheme.DarkGreen)
+                        .animation(.snappy, value: viewModel.progress)
+                        .accessibilityLabel("Ocupação da mala")
+                        .accessibilityValue("\(viewModel.luggageOccupation.percentage)%")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
 
-            Image(viewModel.selectedBag?.liters.imageName ?? LitersModel.l.imageName)
-                .resizable().scaledToFit().frame(width: 76, height: 76)
-                .accessibilityHidden(true)
+                Image(viewModel.selectedBag?.liters.imageName ?? LitersModel.l.imageName)
+                    .resizable().scaledToFit().frame(width: 76, height: 76)
+                    .accessibilityHidden(true)
+            }
+
+            if let caption = viewModel.customItemCaption {
+                Label(caption, systemImage: "info.circle")
+                    .font(.jakarta(11))
+                    .foregroundStyle(MallaTheme.DarkGreen)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(MallaTheme.margin)
         .background(RoundedRectangle(cornerRadius: MallaTheme.cardRadius).fill(MallaTheme.sage))
     }
-
+    
     // MARK: Linhas
-
+    
     @ViewBuilder
     private func addRow(title: String, essential: Bool) -> some View {
         if draftEssential == essential {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 12) {
-                    Button { commitDraft() } label: {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.system(size: 22))
-                            .foregroundStyle(MallaTheme.add)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Confirmar novo item")
-                    TextField("", text: $newName, prompt: Text("Nome do item")
-                        .foregroundColor(essential ? .white.opacity(0.6) : MallaTheme.textSecondary.opacity(0.7)))
-                        .font(.jakarta(14)).foregroundStyle(essential ? Color.white : MallaTheme.textSecondary)
-                        .focused($draftFocused).submitLabel(.done).onSubmit { commitDraft() }
-                        .onAppear { draftFocused = true }
-                    Menu {
-                        Picker("Quantidade", selection: $newQuantity) {
-                            ForEach(1...30, id: \.self) { Text("\($0)x").tag($0) }
-                        }
-                    } label: {
-                        QuantityGlassButtonLabel(quantity: newQuantity, onDarkSurface: essential)
-                    }
-                    .accessibilityLabel("Quantidade do novo item")
-                    .accessibilityValue("\(newQuantity)x")
+            HStack(spacing: 12) {
+                Button { commitDraft() } label: {
+                    Image(systemName: "plus.circle.fill")
+                        .font(.system(size: 22))
+                        .foregroundStyle(MallaTheme.add)
                 }
-                Label(viewModel.addCustomItemHelperCaption, systemImage: "info.circle")
-                    .font(.jakarta(11))
-                    .foregroundStyle(essential ? Color.white.opacity(0.78) : MallaTheme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.leading, 34)
+                .buttonStyle(.plain)
+                .accessibilityLabel("Confirmar novo item")
+                TextField("", text: $newName, prompt: Text("Nome do item")
+                    .foregroundColor(essential ? .white.opacity(0.6) : MallaTheme.textSecondary.opacity(0.7)))
+                .font(.jakarta(14)).foregroundStyle(essential ? Color.white : MallaTheme.textSecondary)
+                .focused($draftFocused).submitLabel(.done).onSubmit { commitDraft() }
+                .onAppear { draftFocused = true }
+                Menu {
+                    Picker("Quantidade", selection: $newQuantity) {
+                        ForEach(1...30, id: \.self) { Text("\($0)x").tag($0) }
+                    }
+                } label: {
+                    QuantityGlassButtonLabel(quantity: newQuantity, onDarkSurface: essential)
+                }
+                .accessibilityLabel("Quantidade do novo item")
+                .accessibilityValue("\(newQuantity)x")
             }
-            .padding(.vertical, 4)
             .frame(minHeight: MallaTheme.rowHeight)
         } else {
             Button {
-                commitDraft()
+                guard commitDraft() else { return }
                 newName = ""
                 newQuantity = 1
                 draftEssential = essential
@@ -281,29 +318,21 @@ struct ChecklistView: View {
             .buttonStyle(.plain)
         }
     }
-
+    
     @ViewBuilder
     private func itemRow(_ item: Items, dark: Bool) -> some View {
         if isEditing {
             HStack(spacing: 12) {
-                Button { Task { await viewModel.remove(item.id) } } label: {
+                Button { Task { if isEditing { await viewModel.remove(item.id) } } } label: {
                     Image(systemName: "minus.circle.fill").font(.system(size: 22)).foregroundStyle(MallaTheme.remove)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Remover \(item.name)")
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.name).font(.jakarta(14)).foregroundStyle(dark ? Color.white : MallaTheme.primary)
-                    if let caption = viewModel.occupationCaption(for: item) {
-                        Label(caption, systemImage: "info.circle")
-                            .font(.jakarta(11))
-                            .foregroundStyle(dark ? Color.white.opacity(0.75) : MallaTheme.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
+                Text(item.name).font(.jakarta(14)).foregroundStyle(dark ? Color.white : MallaTheme.primary)
                 Spacer()
                 Menu {
                     Picker("Quantidade", selection: Binding(get: { item.quantity }, set: { value in
-                        Task { await viewModel.setQuantity(item.id, value) }
+                        Task { if isEditing { await viewModel.setQuantity(item.id, value) } }
                     })) {
                         ForEach(1...30, id: \.self) { Text("\($0)x").tag($0) }
                     }
@@ -313,19 +342,17 @@ struct ChecklistView: View {
                 .accessibilityLabel("Quantidade de \(item.name)")
                 .accessibilityValue("\(item.quantity)x")
             }
-            .padding(.vertical, viewModel.occupationCaption(for: item) == nil ? 0 : 4)
             .frame(minHeight: MallaTheme.rowHeight)
         } else {
             ChecklistVisualRow(item: item, dark: dark,
-                               caption: viewModel.occupationCaption(for: item),
                                onToggle: { Task { await viewModel.toggle(item) } },
                                onDragChanged: { updateDrag(at: $0) },
                                onDragEnded: { dragVisited.removeAll() })
         }
     }
-
+    
     // MARK: Ações da View (só visual / navegação)
-
+    
     /// Marks checklist items swept over by a vertical drag gesture across the checkmark column.
     private func updateDrag(at point: CGPoint) {
         guard let id = checkmarkFrames.first(where: { $0.value.contains(point) })?.key,
@@ -335,41 +362,23 @@ struct ChecklistView: View {
             Task { await viewModel.toggle(item) }
         }
     }
-
-    /// Requests confirmation before concluding the list. Outbound and return legs share the same
-    /// alert; the "Finalizar" action decides what to close, then shows the "Boa Viagem" screen.
-    private func concludeList() {
-        viewModel.requestFinishPacking()
-    }
-
-    private func consumeDraft() -> (name: String, essential: Bool, quantity: Int)? {
-        guard let essential = draftEssential else { return nil }
-        let value = newName
-        let quantity = newQuantity
+    
+    private func clearDraft() {
         newName = ""
         newQuantity = 1
         draftEssential = nil
         draftFocused = false
-        return (value, essential, quantity)
     }
 
-    private func commitDraft() {
-        guard let draft = consumeDraft() else { return }
-        Task {
-            await viewModel.addItem(
-                name: draft.name,
-                essential: draft.essential,
-                quantity: draft.quantity
-            )
+    @discardableResult
+    private func commitDraft() -> Bool {
+        guard let essential = draftEssential else { return true }
+        if !newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            guard viewModel.stageItem(name: newName, essential: essential, quantity: newQuantity) else {
+                return false
+            }
         }
-    }
-
-    private func commitDraftAsync() async {
-        guard let draft = consumeDraft() else { return }
-        await viewModel.addItem(
-            name: draft.name,
-            essential: draft.essential,
-            quantity: draft.quantity
-        )
+        clearDraft()
+        return true
     }
 }

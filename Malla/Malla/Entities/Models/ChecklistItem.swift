@@ -2,15 +2,6 @@
 //  ChecklistItem.swift
 //  Malla
 //
-//  [NOVO] Item do checklist de uma viagem.
-//
-//  Por que existe (e por que não usamos `Items`/`TripItemModel` do Monge aqui):
-//  - O checklist precisa de estado "marcado" (`isChecked`) e de duas listas independentes
-//    (ida e volta) dentro da própria viagem. `Items`/`TripItemModel` modelam itens de uma
-//    bagagem, sem `isChecked` e sem noção de ida/volta.
-//  - Os modelos do Monge foram mantidos intactos (e seus testes seguem válidos); este struct
-//    é independente de UI e de SwiftData e é persistido como JSON dentro de `TripModel`.
-//
 
 import Foundation
 
@@ -18,6 +9,8 @@ import Foundation
 /// ``CalculateLuggageOccupationUseCase``.
 nonisolated struct ChecklistItem: Identifiable, Codable, Equatable, Sendable {
     var id: UUID
+    /// Identifies the suggestion across generations, even when its label changes.
+    var catalogID: String?
     var name: String
     var quantity: Int
     var isEssential: Bool
@@ -32,6 +25,7 @@ nonisolated struct ChecklistItem: Identifiable, Codable, Equatable, Sendable {
 
     init(
         id: UUID = UUID(),
+        catalogID: String? = nil,
         name: String,
         quantity: Int = 1,
         isEssential: Bool = false,
@@ -41,6 +35,7 @@ nonisolated struct ChecklistItem: Identifiable, Codable, Equatable, Sendable {
         isCustom: Bool = false
     ) {
         self.id = id
+        self.catalogID = catalogID
         self.name = name
         self.quantity = max(1, quantity)
         self.isEssential = isEssential
@@ -52,6 +47,7 @@ nonisolated struct ChecklistItem: Identifiable, Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case id
+        case catalogID
         case name
         case quantity
         case isEssential
@@ -64,6 +60,7 @@ nonisolated struct ChecklistItem: Identifiable, Codable, Equatable, Sendable {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.id = try container.decode(UUID.self, forKey: .id)
+        self.catalogID = try container.decodeIfPresent(String.self, forKey: .catalogID)
         self.name = try container.decode(String.self, forKey: .name)
         self.quantity = max(1, try container.decode(Int.self, forKey: .quantity))
         self.isEssential = try container.decode(Bool.self, forKey: .isEssential)

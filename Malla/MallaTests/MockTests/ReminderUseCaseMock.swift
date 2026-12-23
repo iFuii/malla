@@ -54,11 +54,15 @@ final class MockTripRepository: TripRepository {
         trips.removeAll { $0.id == tripID }
     }
     
-    func update(_ trip: Trip) async throws -> Trip {
+    func update(_ trip: Trip, reconcilingChecklist: Bool) async throws -> Trip {
         if let errorToThrow { throw errorToThrow }
         return trip
     }
     
+    func getTripList() async throws -> TripListSnapshot {
+        TripListSnapshot(trips: try await get(), fullyCheckedTripIDs: [])
+    }
+
     func get() async throws -> [Trip] {
         if let errorToThrow { throw errorToThrow }
         return trips

@@ -17,8 +17,7 @@ struct TripViewTests {
         let get = SpyGetTripUseCase()
         let viewModel = TripListViewModel(
             getTrips: get,
-            deleteTrip: SpyDeleteTripUseCase(source: get),
-            items: MockTripItemsRepository()
+            deleteTrip: SpyDeleteTripUseCase(source: get)
         )
         let coordinator = Coordinator()
         let host = try HostedView(TripListView(viewModel: viewModel), coordinator: coordinator)
@@ -55,7 +54,7 @@ struct TripViewTests {
         #expect(focused)
     }
 
-    @Test("ChecklistView should load its trip when it appears")
+    @Test("TripDetailView should load its trip when it appears")
     func checklist() async throws {
         let trip = Fixture.trip()
         let getItems = SpyGetTripItemsUseCase()
@@ -69,10 +68,10 @@ struct TripViewTests {
             deleteTripItem: SpyDeleteTripItemUseCase(source: getItems),
             updateQuantity: SpyUpdateTripItemQuantityUseCase(source: getItems),
             updateChecked: SpyUpdateTripItemCheckedUseCase(source: getItems),
-            closeOutboundItems: SpyCloseOutboundItemsUseCase(source: getItems)
+            saveEdits: SaveChecklistEditsUseCase(repository: MockTripItemsRepository())
         )
 
-        let host = try HostedView(ChecklistView(viewModel: viewModel))
+        let host = try HostedView(TripDetailView(checklistViewModel: viewModel))
         defer { host.close() }
 
         let loaded = try await waitUntil { viewModel.state == .ready }

@@ -7,7 +7,7 @@ import Foundation
 import Testing
 @testable import Malla
 
-/// Unit tests for ``ChecklistViewModel`` covering loading, leg switching, item toggling, and capacity warnings.
+/// Unit tests for ``ChecklistViewModel`` covering unified loading, item toggling, and capacity warnings.
 @MainActor
 struct ChecklistViewModelTests {
 
@@ -21,7 +21,6 @@ struct ChecklistViewModelTests {
         let deleteItem: SpyDeleteTripItemUseCase
         let updateQuantity: SpyUpdateTripItemQuantityUseCase
         let updateChecked: SpyUpdateTripItemCheckedUseCase
-        let closeOutbound: SpyCloseOutboundItemsUseCase
         let first: Luggage
         let second: Luggage
         let shirts: Items
@@ -43,7 +42,6 @@ struct ChecklistViewModelTests {
         let deleteItem = SpyDeleteTripItemUseCase(source: getItems)
         let updateQuantity = SpyUpdateTripItemQuantityUseCase(source: getItems)
         let updateChecked = SpyUpdateTripItemCheckedUseCase(source: getItems)
-        let closeOutbound = SpyCloseOutboundItemsUseCase(source: getItems)
 
         let viewModel = ChecklistViewModel(
             tripID: trip.id,
@@ -55,7 +53,7 @@ struct ChecklistViewModelTests {
             deleteTripItem: deleteItem,
             updateQuantity: updateQuantity,
             updateChecked: updateChecked,
-            closeOutboundItems: closeOutbound
+            saveEdits: SaveChecklistEditsUseCase(repository: MockTripItemsRepository())
         )
         await viewModel.load()
 
@@ -68,12 +66,150 @@ struct ChecklistViewModelTests {
             deleteItem: deleteItem,
             updateQuantity: updateQuantity,
             updateChecked: updateChecked,
-            closeOutbound: closeOutbound,
             first: first,
             second: second,
             shirts: shirts,
             sunscreen: sunscreen
         )
+    }
+    
+    // MARK: Manual checklist completion
+    
+    @Test("Partial progress can be reset from another bag, and a failed reset preserves all marks")
+    func resetPartialChecklist() async throws {
+        let sut = await makeLoadedSUT()
+        let model = sut.viewModel
+        #expect(!model.canResetChecklist)
+        await model.toggle(sut.shirts)
+        model.selectedLuggageID = sut.second.id
+        let before = model.activeItems
+        #expect(model.canResetChecklist)
+        #expect(!model.isChecklistCompleted)
+        sut.updateChecked.error = SpyError.failed
+        await model.resetChecklist()
+        #expect(model.activeItems == before)
+        #expect(model.errorMessage != nil)
+        #expect(!model.isSavingChecklist)
+
+        sut.updateChecked.error = nil
+        await model.resetChecklist()
+        #expect(model.errorMessage == nil)
+        #expect(!model.canResetChecklist)
+        #expect(model.activeItems == [sut.shirts, sut.sunscreen])
+        #expect(sut.updateChecked.resetTripIDs.count == 2)
+    }
+
+    @Test("Editing waits for a pending checkmark and discarding keeps that checkmark")
+    func editAfterCheckmark() async {
+        let sut = await makeLoadedSUT()
+        let model = sut.viewModel
+        sut.updateChecked.onCheckStarted = {
+            #expect(!model.canBeginEditing)
+            model.beginEditing()
+            #expect(!model.isEditing)
+        }
+        await model.toggle(sut.shirts)
+        #expect(model.canBeginEditing)
+        model.beginEditing()
+        await model.remove(sut.shirts.id)
+        model.cancelEditing()
+        #expect(model.activeItems.first { $0.id == sut.shirts.id }?.isChecked == true)
+    }
+
+    @Test("Manual completion should preserve unchecked items")
+    func completeChecklistManually() async {
+        let sut = await makeLoadedSUT()
+
+        let completed = await sut.viewModel.completeChecklist()
+
+        #expect(completed)
+        #expect(sut.viewModel.isChecklistCompleted)
+        #expect(sut.viewModel.allChecked == false)
+        #expect(sut.viewModel.isReturnCompleted == false)
+        #expect(sut.update.updatedTrips.last?.isChecklistManuallyCompleted == true)
+    }
+    
+    @Test("Unchecking an item should reopen a manually completed checklist")
+    func uncheckReopensChecklist() async throws {
+        let sut = await makeLoadedSUT()
+
+        await sut.viewModel.toggle(sut.shirts)
+        await sut.viewModel.completeChecklist()
+
+        #expect(sut.viewModel.isChecklistCompleted)
+
+        let checkedItem = try #require(
+            sut.viewModel.activeItems.first {
+                $0.id == sut.shirts.id
+            }
+        )
+
+        await sut.viewModel.toggle(checkedItem)
+
+        #expect(sut.viewModel.isChecklistCompleted == false)
+        #expect(sut.viewModel.trip?.isChecklistManuallyCompleted == false)
+        #expect(sut.updateChecked.calls.last?.isChecked == false)
+    }
+    
+    @Test("Failed manual completion should restore the previous state")
+    func manualCompletionFailure() async {
+        let sut = await makeLoadedSUT()
+
+        sut.update.error = SpyError.failed
+
+        let completed = await sut.viewModel.completeChecklist()
+
+        #expect(completed == false)
+        #expect(sut.viewModel.isChecklistCompleted == false)
+        #expect(sut.viewModel.errorMessage != nil)
+    }
+    
+    @Test("Failed uncheck should preserve manual completion")
+    func failedUncheckPreservesCompletion() async throws {
+        let sut = await makeLoadedSUT()
+
+        await sut.viewModel.toggle(sut.shirts)
+        await sut.viewModel.completeChecklist()
+
+        let checkedItem = try #require(
+            sut.viewModel.activeItems.first {
+                $0.id == sut.shirts.id
+            }
+        )
+
+        sut.updateChecked.error = SpyError.failed
+
+        await sut.viewModel.toggle(checkedItem)
+
+        #expect(sut.viewModel.isChecklistCompleted)
+        #expect(sut.viewModel.errorMessage != nil)
+        #expect(sut.viewModel.activeItems.contains {
+            $0.id == checkedItem.id && $0.isChecked
+        })
+    }
+    
+    @Test("Adding an item should reopen a completed checklist")
+    func addItemReopensChecklist() async {
+        let sut = await makeLoadedSUT()
+
+        let completed = await sut.viewModel.completeChecklist()
+
+        #expect(completed)
+        #expect(sut.viewModel.isChecklistCompleted)
+
+        let added = await sut.viewModel.addItem(
+            name: "Passaporte",
+            essential: true,
+            quantity: 1
+        )
+
+        #expect(added)
+        #expect(sut.viewModel.activeItems.contains {
+            $0.name == "Passaporte" && $0.isEssencial && !$0.isChecked
+        })
+        #expect(sut.viewModel.trip?.isChecklistManuallyCompleted == false)
+        #expect(!sut.viewModel.isChecklistCompleted)
+        #expect(!sut.viewModel.isReturnCompleted)
     }
 
     // MARK: Loading
@@ -90,6 +226,35 @@ struct ChecklistViewModelTests {
         #expect(sut.viewModel.items(essential: false).isEmpty)
     }
 
+    @Test("Loading requests one unified checklist and switching bags filters it locally")
+    func unifiedChecklistAcrossBags() async throws {
+        let sut = await makeLoadedSUT()
+        let trip = try #require(sut.viewModel.trip)
+        let request = try #require(sut.getItems.checklistCalls.first)
+        #expect(request.tripID == trip.id)
+        #expect(request.luggages == [sut.first.id, sut.second.id])
+        #expect(sut.viewModel.activeItems == [sut.shirts, sut.sunscreen])
+
+        sut.viewModel.selectedLuggageID = sut.second.id
+        #expect(sut.viewModel.items == [sut.sunscreen])
+        #expect(sut.viewModel.activeItems == [sut.shirts, sut.sunscreen])
+        #expect(sut.getItems.checklistCalls.count == 1)
+        #expect(sut.getItems.calls.isEmpty)
+    }
+
+    @Test("A failed checklist reload reports the error and preserves the last successful result")
+    func checklistReloadFailure() async {
+        let sut = await makeLoadedSUT()
+        let before = sut.viewModel.activeItems
+        sut.getItems.error = SpyError.failed
+
+        await sut.viewModel.load()
+
+        #expect(sut.getItems.checklistCalls.count == 2)
+        #expect(sut.viewModel.errorMessage == "Não foi possível carregar os itens do checklist.")
+        #expect(sut.viewModel.activeItems == before)
+    }
+
     @Test("It should be not found when the trip does not exist")
     func loadNotFound() async {
         let getItems = SpyGetTripItemsUseCase()
@@ -103,7 +268,7 @@ struct ChecklistViewModelTests {
             deleteTripItem: SpyDeleteTripItemUseCase(source: getItems),
             updateQuantity: SpyUpdateTripItemQuantityUseCase(source: getItems),
             updateChecked: SpyUpdateTripItemCheckedUseCase(source: getItems),
-            closeOutboundItems: SpyCloseOutboundItemsUseCase(source: getItems)
+            saveEdits: SaveChecklistEditsUseCase(repository: MockTripItemsRepository())
         )
 
         await viewModel.load()
@@ -277,56 +442,5 @@ struct ChecklistViewModelTests {
         await sut.viewModel.addBags([sut.first.id, UUID(), extra.id])
 
         #expect(sut.viewModel.trip?.luggageIDs == [sut.first.id, sut.second.id, extra.id])
-    }
-
-    // MARK: Outbound and return
-
-    @Test("It should create an unchecked return list when closing the outbound list")
-    func closeOutbound() async {
-        let sut = await makeLoadedSUT()
-        await sut.viewModel.toggle(sut.shirts)
-
-        let saved = await sut.viewModel.closeOutbound()
-
-        #expect(saved)
-        #expect(sut.closeOutbound.calls.count == 1)
-        #expect(sut.closeOutbound.calls.first?.luggages == [sut.first.id, sut.second.id])
-        #expect(sut.closeOutbound.calls.first?.tripID == sut.viewModel.trip?.id)
-        #expect(sut.viewModel.isReturnLeg)
-        #expect(sut.viewModel.activeItems.count == 2)
-        #expect(sut.viewModel.activeItems.allSatisfy { !$0.isChecked })
-    }
-
-    @Test("It should complete the trip when finishing the return")
-    func finishReturn() async {
-        let sut = await makeLoadedSUT()
-
-        let saved = await sut.viewModel.finishReturn()
-
-        #expect(saved)
-        #expect(sut.viewModel.isReturnCompleted)
-    }
-
-    @Test("It should report the failure when closing the outbound list fails")
-    func closeOutboundFailureReportsError() async {
-        let sut = await makeLoadedSUT()
-        sut.closeOutbound.error = SpyError.failed
-
-        let saved = await sut.viewModel.closeOutbound()
-
-        #expect(saved == false)
-        #expect(sut.viewModel.isReturnLeg == false)
-        #expect(sut.viewModel.errorMessage == "Não foi possível fechar a lista de ida.")
-    }
-
-    @Test("It should toggle finish-packing confirmation alert state declaratively")
-    func finishPackingAlertState() async {
-        let sut = await makeLoadedSUT()
-
-        #expect(sut.viewModel.isShowingFinishPackingAlert == false)
-        sut.viewModel.requestFinishPacking()
-        #expect(sut.viewModel.isShowingFinishPackingAlert == true)
-        sut.viewModel.cancelFinishPacking()
-        #expect(sut.viewModel.isShowingFinishPackingAlert == false)
     }
 }

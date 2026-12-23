@@ -1,5 +1,5 @@
 //
-//  SwiftDataItemsRepository.swift
+//  SwiftDataTripItemsRepository.swift
 //  Malla
 //
 //  Created by Pedro Monge Silveira on 30/11/26.
@@ -10,30 +10,15 @@ import SwiftData
 
 /// SwiftData implementation of ``TripItemsRepository``.
 ///
-/// Scopes item reads, deletions, and outbound-to-return copies by `tripID` so multiple trips
-/// sharing the same registered ``LuggageModel`` keep completely independent checklists.
+/// Scopes items by trip so the same bag can be reused across trips. Checklist reads
+/// and custom item creation use ``ChecklistStorage`` to select the same persisted list,
+/// even after the last item in a legacy return list has been removed.
 @ModelActor
 actor SwiftDataTripItemsRepository: TripItemsRepository {
 
     // MARK: - Helpers
 
-    /// Fetches an existing ``TripLuggageModel`` by identifier without mutating the store.
-    private func fetchTripLuggage(by id: UUID) throws -> TripLuggageModel? {
-        var descriptor = FetchDescriptor<TripLuggageModel>(
-            predicate: #Predicate { $0.id == id }
-        )
-        descriptor.fetchLimit = 1
-        return try modelContext.fetch(descriptor).first
-    }
-
-    /// Fetches an existing registered ``LuggageModel`` by identifier.
-    private func fetchRegisteredLuggage(by id: UUID) throws -> LuggageModel? {
-        var descriptor = FetchDescriptor<LuggageModel>(
-            predicate: #Predicate { $0.id == id }
-        )
-        descriptor.fetchLimit = 1
-        return try modelContext.fetch(descriptor).first
-    }
+    private var storage: ChecklistStorage { ChecklistStorage(modelContext: modelContext) }
 
     /// Fetches an existing ``TripModel`` by identifier, or `nil` when no trip matches.
     private func fetchTrip(by id: UUID) throws -> TripModel? {
@@ -50,40 +35,6 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
         item.tripID ?? item.trip?.id
     }
 
-    /// Resolves the ``TripLuggageModel`` for `id`, materializing a bridge record when `id`
-    /// belongs to a registered ``LuggageModel``.
-    ///
-    /// Registered bags are stored in ``LuggageModel`` and referenced by identifier in
-    /// ``Trip/luggageIDs``. Bridging on first write preserves SwiftData's inverse relationship
-    /// with ``TripItemModel`` while keeping the domain layer free of persistence models.
-    private func resolveOrCreateLuggage(by id: UUID) throws -> TripLuggageModel {
-        if let existing = try fetchTripLuggage(by: id) {
-            return existing
-        }
-
-        guard let registered = try fetchRegisteredLuggage(by: id) else {
-            throw ItemsUseCaseError.notFound
-        }
-
-        let bridged = TripLuggageModel(
-            id: registered.id,
-            name: registered.name,
-            litersTotal: registered.liters,
-            trip: nil,
-            itens: []
-        )
-        modelContext.insert(bridged)
-        return bridged
-    }
-
-    private func getLuggages(by ids: [UUID]) throws -> [TripLuggageModel] {
-        guard !ids.isEmpty else { return [] }
-        let descriptor = FetchDescriptor<TripLuggageModel>(
-            predicate: #Predicate { ids.contains($0.id) }
-        )
-        return try modelContext.fetch(descriptor)
-    }
-
     // MARK: - Create / update / delete
 
     /// Persists a new item linked to the given luggage identifier and owning trip scope.
@@ -92,23 +43,38 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
     ///   - item: Domain item value to persist (carrying optional ``Items/tripID``).
     ///   - id: Identifier of an existing ``TripLuggageModel`` or registered ``LuggageModel``.
     func create(_ item: Items, luggage id: UUID) async throws {
-        let luggage = try resolveOrCreateLuggage(by: id)
-        let model = TripItemMapper.toModel(item)
-        let resolvedTripID = item.tripID ?? luggage.trip?.id
+        do {
+            let model = TripItemMapper.toModel(item)
 
-        model.tripID = resolvedTripID
-        modelContext.insert(model)
-        model.luggage = luggage
-        if let resolvedTripID {
-            if luggage.trip?.id == resolvedTripID {
-                model.trip = luggage.trip
-            } else {
-                model.trip = try fetchTrip(by: resolvedTripID)
+            var trip: TripModel?
+
+            if let tripID = item.tripID {
+                trip = try fetchTrip(by: tripID)
             }
-        } else {
-            model.trip = nil
+
+            if item.isCustom, let trip {
+                model.isReturn = try storage.resolveChecklistSource(for: trip)
+            }
+
+            let luggage = try storage.resolveOrCreateLuggage(by: id)
+            if item.tripID == nil {
+                trip = luggage.trip
+            }
+
+            model.tripID = item.tripID ?? trip?.id
+            modelContext.insert(model)
+            model.luggage = luggage
+            model.trip = trip
+
+            if !model.isChecked {
+                model.trip?.isChecklistManuallyCompleted = false
+            }
+
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            throw error
         }
-        try modelContext.save()
     }
 
     /// Deletes the items with the given identifiers from the specified luggage within `tripID`.
@@ -120,8 +86,8 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
     func delete(item ids: [UUID], luggage id: UUID, tripID: UUID?) async throws {
         guard !ids.isEmpty else { throw ItemsUseCaseError.emptyIds }
 
-        guard let luggage = try fetchTripLuggage(by: id) else {
-            if try fetchRegisteredLuggage(by: id) != nil {
+        guard let luggage = try storage.fetchTripLuggage(by: id) else {
+            if try storage.fetchRegisteredLuggage(by: id) != nil {
                 throw ItemsUseCaseError.emptyLuggage
             }
             throw ItemsUseCaseError.notFound
@@ -137,11 +103,19 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
         }
 
         let target = Set(ids)
-        for item in scopedItems where target.contains(item.id) {
-            modelContext.delete(item)
+        let removed = scopedItems.filter { target.contains($0.id) }
+        do {
+            // Also remember a packed extra removed after switching to a different purpose.
+            let keys = removed.filter { !$0.isReturn && !$0.isCustom }.compactMap(\.catalogID)
+            if !keys.isEmpty, let expectedTripID, let trip = try fetchTrip(by: expectedTripID) {
+                trip.excludedChecklistIDs = Set(trip.excludedChecklistIDs ?? []).union(keys).sorted()
+            }
+            for item in removed { modelContext.delete(item) }
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            throw error
         }
-
-        try modelContext.save()
     }
 
     func updateQuantity(id: UUID, quantity: Int) async throws {
@@ -155,7 +129,13 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
         }
 
         model.quantity = quantity
-        try modelContext.save()
+        model.isQuantityEdited = true
+        do {
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            throw error
+        }
     }
 
     func updateChecked(id: UUID, isChecked: Bool) async throws {
@@ -168,8 +148,83 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
             throw ItemsUseCaseError.notFound
         }
 
+        guard model.isChecked != isChecked else { return }
+
+        if let tripID = effectiveTripID(of: model) {
+            let trip = model.trip?.id == tripID ? model.trip : try fetchTrip(by: tripID)
+            trip?.isChecklistManuallyCompleted = false
+        }
+
         model.isChecked = isChecked
-        try modelContext.save()
+
+        do {
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            throw error
+        }
+    }
+
+    func saveChecklistEdits(_ edits: ChecklistEdits) async throws {
+        guard let trip = try fetchTrip(by: edits.tripID) else { throw TripError.notFound }
+        do {
+            let source = try storage.resolveChecklistSource(for: trip)
+            let ids = edits.luggageIDs
+            let registered = try modelContext.fetchCount(FetchDescriptor<LuggageModel>(
+                predicate: #Predicate { ids.contains($0.id) }
+            ))
+            guard registered == ids.count else { throw ItemsUseCaseError.notFound }
+
+            let rows = try storage.getLuggages(by: ids).flatMap { $0.items ?? [] }.filter {
+                effectiveTripID(of: $0) == edits.tripID && $0.isReturn == source
+            }
+            let changed = edits.removals.union(edits.quantities.keys)
+            guard changed.isSubset(of: Set(rows.map(\.id))) else { throw ItemsUseCaseError.notFound }
+
+            var excluded = Set(trip.excludedChecklistIDs ?? [])
+            for row in rows {
+                if edits.removals.contains(row.id) {
+                    if !source, !row.isCustom, let key = row.catalogID { excluded.insert(key) }
+                    modelContext.delete(row)
+                } else if let quantity = edits.quantities[row.id] {
+                    row.quantity = quantity
+                    row.isQuantityEdited = true
+                }
+            }
+            if !edits.removals.isEmpty { trip.excludedChecklistIDs = excluded.sorted() }
+            for item in edits.additions {
+                guard let bagID = item.luggageID else { throw ItemsUseCaseError.notFound }
+                let bag = try storage.resolveOrCreateLuggage(by: bagID)
+                let row = TripItemMapper.toModel(item)
+                row.isReturn = source
+                modelContext.insert(row)
+                row.trip = trip
+                row.luggage = bag
+            }
+            if !edits.additions.isEmpty { trip.isChecklistManuallyCompleted = false }
+            trip.luggage = ids
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            throw error
+        }
+    }
+
+    func resetChecklist(tripID: UUID) async throws {
+        guard let trip = try fetchTrip(by: tripID) else { throw TripError.notFound }
+        guard trip.isReturnCompleted != true else { throw TripError.invalidData }
+
+        do {
+            let rows = try storage.activeChecklistRows(for: [trip])
+            for item in rows[tripID] ?? [] where item.isChecked {
+                item.isChecked = false
+            }
+            trip.isChecklistManuallyCompleted = false
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            throw error
+        }
     }
 
     // MARK: - Reads
@@ -186,7 +241,7 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
 
     func getItems(luggages ids: [UUID], tripID: UUID?, isReturn: Bool) async throws -> [Items] {
         guard !ids.isEmpty else { return [] }
-        let luggages = try getLuggages(by: ids)
+        let luggages = try storage.getLuggages(by: ids)
 
         return luggages
             .flatMap { luggage -> [TripItemModel] in
@@ -199,37 +254,20 @@ actor SwiftDataTripItemsRepository: TripItemsRepository {
             .map(TripItemMapper.toEntity)
     }
 
-    // MARK: - Outbound → return
-
-    func closeOutbound(luggages ids: [UUID], tripID: UUID?) async throws {
-        let luggages = try getLuggages(by: ids)
-        let items = luggages.flatMap { luggage -> [TripItemModel] in
-            let expectedTripID = tripID ?? luggage.trip?.id
-            return (luggage.items ?? []).filter {
-                effectiveTripID(of: $0) == expectedTripID
+    func getChecklistItems(luggages ids: [UUID], tripID: UUID) async throws -> [Items] {
+        guard let trip = try fetchTrip(by: tripID) else {
+            throw ItemsUseCaseError.notFound
+        }
+        let unresolved = trip.usesLegacyReturnItems == nil
+        let isReturn = try storage.resolveChecklistSource(for: trip)
+        if unresolved {
+            do {
+                try modelContext.save()
+            } catch {
+                modelContext.rollback()
+                throw error
             }
         }
-
-        // Idempotent: the return list already exists for this trip scope, nothing to copy.
-        guard !items.contains(where: { $0.isReturn }) else { return }
-
-        for item in items where !item.isReturn {
-            let copy = TripItemModel(
-                id: UUID(),
-                name: item.name,
-                quantity: item.quantity,
-                size: item.size,
-                isEssencial: item.isEssencial,
-                isChecked: false,
-                isReturn: true,
-                isCustom: item.isCustom,
-                tripID: effectiveTripID(of: item) ?? tripID
-            )
-            copy.luggage = item.luggage
-            copy.trip = item.trip
-            modelContext.insert(copy)
-        }
-
-        try modelContext.save()
+        return try await getItems(luggages: ids, tripID: tripID, isReturn: isReturn)
     }
 }
