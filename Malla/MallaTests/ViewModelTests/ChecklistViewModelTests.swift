@@ -395,6 +395,26 @@ struct ChecklistViewModelTests {
         #expect(sut.viewModel.hasEssentialItems == false)
     }
 
+    @Test("Empty sections reflect manual items and discarded edits in the selected bag")
+    func emptySectionsDuringEditing() async {
+        let sut = await makeLoadedSUT()
+        let model = sut.viewModel
+        model.beginEditing()
+        await model.remove(sut.shirts.id)
+        #expect(model.items.isEmpty)
+
+        #expect(model.stageItem(name: "Passaporte", essential: true, quantity: 1))
+        #expect(model.hasEssentialItems)
+        #expect(model.items(essential: false).isEmpty)
+
+        #expect(model.stageItem(name: "Livro", essential: false, quantity: 1))
+        #expect(model.items(essential: false).map(\.name) == ["Livro"])
+
+        model.cancelEditing()
+        #expect(model.items.map(\.id) == [sut.shirts.id])
+        #expect(model.items(essential: false).isEmpty)
+    }
+
     @Test("It should remove an item")
     func removeItem() async {
         let sut = await makeLoadedSUT()

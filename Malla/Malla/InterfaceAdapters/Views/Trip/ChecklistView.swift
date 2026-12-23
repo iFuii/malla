@@ -80,23 +80,7 @@ struct ChecklistView: View {
                 BagChips(bags: viewModel.bags, selected: bagSelection,
                          onAdd: isEditing ? { openBagPicker() } : nil)
                 
-                EssentialsCard(
-                    isExpanded: $essentialsExpanded,
-                    isExpandable: isEditing || viewModel.hasEssentialItems
-                ) {
-                    if isEditing { addRow(title: "Adicionar item essencial", essential: true) }
-                    ForEach(viewModel.items(essential: true)) { item in itemRow(item, dark: true) }
-                }
-                
-                SectionLabel("Outros itens").padding(.top, 4)
-                VStack(spacing: 0) {
-                    if isEditing { addRow(title: "Adicionar item", essential: false) }
-                    ForEach(viewModel.items(essential: false)) { item in
-                        itemRow(item, dark: false)
-                        Divider().padding(.leading, 34)
-                    }
-                }
-                .padding(.horizontal, 10)
+                itemSections
                 
                 if let error = viewModel.errorMessage {
                     Text(error).font(.jakarta(13)).foregroundStyle(MallaTheme.danger)
@@ -272,6 +256,45 @@ struct ChecklistView: View {
     }
     
     // MARK: Linhas
+
+    @ViewBuilder
+    private var itemSections: some View {
+        let otherItems = viewModel.items(essential: false)
+        let hasEssentials = viewModel.hasEssentialItems
+
+        if !isEditing && !hasEssentials && otherItems.isEmpty {
+            emptyMessage("Nenhum item sugerido para esta mala. Toque no lápis para adicionar itens.")
+        } else {
+            EssentialsCard(isExpanded: $essentialsExpanded, hasItems: hasEssentials, isEditing: isEditing) {
+                if isEditing { addRow(title: "Adicionar item essencial", essential: true) }
+                ForEach(viewModel.items(essential: true)) { item in itemRow(item, dark: true) }
+            }
+
+            if otherItems.isEmpty {
+                emptyMessage("Nenhum outro item sugerido para esta mala.")
+            } else {
+                SectionLabel("Outros itens").padding(.top, 4)
+            }
+
+            if isEditing || !otherItems.isEmpty {
+                VStack(spacing: 0) {
+                    if isEditing { addRow(title: "Adicionar item", essential: false) }
+                    ForEach(otherItems) { item in
+                        itemRow(item, dark: false)
+                        Divider().padding(.leading, 34)
+                    }
+                }
+                .padding(.horizontal, 10)
+            }
+        }
+    }
+
+    private func emptyMessage(_ message: LocalizedStringKey) -> some View {
+        Label(message, systemImage: "info.circle")
+            .font(.jakarta(14))
+            .foregroundStyle(MallaTheme.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
     
     @ViewBuilder
     private func addRow(title: String, essential: Bool) -> some View {
@@ -303,6 +326,7 @@ struct ChecklistView: View {
         } else {
             Button {
                 guard commitDraft() else { return }
+                if essential { essentialsExpanded = true }
                 newName = ""
                 newQuantity = 1
                 draftEssential = essential
