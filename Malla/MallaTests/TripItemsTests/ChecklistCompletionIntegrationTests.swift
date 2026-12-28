@@ -91,7 +91,108 @@ struct ChecklistCompletionIntegrationTests {
         try #require(saved)
         try #require(viewModel.trip?.isChecklistManuallyCompleted == true)
     }
+    
+    // MARK: - Luggage deletion
 
+    @Test("An older trip saved as complete without bags opens as incomplete")
+    func ignoreStaleCompletionWithoutBags() async throws {
+        let (_, container) = try mock.makeSUT()
+        let model = try mock.seedTrip(in: container)
+        model.luggage = []
+        model.isChecklistManuallyCompleted = true
+        try container.mainContext.save()
+
+        let checklist = try await load(model.id, in: container)
+        #expect(checklist.trip?.isChecklistManuallyCompleted == false)
+        #expect(!checklist.isChecklistCompleted)
+    }
+
+    @Test("Deleting the last registered bag reopens both the checklist and its trip card")
+    func deleteLastBagClearsCompletion() async throws {
+        let (container, tripID, bagID) = try await makeTrip()
+        let checklist = try await load(tripID, in: container)
+        try await complete(checklist)
+        try await SwiftDataLuggageRepository(modelContainer: container).delete(id: bagID)
+
+        let stored = try #require(ModelContext(container).fetch(FetchDescriptor<TripModel>()).first)
+        #expect(stored.isChecklistManuallyCompleted == false)
+        #expect(stored.lastDeletedLuggageID == bagID)
+        let reloaded = try await load(tripID, in: container)
+        #expect(!reloaded.hasBags && !reloaded.isChecklistCompleted)
+        let cards = makeFactory(in: container).makeTripListViewModel()
+        await cards.loadTrips()
+        let card = try #require(cards.trips.first { $0.id == tripID })
+        #expect(!cards.isChecklistCompleted(for: card))
+    }
+
+    @Test("Deleting luggage should preserve its recovery information")
+    func deleteLuggagePreservesRecoveryInformation() async throws {
+        let (container, tripID, bagID) = try await makeTrip()
+
+        let luggageRepository = SwiftDataLuggageRepository(
+            modelContainer: container
+        )
+        
+        try await luggageRepository.delete(id: bagID)
+        let tripRepository = SwiftDataTripRepository(
+            modelContainer: container
+        )
+
+        let trips = try await tripRepository.get()
+        let savedTrip = try #require(trips.first)
+        
+        #expect(savedTrip.id == tripID)
+        #expect(savedTrip.luggageIDs.isEmpty)
+        #expect(savedTrip.lastDeletedLuggageID == bagID)
+        #expect(savedTrip.lastDeletedLuggageName == "Mala Registrada")
+        await #expect(throws: LuggageError.notFound) {
+            try await luggageRepository.getLuggage(id: bagID)
+        }
+    }
+    
+    @Test("Deleting luggage should preserve checklist items")
+    func deleteLuggagePreservesItems() async throws {
+        let (container, tripID, bagID) = try await makeTrip()
+
+        let itemsRepository = SwiftDataTripItemsRepository(
+            modelContainer: container
+        )
+
+        let luggageRepository = SwiftDataLuggageRepository(
+            modelContainer: container
+        )
+        
+        let items = try await itemsRepository.getChecklistItems(
+            luggages: [bagID],
+            tripID: tripID
+        )
+
+        let originalItem = try #require(items.first)
+
+        try await itemsRepository.updateChecked(
+            id: originalItem.id,
+            isChecked: true
+        )
+        try await luggageRepository.delete(id: bagID)
+        
+        let reader = SwiftDataTripItemsRepository(
+            modelContainer: container
+        )
+
+        let savedItems = try await reader.getChecklistItems(
+            luggages: [bagID],
+            tripID: tripID
+        )
+
+        let savedItem = try #require(savedItems.first)
+        
+        #expect(savedItems.count == 1)
+        #expect(savedItem.id == originalItem.id)
+        #expect(savedItem.quantity == 3)
+        #expect(savedItem.name == "Camisetas")
+        #expect(savedItem.isChecked)
+    }
+    
     // MARK: - Completion
 
     @Test("Manual completion survives a reload with no checked items and keeps the trip active")

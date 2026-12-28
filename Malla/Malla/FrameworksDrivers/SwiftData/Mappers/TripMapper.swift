@@ -26,11 +26,14 @@ nonisolated enum TripMapper {
             origin: model.origin,
             destination: model.destination,
             luggageIDs: model.luggage ?? [],
+            lastDeletedLuggageID: model.lastDeletedLuggageID,
+            lastDeletedLuggageName: model.lastDeletedLuggageName,
             reminders: (model.reminders ?? []).map(ReminderMapper.toEntity),
             remindersEnabled: model.remindersEnabled,
             isReturnCompleted: model.isReturnCompleted ?? false,
             isRoundTrip: model.isRoundTrip ?? true,
-            isChecklistManuallyCompleted: model.isChecklistManuallyCompleted ?? false
+            // Older saves may still be marked complete after losing their last bag.
+            isChecklistManuallyCompleted: model.luggage?.isEmpty == false && model.isChecklistManuallyCompleted == true
         )
     }
 

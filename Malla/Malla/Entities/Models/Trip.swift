@@ -28,6 +28,11 @@ nonisolated struct Trip: Identifiable, Equatable, Sendable {
 
     /// Identifiers of the luggages chosen for this trip.
     var luggageIDs: [UUID]
+    /// Identifier of the last deleted luggage available for item recovery.
+    let lastDeletedLuggageID: UUID?
+
+    /// Original name of the last deleted luggage.
+    let lastDeletedLuggageName: String?
     /// Reminders filled in the planning form (saved together with the trip).
     var reminders: [Reminder]
     /// Pauses all alerts for this trip without deleting individual reminders.
@@ -53,6 +58,8 @@ nonisolated struct Trip: Identifiable, Equatable, Sendable {
         origin: String,
         destination: String,
         luggageIDs: [UUID] = [],
+        lastDeletedLuggageID: UUID? = nil,
+        lastDeletedLuggageName: String? = nil,
         reminders: [Reminder] = [],
         remindersEnabled: Bool? = nil,
         isReturnCompleted: Bool = false,
@@ -71,6 +78,8 @@ nonisolated struct Trip: Identifiable, Equatable, Sendable {
         self.origin = origin
         self.destination = destination
         self.luggageIDs = luggageIDs
+        self.lastDeletedLuggageID = lastDeletedLuggageID
+        self.lastDeletedLuggageName = lastDeletedLuggageName
         self.reminders = reminders
         self.remindersEnabled = remindersEnabled ?? !reminders.isEmpty
         self.isReturnCompleted = isReturnCompleted

@@ -15,11 +15,12 @@ struct LuggageListViewModelTests {
     private let deleteUseCase: DeleteLuggageUseCase
     private let getUseCase: GetLuggageUseCase
     private let viewModel: LuggageListViewModel
+    private let getTrips = SpyGetTripUseCase()
 
     init() {
         self.deleteUseCase = DeleteLuggageUseCase(luggageRepository: repository)
         self.getUseCase = GetLuggageUseCase(luggageRepository: repository)
-        self.viewModel = LuggageListViewModel(delete: deleteUseCase, get: getUseCase)
+        self.viewModel = LuggageListViewModel(delete: deleteUseCase, get: getUseCase, getTrips: getTrips)
     }
 
     // MARK: delete
@@ -101,7 +102,7 @@ struct LuggageListViewModelTests {
     @Test("It should set an empty list on initial load error and expose the error in emptyStateMessage")
     func loadInitialFailureSetsEmptyList() async {
         let failingGet = StubGetLuggageUseCase(result: .failure(StubError.failed))
-        let sut = LuggageListViewModel(delete: deleteUseCase, get: failingGet)
+        let sut = LuggageListViewModel(delete: deleteUseCase, get: failingGet, getTrips: getTrips)
 
         await sut.load()
 
@@ -118,7 +119,7 @@ struct LuggageListViewModelTests {
     func loadRefreshFailurePreservesExistingItems() async {
         let luggage = Luggage(id: UUID(), name: "Small Luggage", liters: .s, occupation: 2.0)
         let stubGet = StubGetLuggageUseCase(result: .success([luggage]))
-        let sut = LuggageListViewModel(delete: deleteUseCase, get: stubGet)
+        let sut = LuggageListViewModel(delete: deleteUseCase, get: stubGet, getTrips: getTrips)
 
         await sut.load()
         #expect(sut.luggages?.count == 1)
@@ -133,6 +134,35 @@ struct LuggageListViewModelTests {
     }
 
     // MARK: delete confirmation
+    
+    @Test("It should count trips using the selected luggage")
+    func countAffectedTrips() async {
+        let luggage = Fixture.luggage()
+        getTrips.trips = [
+            Fixture.trip(luggageIDs: [luggage.id]),
+            Fixture.trip(luggageIDs: [luggage.id]),
+            Fixture.trip(luggageIDs: [UUID()])
+        ]
+        
+        await viewModel.requestDelete(luggage)
+        
+        #expect(viewModel.affectedTripsCount == 2)
+    }
+    
+    @Test("It should return zero when no trips use the selected luggage")
+    func countNoAffectedTrips() async {
+        let luggage = Fixture.luggage()
+        
+        getTrips.trips = [
+            Fixture.trip(luggageIDs: [UUID()]),
+            Fixture.trip(luggageIDs: [UUID()]),
+            Fixture.trip(luggageIDs: [UUID()])
+        ]
+        
+        await viewModel.requestDelete(luggage)
+        
+        #expect(viewModel.affectedTripsCount == 0)
+    }
 
     /// Verifies that ``LuggageListViewModel/requestDelete(_:)`` stages the selected luggage
     /// without removing it from the repository until confirmation.
@@ -146,7 +176,7 @@ struct LuggageListViewModelTests {
         try await repository.add(luggage)
         await viewModel.load()
 
-        viewModel.requestDelete(luggage)
+        await viewModel.requestDelete(luggage)
 
         #expect(viewModel.luggageToDelete?.id == luggage.id)
         #expect(viewModel.isShowingDeleteConfirmation == true)
@@ -166,14 +196,14 @@ struct LuggageListViewModelTests {
         try await repository.add(luggage)
         await viewModel.load()
 
-        viewModel.requestDelete(luggage)
+        await viewModel.requestDelete(luggage)
         viewModel.cancelDelete()
 
         #expect(viewModel.luggageToDelete == nil)
         #expect(viewModel.isShowingDeleteConfirmation == false)
         #expect(try #require(try await repository.getLuggage(id: luggage.id)).id == luggage.id)
-
-        viewModel.requestDelete(luggage)
+        
+        await viewModel.requestDelete(luggage)
         viewModel.isShowingDeleteConfirmation = false
 
         #expect(viewModel.luggageToDelete == nil)
@@ -194,7 +224,7 @@ struct LuggageListViewModelTests {
         try await repository.add(second)
         await viewModel.load()
 
-        viewModel.requestDelete(first)
+        await viewModel.requestDelete(first)
         await viewModel.confirmDelete()
 
         #expect(viewModel.luggageToDelete == nil)
@@ -233,7 +263,7 @@ struct LuggageListViewModelTests {
     func confirmDeleteFailureClearsPendingAndShowsErrorAlert() async {
         let missing = Luggage(id: UUID(), name: "Inexistente", liters: .s, occupation: 0)
 
-        viewModel.requestDelete(missing)
+        await viewModel.requestDelete(missing)
         await viewModel.confirmDelete()
 
         #expect(viewModel.luggageToDelete == nil)
@@ -257,7 +287,7 @@ struct LuggageListViewModelTests {
         try await repository.add(second)
         await viewModel.load()
 
-        viewModel.requestDelete(first)
+        await viewModel.requestDelete(first)
         let presented = try #require(viewModel.luggageToDelete)
         viewModel.isShowingDeleteConfirmation = false
 
@@ -283,7 +313,7 @@ struct LuggageListViewModelTests {
         try await repository.add(first)
         try await repository.add(second)
         let stubGet = StubGetLuggageUseCase(result: .success([first, second]))
-        let sut = LuggageListViewModel(delete: deleteUseCase, get: stubGet)
+        let sut = LuggageListViewModel(delete: deleteUseCase, get: stubGet, getTrips: getTrips)
         await sut.load()
 
         stubGet.result = .failure(StubError.failed)

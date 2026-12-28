@@ -1,5 +1,12 @@
 import Foundation
 
+/// Identifies the deleted luggage and the destination
+/// selected for recovering its checklist items.
+nonisolated struct LuggageRecovery: Sendable {
+    let sourceLuggageID: UUID
+    let destinationLuggageID: UUID
+}
+
 /// Only explicit changes to the visible checklist are saved. Detaching a bag
 /// leaves its stored rows available if the user adds it to the trip again.
 nonisolated struct ChecklistEdits: Sendable {
@@ -8,10 +15,13 @@ nonisolated struct ChecklistEdits: Sendable {
     let additions: [Items]
     let removals: Set<UUID>
     let quantities: [UUID: Int]
+    /// Optional recovery requested during checklist editing.
+    let recovery: LuggageRecovery?
 
-    init(tripID: UUID, luggageIDs: [UUID], original: [Items], edited: [Items]) {
+    init(tripID: UUID, luggageIDs: [UUID], original: [Items], edited: [Items], recovery: LuggageRecovery? = nil) {
         self.tripID = tripID
         self.luggageIDs = luggageIDs
+        self.recovery = recovery
         let bags = Set(luggageIDs)
         let retained = original.filter { item in
             item.luggageID.map { bags.contains($0) } == true
@@ -25,10 +35,16 @@ nonisolated struct ChecklistEdits: Sendable {
         })
     }
 
-    var hasItemChanges: Bool { !additions.isEmpty || !removals.isEmpty || !quantities.isEmpty }
+    var hasItemChanges: Bool { !additions.isEmpty || !removals.isEmpty || !quantities.isEmpty || recovery != nil }
 
     func validate() throws {
-        guard !luggageIDs.isEmpty else { throw ItemsUseCaseError.emptyLuggage }
+        guard !luggageIDs.isEmpty || !hasItemChanges else { throw ItemsUseCaseError.emptyLuggage }
+        if let recovery {
+            guard recovery.sourceLuggageID != recovery.destinationLuggageID,
+                  luggageIDs.contains(recovery.destinationLuggageID) else {
+                throw ItemsUseCaseError.notFound
+            }
+        }
         guard quantities.values.allSatisfy({ $0 > 0 }) else {
             throw ItemsUseCaseError.invalidQuantity
         }

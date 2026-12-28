@@ -81,7 +81,9 @@ struct LuggageListView: View {
                                             Label("Itens da bagagem", systemImage: "checklist")
                                         }*/
                                         Button(role: .destructive) {
-                                            viewModel.requestDelete(bag)
+                                            Task {
+                                                await viewModel.requestDelete(bag)
+                                            }
                                         } label: {
                                             Label("Excluir", systemImage: "trash")
                                         }
@@ -98,11 +100,7 @@ struct LuggageListView: View {
         .background(MallaTheme.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .task { await viewModel.load() }
-        .alert("Tudo certo", isPresented: $state.showSuccessAlert) {
-            Button("OK", role: .cancel) { }
-        } message: {
-            Text(viewModel.successAlertMessage)
-        }
+        .luggageSuccessAlert(isPresented: $state.showSuccessAlert, message: viewModel.successAlertMessage)
         .alert("Algo deu errado", isPresented: $state.showErrorAlert) {
             Button("OK", role: .cancel) { }
         } message: {
@@ -120,7 +118,7 @@ struct LuggageListView: View {
                 viewModel.cancelDelete()
             }
         } message: { bag in
-            Text("A bagagem \"\(bag.name)\" será removida permanentemente. Esta ação não pode ser desfeita.")
+            Text(viewModel.deleteConfirmationMessage(for: bag))
         }
         .onChange(of: coordinator.luggagePath.count) { _, count in
             if count == 0 { Task { await viewModel.load() } }

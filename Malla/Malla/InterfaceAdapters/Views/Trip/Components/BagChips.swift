@@ -5,15 +5,16 @@
 
 import SwiftUI
 
-/// Horizontally scrollable luggage chip selector with an optional leading add button.
+/// Horizontally scrollable luggage selector with independent editing controls.
 struct BagChips: View {
     let bags: [Luggage]
     @Binding var selected: UUID?
     var onAdd: (() -> Void)? = nil
+    var onRemove: ((Luggage) -> Void)? = nil
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
+            HStack(alignment: .bottom, spacing: 8) {
                 if let onAdd {
                     Button(action: onAdd) {
                         Image(systemName: "plus")
@@ -23,6 +24,7 @@ struct BagChips: View {
                             .background(Circle().fill(MallaTheme.tertiary))
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Adicionar bagagem")
                 }
                 ForEach(bags) { bag in
                     let isOn = bag.id == selected
@@ -41,6 +43,24 @@ struct BagChips: View {
                         .background(Capsule().fill(isOn ? MallaTheme.primary : MallaTheme.tertiary))
                     }
                     .buttonStyle(.plain)
+                    .accessibilityAddTraits(isOn ? .isSelected : [])
+                    // Keep the entire tap target inside the horizontal scroll view.
+                    .padding(.top, onRemove == nil ? 0 : 22)
+                    .padding(.trailing, onRemove == nil ? 0 : 8)
+                    .overlay(alignment: .topTrailing) {
+                        if let onRemove {
+                            Button { onRemove(bag) } label: {
+                                Image(systemName: "minus.circle.fill")
+                                    .font(.system(size: 24))
+                                    .foregroundStyle(MallaTheme.remove)
+                                    .background(Circle().fill(.white))
+                                    .frame(width: 44, height: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Remover \(bag.name) da viagem")
+                        }
+                    }
                 }
             }
         }

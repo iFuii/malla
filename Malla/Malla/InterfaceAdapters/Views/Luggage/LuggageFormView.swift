@@ -12,8 +12,7 @@ import SwiftUI
 ///
 /// State, validation and saving are handled by ``SaveLuggageViewModel``. The view shows a
 /// progress indicator while an existing luggage loads, a "not found" message if it does not
-/// exist, and the form otherwise. After a successful save it closes only when the user
-/// confirms the success alert (pop when editing, dismiss the sheet when creating).
+/// exist, and the form otherwise. Creation closes automatically after the success alert.
 struct LuggageFormView: View {
     @State private var viewModel: SaveLuggageViewModel
     @Environment(Coordinator.self) private var coordinator
@@ -31,7 +30,7 @@ struct LuggageFormView: View {
                 ContentUnavailableView("Bagagem não encontrada", systemImage: "suitcase.rolling",
                                        description: Text("Volte à lista e tente abrir a bagagem novamente."))
             case .ready:
-                form
+                form.disabled(viewModel.showSuccess)
             }
         }
         .background(MallaTheme.background.ignoresSafeArea())
@@ -51,12 +50,8 @@ struct LuggageFormView: View {
         }
         .toolbar(.hidden, for: .tabBar)
         .task { await viewModel.load() }
-        // A tela só fecha depois que o usuário confirma o alerta de sucesso.
-        .alert("Tudo certo", isPresented: $state.showSuccess) {
-            Button("OK") { close() }
-        } message: {
-            Text(viewModel.successMessage)
-        }
+        .luggageSuccessAlert(isPresented: $state.showSuccess, message: viewModel.successMessage,
+                             automatic: !viewModel.isEditing, onDismiss: close)
         .alert(viewModel.errorAlertTitle, isPresented: $state.showError) {
             Button("OK") { }
         } message: {

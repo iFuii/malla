@@ -37,7 +37,7 @@ struct TripLuggageFormView: View {
                     description: Text("Volte à viagem e tente abrir a bagagem novamente.")
                 )
             case .ready:
-                form
+                form.disabled(viewModel.showSuccessAlert)
             }
         }
         .background(MallaTheme.background.ignoresSafeArea())
@@ -57,11 +57,8 @@ struct TripLuggageFormView: View {
         }
         .toolbar(.hidden, for: .tabBar)
         .task { await viewModel.load() }
-        .alert("Tudo certo", isPresented: $state.showSuccessAlert) {
-            Button("OK") { close() }
-        } message: {
-            Text(viewModel.successMessage)
-        }
+        .luggageSuccessAlert(isPresented: $state.showSuccessAlert, message: viewModel.successMessage,
+                             automatic: coordinator.sheet != nil || viewModel.tripLuggage == nil, onDismiss: close)
         .alert(viewModel.errorAlertTitle, isPresented: $state.showErrorAlert) {
             Button("OK") { }
         } message: {

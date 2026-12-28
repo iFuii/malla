@@ -22,7 +22,7 @@ actor SwiftDataLuggageRepository: LuggageRepository {
         modelContext.insert(model)
         try modelContext.save()
     }
-
+    
     /// Deletes the persisted ``LuggageModel`` matching `id`.
     ///
     /// - Parameter id: Unique identifier of the luggage to remove.
@@ -35,10 +35,40 @@ actor SwiftDataLuggageRepository: LuggageRepository {
         guard let luggageModel = try modelContext.fetch(descriptor).first else {
             throw LuggageError.notFound
         }
-        modelContext.delete(luggageModel)
-        try modelContext.save()
+        
+        let tripDescriptor = FetchDescriptor<TripModel>()
+        let trips = try modelContext.fetch(tripDescriptor)
+        
+        let affectedTrips = trips.filter { trip in
+            trip.luggage?.contains(targetId) == true
+        }
+        let storage = ChecklistStorage(modelContext: modelContext)
+        let activeRows = try storage.activeChecklistRows(for: affectedTrips)
+        do {
+            for trip in affectedTrips {
+                _ = try storage.resolveChecklistSource(for: trip)
+                let tripItems = activeRows[trip.id] ?? []
+                let hasRecoverableItems = tripItems.contains { item in
+                    item.luggage?.id == targetId
+                }
+                if hasRecoverableItems {
+                    trip.lastDeletedLuggageID = targetId
+                    trip.lastDeletedLuggageName = luggageModel.name
+                }
+                trip.luggage?.removeAll { $0 == targetId }
+                if trip.luggage?.isEmpty == true {
+                    trip.isChecklistManuallyCompleted = false
+                }
+            }
+            
+            modelContext.delete(luggageModel)
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            throw error
+        }
     }
-
+    
     /// Updates an existing persisted ``LuggageModel`` with fields from `luggage`.
     ///
     /// - Parameter luggage: Updated domain luggage value.
@@ -54,13 +84,13 @@ actor SwiftDataLuggageRepository: LuggageRepository {
         LuggageMapper.apply(luggage, to: luggageModel)
         try modelContext.save()
     }
-
+    
     /// Returns all persisted ``Luggage`` entities from SwiftData.
     func getAllLuggages() async throws -> [Luggage]? {
         let descriptor = FetchDescriptor<LuggageModel>()
         return try modelContext.fetch(descriptor).map(LuggageMapper.toEntity)
     }
-
+    
     /// Fetches a single persisted ``Luggage`` entity by identifier.
     ///
     /// - Parameter id: Unique luggage identifier.

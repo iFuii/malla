@@ -116,7 +116,7 @@ struct AppViewFactory {
 
     /// Creates a ``LuggageListViewModel`` wired with luggage listing and deletion boundaries.
     func makeLuggageListViewModel() -> LuggageListViewModel {
-        LuggageListViewModel(delete: deleteLuggage, get: getLuggage)
+        LuggageListViewModel(delete: deleteLuggage, get: getLuggage, getTrips: getTrips)
     }
 
     /// Creates a ``SaveLuggageViewModel`` for creating a luggage or editing `luggageID`.

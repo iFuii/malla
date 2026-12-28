@@ -7,7 +7,9 @@ nonisolated struct ChecklistStorage {
 
     /// Stage manual changes without replacing bag IDs or committing the transaction.
     /// The trip repository still needs the old bag list when it updates suggestions.
-    func apply(_ edits: ChecklistEdits, to trip: TripModel) throws {
+    /// Returns the rows whose destination and quantities must survive reconciliation.
+    @discardableResult
+    func apply(_ edits: ChecklistEdits, to trip: TripModel) throws -> Set<UUID> {
         guard trip.id == edits.tripID else { throw ItemsUseCaseError.notFound }
         let source = try resolveChecklistSource(for: trip)
         let ids = edits.luggageIDs
@@ -15,6 +17,19 @@ nonisolated struct ChecklistStorage {
             predicate: #Predicate { ids.contains($0.id) }
         ))
         guard registered == ids.count else { throw ItemsUseCaseError.notFound }
+        var recoveredIDs = Set<UUID>()
+        if let recovery = edits.recovery {
+            guard recovery.sourceLuggageID != recovery.destinationLuggageID,
+                  ids.contains(recovery.destinationLuggageID) else {
+                throw ItemsUseCaseError.notFound
+            }
+
+            recoveredIDs = try recoverItems(
+                recovery,
+                for: trip,
+                isReturn: source
+            )
+        }
 
         let rows = try getLuggages(by: ids).flatMap { $0.items ?? [] }.filter {
             ($0.tripID ?? $0.trip?.id) == edits.tripID && $0.isReturn == source
@@ -43,6 +58,37 @@ nonisolated struct ChecklistStorage {
             row.luggage = bag
         }
         if !edits.additions.isEmpty { trip.isChecklistManuallyCompleted = false }
+        return recoveredIDs.subtracting(edits.removals)
+    }
+
+    /// Restores checklist items from the last deleted
+    /// luggage into the selected destination.
+    private func recoverItems(_ recovery: LuggageRecovery, for trip: TripModel, isReturn: Bool) throws -> Set<UUID> {
+        guard trip.lastDeletedLuggageID == recovery.sourceLuggageID else {
+            throw ItemsUseCaseError.notFound
+        }
+        guard let sourceLuggage = try fetchTripLuggage(
+            by: recovery.sourceLuggageID
+        ) else {
+            throw ItemsUseCaseError.notFound
+        }
+        let recoverableItems = (sourceLuggage.items ?? []).filter { item in
+            (item.tripID ?? item.trip?.id) == trip.id &&
+            item.isReturn == isReturn
+        }
+        guard !recoverableItems.isEmpty else {
+            throw ItemsUseCaseError.notFound
+        }
+        let destination = try resolveOrCreateLuggage(
+            by: recovery.destinationLuggageID
+        )
+        for item in recoverableItems {
+            item.luggage = destination
+        }
+        trip.lastDeletedLuggageID = nil
+        trip.lastDeletedLuggageName = nil
+        trip.isChecklistManuallyCompleted = false
+        return Set(recoverableItems.map(\.id))
     }
 
     /// Fetches an existing ``TripLuggageModel`` by identifier without mutating the store.
