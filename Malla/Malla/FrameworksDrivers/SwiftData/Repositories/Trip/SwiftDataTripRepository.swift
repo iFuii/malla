@@ -49,18 +49,26 @@ actor SwiftDataTripRepository: TripRepository {
 
         do {
             var updated = trip
+            var recoveredIDs = Set<UUID>()
             if let edits = checklistEdits, edits.hasItemChanges {
                 guard edits.luggageIDs == trip.luggageIDs else { throw TripError.invalidData }
-                try ChecklistStorage(modelContext: modelContext).apply(edits, to: tripModel)
-                if !edits.additions.isEmpty { updated.isChecklistManuallyCompleted = false }
+                recoveredIDs = try ChecklistStorage(modelContext: modelContext).apply(edits, to: tripModel)
+                if !edits.additions.isEmpty || edits.recovery != nil {
+                    updated.isChecklistManuallyCompleted = false
+                }
             }
-            if reconcilingChecklist {
-                try reconcileChecklist(for: &updated, previous: tripModel, removed: checklistEdits?.removals ?? [])
+            if updated.luggageIDs.isEmpty {
+                // Preserve the active list and its rows for a later reattachment.
+                _ = try ChecklistStorage(modelContext: modelContext).resolveChecklistSource(for: tripModel)
+                updated.isChecklistManuallyCompleted = false
+            } else if reconcilingChecklist {
+                try reconcileChecklist(for: &updated, previous: tripModel,
+                                       removed: checklistEdits?.removals ?? [], recoveredIDs: recoveredIDs)
             }
             TripMapper.apply(updated, to: tripModel)
             synchronizeReminders(updated.reminders, for: tripModel)
             try modelContext.save()
-            return updated
+            return TripMapper.toEntity(tripModel)
         } catch {
             modelContext.rollback()
             throw error
@@ -69,8 +77,8 @@ actor SwiftDataTripRepository: TripRepository {
 
     /// Read the source before replacing the bag IDs. Reuse the original rows so their
     /// identifiers, checked states and unrelated trips sharing the bags stay intact.
-    private func reconcileChecklist(for trip: inout Trip, previous: TripModel, removed: Set<UUID>) throws {
-        guard !trip.luggageIDs.isEmpty else { throw ItemsUseCaseError.emptyLuggage }
+    private func reconcileChecklist(for trip: inout Trip, previous: TripModel,
+                                    removed: Set<UUID>, recoveredIDs: Set<UUID>) throws {
         let storage = ChecklistStorage(modelContext: modelContext)
         let isReturn = try storage.resolveChecklistSource(for: previous)
         let ids = Set(previous.luggage ?? []).union(trip.luggageIDs)
@@ -84,7 +92,8 @@ actor SwiftDataTripRepository: TripRepository {
             revised: trip,
             items: rows.map(TripItemMapper.toEntity),
             isLegacyReturn: isReturn,
-            excludedIDs: Set(previous.excludedChecklistIDs ?? [])
+            excludedIDs: Set(previous.excludedChecklistIDs ?? []),
+            recoveredItemIDs: recoveredIDs
         )
         previous.excludedChecklistIDs = changes.excludedIDs.sorted()
         if !changes.inserts.isEmpty { trip.isChecklistManuallyCompleted = false }

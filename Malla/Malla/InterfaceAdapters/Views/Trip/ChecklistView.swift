@@ -31,12 +31,15 @@ struct ChecklistView: View {
     private var isEditing: Bool { viewModel.isEditing }
     @State private var essentialsExpanded = true
     @State private var showingLuggagePicker = false
-    @State private var showingRemoveBag = false
+    @State private var pendingBagSelection: [UUID]?
+    @State private var bagToRemove: Luggage?
     @State private var showingChecklistCompletion = false
     @State private var showingChecklistReset = false
     @State private var checkmarkFrames: [UUID: CGRect] = [:]
     @State private var dragVisited: Set<UUID> = []
     @Binding var draft: ChecklistItemDraft
+    /// Requests the parent view to start the shared editing session.
+    let onBeginEditing: () -> Void
     @FocusState private var draftFocused: Bool
     
     var body: some View {
@@ -77,30 +80,49 @@ struct ChecklistView: View {
         }
     }
 
+    /// Displays guidance when the trip has no associated luggage.
+    private var emptyLuggageState: some View {
+        VStack(spacing: MallaTheme.itemSpacing) {
+            EmptyStateView(
+                systemName: "suitcase.rolling",
+                title: "Nenhuma bagagem nesta viagem",
+                message: "Adicione uma bagagem para começar a organizar seu checklist."
+            )
+
+            PrimaryButton("Adicionar bagagem", isWide: true) {
+                addLuggage()
+            }
+        }
+    }
+    
     private func content(_ trip: Trip) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: MallaTheme.sectionSpacing) {
                 VStack(alignment: .leading, spacing: MallaTheme.itemSpacing) {
                     summaryCard(draftSummary ?? trip)
-                    if let warning = viewModel.fullLuggageWarning {
+                    if viewModel.hasBags, let warning = viewModel.fullLuggageWarning {
                         LuggageFullWarningBanner(warning: warning)
                             .transition(.opacity.combined(with: .move(edge: .top)))
                     }
                 }
                 .animation(.snappy, value: viewModel.fullLuggageWarning)
-                BagChips(bags: viewModel.bags, selected: bagSelection,
-                         onAdd: isEditing ? { openBagPicker() } : nil)
-                
-                if isEditing && viewModel.bags.isEmpty {
-                    emptyMessage("Selecione uma bagagem para adicionar itens.")
-                } else {
+                if viewModel.hasBags {
+                    BagChips(
+                        bags: viewModel.bags,
+                        selected: bagSelection,
+                        onAdd: isEditing ? { openBagPicker() } : nil,
+                        onRemove: isEditing && viewModel.canRemoveBag ? { bagToRemove = $0 } : nil
+                    )
+
                     itemSections
+                } else if viewModel.errorMessage == nil {
+                    emptyLuggageState
                 }
                 
                 if let error = viewModel.errorMessage {
                     Text(error).font(.jakarta(13)).foregroundStyle(MallaTheme.danger)
                 }
-                if !isEditing && !viewModel.isReturnCompleted {
+                if viewModel.hasBags && !isEditing && !viewModel.isReturnCompleted {
                     checklistActions
                 }
             }
@@ -112,30 +134,27 @@ struct ChecklistView: View {
         .onChange(of: isEditing) { _, editing in
             if editing { essentialsExpanded = true }
         }
-        .safeAreaInset(edge: .bottom) {
-            if isEditing, viewModel.canRemoveBag, let bag = viewModel.selectedBag {
-                BottomBar {
-                    PrimaryButton("Excluir \(bag.name)", style: .secondary, isWide: true) {
-                        showingRemoveBag = true
-                    }
-                }
-            }
-        }
         .disabled(viewModel.isSavingChecklist)
-        .sheet(isPresented: $showingLuggagePicker) {
+        .sheet(isPresented: $showingLuggagePicker, onDismiss: {
+            guard let ids = pendingBagSelection else { return }
+            pendingBagSelection = nil
+            Task { if isEditing { await viewModel.addBags(ids) } }
+        }) {
             SelectLuggageSheet(luggage: viewModel.bagsAvailableToAdd, initialSelection: []) { ids in
-                Task { if isEditing { await viewModel.addBags(ids) } }
+                pendingBagSelection = ids
             }
             .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
         }
-        .alert("Excluir \(viewModel.selectedBag?.name ?? "mala")?", isPresented: $showingRemoveBag) {
-            Button("Excluir", role: .destructive) {
-                clearDraft()
-                Task { if isEditing { await viewModel.removeSelectedBag() } }
+        .alert("Remover \(bagToRemove?.name ?? "bagagem") da viagem?", isPresented: Binding(
+            get: { bagToRemove != nil }, set: { if !$0 { bagToRemove = nil } }
+        ), presenting: bagToRemove) { bag in
+            Button("Remover", role: .destructive) {
+                if viewModel.selectedLuggageID == bag.id { clearDraft() }
+                Task { if isEditing { await viewModel.removeBag(bag.id) } }
             }
             Button("Cancelar", role: .cancel) { }
-        } message: {
-            Text("A mala e os itens dela serão removidos desta viagem. Ela continuará cadastrada em Minhas Bagagens.")
+        } message: { _ in
+            Text("A bagagem e seus itens sairão desta viagem. A bagagem continuará disponível em Minhas Bagagens.")
         }
         .alert("Reiniciar lista?", isPresented: $showingChecklistReset) {
             Button("Cancelar", role: .cancel) { }
@@ -162,7 +181,22 @@ struct ChecklistView: View {
             Text("A lista será concluída mesmo que existam itens desmarcados. Você poderá continuar editando os itens quando quiser.")
         }
     }
+    
+    /// Starts editing when needed and opens the appropriate luggage flow.
+    private func addLuggage() {
+        if !isEditing {
+            onBeginEditing()
+        }
 
+        guard isEditing else { return }
+
+        if viewModel.hasRegisteredLuggage {
+            openBagPicker()
+        } else {
+            coordinator.presentSheet(.createBag)
+        }
+    }
+    
     private func openBagPicker() {
         guard commitDraft() else { return }
         showingLuggagePicker = true
@@ -188,25 +222,34 @@ struct ChecklistView: View {
                     Text(trip.destination).font(.serif(22)).foregroundStyle(MallaTheme.DarkGreen)
                     Text("\(trip.periodText) • \(trip.nights) noites • \(trip.type.rawValue)")
                         .font(.jakarta(12)).foregroundStyle(MallaTheme.DarkGreen)
-                    Text(viewModel.occupationSummaryText)
-                        .font(.jakarta(11, weight: .semibold))
-                        .foregroundStyle(viewModel.isLuggageFull ? MallaTheme.danger : MallaTheme.DarkGreen)
-                        .padding(.top, 8)
-                    ProgressView(value: viewModel.progress)
-                        .tint(viewModel.isLuggageFull ? MallaTheme.danger : MallaTheme.DarkGreen)
-                        .animation(.snappy, value: viewModel.progress)
-                        .accessibilityLabel("Ocupação da mala")
-                        .accessibilityValue("\(viewModel.luggageOccupation.percentage)%")
+                    if viewModel.hasBags {
+                        Text(viewModel.occupationSummaryText)
+                            .font(.jakarta(11, weight: .semibold))
+                            .foregroundStyle(
+                                viewModel.isLuggageFull ? MallaTheme.danger : MallaTheme.DarkGreen
+                            )
+                            .padding(.top, 8)
+
+                        ProgressView(value: viewModel.progress)
+                            .tint(viewModel.isLuggageFull ? MallaTheme.danger : MallaTheme.DarkGreen)
+                            .animation(.snappy, value: viewModel.progress)
+                            .accessibilityLabel("Ocupação da mala")
+                            .accessibilityValue("\(viewModel.luggageOccupation.percentage)%")
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
 
-                Image(viewModel.selectedBag?.liters.imageName ?? LitersModel.l.imageName)
-                    .resizable().scaledToFit().frame(width: 76, height: 76)
-                    .accessibilityHidden(true)
+                if let selectedBag = viewModel.selectedBag {
+                    Image(selectedBag.liters.imageName)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 76, height: 76)
+                        .accessibilityHidden(true)
+                }
             }
 
-            if let caption = viewModel.customItemCaption {
+            if viewModel.hasBags, let caption = viewModel.customItemCaption {
                 Label(caption, systemImage: "info.circle")
                     .font(.jakarta(11))
                     .foregroundStyle(MallaTheme.DarkGreen)

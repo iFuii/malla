@@ -33,6 +33,9 @@ final class Coordinator {
     /// The modal route currently presented as a sheet, or `nil` when no sheet is shown.
     var sheet: AppSheetRoute?
 
+    /// Stays true until the dismissal animation ends, when the next alert can appear.
+    var isSheetVisible = false
+
     /// The currently selected tab in the root `TabView`.
     var currentTab: TabModel = .trip
 

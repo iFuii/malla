@@ -24,7 +24,8 @@ import Observation
 final class LuggageListViewModel {
     private let deleteUseCase: any DeleteLuggageInputBoundary
     private let getUseCase: any GetLuggageInputBoundary
-
+    private let getTrips: any GetTripInputBoundary
+    
     /// Message shown by the success alert after a luggage is deleted.
     let successAlertMessage: String = "Bagagem deletada com sucesso"
     /// Message shown by the error alert. Empty when there is no error.
@@ -35,7 +36,9 @@ final class LuggageListViewModel {
     var showErrorAlert: Bool = false
     /// Luggage item staged for deletion while the confirmation alert is displayed.
     var luggageToDelete: Luggage?
-
+    /// Number of trips currently using the luggage pending deletion.
+    private(set) var affectedTripsCount: Int = 0
+    
     /// Whether the delete confirmation alert is currently presented.
     var isShowingDeleteConfirmation: Bool {
         get { luggageToDelete != nil }
@@ -45,48 +48,80 @@ final class LuggageListViewModel {
             }
         }
     }
-
+    
     /// The luggage shown on screen.
     ///
     /// `nil` means the first load has not finished yet; an empty array means it finished and
     /// there is nothing to show (including when the initial load failed).
     var luggages: [Luggage]?
-
+    
     /// Whether the initial load is still in progress.
     var isLoading: Bool { luggages == nil }
-
+    
     /// Whether there are no luggages to display.
     var isEmpty: Bool { (luggages ?? []).isEmpty }
-
+    
     /// Message displayed in the empty state: ``errorMessage`` when non-empty, or the default hint.
     var emptyStateMessage: String {
         errorMessage.isEmpty
-            ? "Cadastre suas malas para selecioná-las em suas viagens e organizar tudo o que vai levar em cada uma."
-            : errorMessage
+        ? "Cadastre suas malas para selecioná-las em suas viagens e organizar tudo o que vai levar em cada uma."
+        : errorMessage
     }
+    
+    /// Builds the deletion confirmation message based on how
+    /// many trips currently use the selected luggage.
+    func deleteConfirmationMessage(for luggage: Luggage) -> String {
+        switch affectedTripsCount {
+        case 0:
+            return "A bagagem \"\(luggage.name)\" será removida permanentemente. Esta ação não pode ser desfeita."
 
+        case 1:
+            return "A bagagem \"\(luggage.name)\" está sendo utilizada em 1 viagem. Ao excluí-la, seus itens deixarão de aparecer no checklist."
+
+        default:
+            return "A bagagem \"\(luggage.name)\" está sendo utilizada em \(affectedTripsCount) viagens. Ao excluí-la, seus itens deixarão de aparecer nos checklists."
+        }
+    }
+    
     /// Creates the view model.
     ///
     /// - Parameters:
     ///   - delete: The use case that deletes a luggage.
     ///   - get: The use case that reads the stored luggage.
-    init(delete: any DeleteLuggageInputBoundary, get: any GetLuggageInputBoundary) {
+    init(delete: any DeleteLuggageInputBoundary, get: any GetLuggageInputBoundary, getTrips: any GetTripInputBoundary) {
         self.deleteUseCase = delete
         self.getUseCase = get
+        self.getTrips = getTrips
     }
-
+    
     /// Stages `luggage` for deletion so the view presents a confirmation alert before removing it.
     ///
     /// - Parameter luggage: The luggage item selected by the user for deletion.
-    func requestDelete(_ luggage: Luggage) {
-        luggageToDelete = luggage
+    func requestDelete(_ luggage: Luggage) async {
+        do {
+            let trips = try await getTrips.getTrip()
+            
+            let affectedTrips = trips.filter { trip in
+                trip.luggageIDs.contains(luggage.id)
+            }
+            
+            affectedTripsCount = affectedTrips.count
+            
+            luggageToDelete = luggage
+            
+        } catch {
+            affectedTripsCount = 0
+            luggageToDelete = nil
+            errorMessage = "Não foi possível verificar as viagens que utilizam esta bagagem. Tente novamente."
+            showErrorAlert = true
+        }
     }
-
+    
     /// Cancels the pending deletion and clears ``luggageToDelete`` without removing any item.
     func cancelDelete() {
         luggageToDelete = nil
     }
-
+    
     /// Confirms deletion of ``luggageToDelete``, clears the pending state, and deletes the item.
     ///
     /// Does nothing when ``luggageToDelete`` is `nil`.
@@ -94,7 +129,7 @@ final class LuggageListViewModel {
         guard let luggage = luggageToDelete else { return }
         await confirmDelete(luggage)
     }
-
+    
     /// Confirms deletion of `luggage`, clears ``luggageToDelete``, and deletes the item.
     ///
     /// Passing the presented ``Luggage`` explicitly ensures the deletion executes even when
@@ -106,7 +141,7 @@ final class LuggageListViewModel {
         luggageToDelete = nil
         await delete(luggage.id)
     }
-
+    
     /// Deletes the luggage with the given identifier, updates the alert state, and reloads ``luggages``.
     ///
     /// All errors are handled internally: ``LuggageError/notFound`` and any other failure set
@@ -132,7 +167,7 @@ final class LuggageListViewModel {
             showErrorAlert = true
         }
     }
-
+    
     /// Loads the luggage list shown by the view and publishes it in ``luggages``.
     ///
     /// On failure, ``luggages`` is set to an empty array only if it was still `nil` (so a failed

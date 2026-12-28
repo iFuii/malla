@@ -463,7 +463,27 @@ struct ChecklistViewModelTests {
 
     // MARK: Bags
 
-    @Test("It should remove the selected bag with its items, but never the last bag")
+    @Test("Removing another bag preserves selection and unsaved edits until confirmation")
+    func removeUnselectedBag() async {
+        let sut = await makeLoadedSUT()
+        let model = sut.viewModel
+        model.beginEditing()
+        await model.setQuantity(sut.shirts.id, 7)
+        await model.removeBag(sut.second.id)
+
+        #expect(model.selectedLuggageID == sut.first.id)
+        #expect(model.bags.map(\.id) == [sut.first.id])
+        #expect(model.items.first?.quantity == 7)
+        #expect(model.canRemoveBag)
+        await model.removeSelectedBag()
+        #expect(!model.hasBags && !model.canRemoveBag)
+
+        model.cancelEditing()
+        #expect(model.bags.map(\.id) == [sut.first.id, sut.second.id])
+        #expect(model.activeItems == [sut.shirts, sut.sunscreen])
+    }
+
+    @Test("Removing the last bag clears the selection and shows an empty checklist")
     func removeSelectedBag() async {
         let sut = await makeLoadedSUT()
         #expect(sut.viewModel.canRemoveBag)
@@ -472,10 +492,13 @@ struct ChecklistViewModelTests {
 
         #expect(sut.viewModel.trip?.luggageIDs == [sut.second.id])
         #expect(sut.viewModel.activeItems == [sut.sunscreen])
-        #expect(sut.viewModel.canRemoveBag == false)
+        #expect(sut.viewModel.canRemoveBag)
 
         await sut.viewModel.removeSelectedBag()
-        #expect(sut.viewModel.trip?.luggageIDs == [sut.second.id])
+        #expect(sut.viewModel.trip?.luggageIDs == [])
+        #expect(sut.viewModel.selectedLuggageID == nil)
+        #expect(sut.viewModel.activeItems.isEmpty)
+        #expect(!sut.viewModel.canRemoveBag)
     }
 
     @Test("It should add only known bags that are not in the trip yet")

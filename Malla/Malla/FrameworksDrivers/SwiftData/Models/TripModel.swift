@@ -46,6 +46,12 @@ final class TripModel {
     var usesLegacyReturnItems: Bool? = nil
     /// Catalog suggestions removed by the user, including extras from previous trip types.
     var excludedChecklistIDs: [String]? = nil
+    /// Identifier of the last deleted luggage containing
+    /// recoverable checklist items for this trip.
+    var lastDeletedLuggageID: UUID? = nil
+
+    /// Original luggage name displayed during item recovery.
+    var lastDeletedLuggageName: String? = nil
 
     init(
         id: UUID,

@@ -50,6 +50,7 @@ struct PlanTripView: View {
 
     @State private var viewModel: PlanTripViewModel
     @State private var showingAllLuggage = false
+    @State private var pendingBagSelection: [UUID]?
     @Environment(Coordinator.self) private var coordinator
     @Environment(\.colorScheme) private var colorScheme
     @State private var isGenerating = false
@@ -94,12 +95,16 @@ struct PlanTripView: View {
             if oldValue == .createBag && newValue == nil { Task { await viewModel.loadLuggage() } }
         }
         .onChange(of: viewModel.startDate) { _, _ in viewModel.refreshReminderDates() }
-        .sheet(isPresented: $showingAllLuggage) {
+        .sheet(isPresented: $showingAllLuggage, onDismiss: {
+            guard let ids = pendingBagSelection else { return }
+            pendingBagSelection = nil
+            viewModel.setSelectedLuggageIDs(ids)
+        }) {
             SelectLuggageSheet(
                 luggage: viewModel.availableLuggage,
                 initialSelection: viewModel.selectedLuggageIDs
             ) { ids in
-                viewModel.setSelectedLuggageIDs(ids)
+                pendingBagSelection = ids
             }
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)

@@ -86,8 +86,9 @@ struct RootView<RootContent: View, Destination: View, SheetContent: View>: View 
                     .tag(TabModel.search)
                 }
                 .tint(.primary)
-                .sheet(item: $navigation.sheet) { route in
+                .sheet(item: $navigation.sheet, onDismiss: { navigation.isSheetVisible = false }) { route in
                     NavigationStack { sheetContent(route) }
+                        .onAppear { navigation.isSheetVisible = true }
                         .presentationDetents([.large])
                         .presentationDragIndicator(.visible)
                 }

@@ -6,6 +6,7 @@ import TipKit
 struct TripDetailView: View {
     private enum Section { case checklist, information }
 
+    @Environment(Coordinator.self) private var coordinator
     @State private var selectedSection: Section
     @State private var checklistViewModel: ChecklistViewModel
     @State private var editor: PlanTripViewModel?
@@ -38,7 +39,7 @@ struct TripDetailView: View {
 
             switch selectedSection {
             case .checklist:
-                ChecklistView(viewModel: checklistViewModel, draftSummary: editor?.draftSummary, draft: $itemDraft)
+                ChecklistView(viewModel: checklistViewModel, draftSummary: editor?.draftSummary, draft: $itemDraft, onBeginEditing: beginEditing)
             case .information:
                 information
             }
@@ -56,6 +57,37 @@ struct TripDetailView: View {
             if startEditingOnLoad && !Task.isCancelled {
                 startEditingOnLoad = false
                 beginEditing()
+            }
+        }
+        .onChange(of: coordinator.sheet) { oldValue, newValue in
+            guard oldValue == .createBag, newValue == nil, selectedSection == .checklist else { return }
+            refreshCreatedLuggage()
+        }
+        .onChange(of: editor?.selectedLuggageIDs) { _, ids in
+            guard selectedSection == .information, !busy, let editor,
+                  let trip = checklistViewModel.trip, trip.lastDeletedLuggageID != nil,
+                  ids != trip.luggageIDs else { return }
+            isWorking = true
+            Task {
+                defer { isWorking = false }
+                _ = await stageEditorBags(editor)
+            }
+        }
+        .alert("Recuperar itens?", isPresented: Binding(
+            get: { checklistViewModel.recoveryOffer != nil && !coordinator.isSheetVisible },
+            set: { if !$0 { checklistViewModel.dismissRecovery() } }
+        ), presenting: checklistViewModel.recoveryOffer) { offer in
+            ForEach(offer.destinations) { bag in
+                Button(offer.destinations.count == 1 ? "Recuperar" : bag.name) {
+                    checklistViewModel.stageRecovery(offer, into: bag.id)
+                }
+            }
+            Button("Agora não", role: .cancel) { checklistViewModel.dismissRecovery() }
+        } message: { offer in
+            if offer.destinations.count == 1, let bag = offer.destinations.first {
+                Text("Deseja recuperar os itens de “\(offer.sourceName)” em “\(bag.name)” nesta viagem?")
+            } else {
+                Text("Em qual bagagem deseja recuperar os itens de “\(offer.sourceName)” nesta viagem?")
             }
         }
         .alert("Não foi possível salvar", isPresented: Binding(
@@ -139,6 +171,21 @@ struct TripDetailView: View {
         editor = draft
     }
 
+    /// The checklist can present the creation form while the planning tab is offscreen.
+    private func refreshCreatedLuggage() {
+        guard !busy, let editor else { return }
+        isWorking = true
+        Task {
+            defer { isWorking = false }
+            guard await editor.loadLuggage() else {
+                saveError = editor.errorMessage
+                return
+            }
+            guard !editor.selectedLuggageIDs.isEmpty else { return }
+            _ = await stageEditorBags(editor)
+        }
+    }
+
     private func switchSection(_ target: Section) {
         guard !busy, target != selectedSection else { return }
         guard let editor else {
@@ -155,16 +202,16 @@ struct TripDetailView: View {
 
     /// The visible tab owns the current bag selection until the next switch or save.
     private func syncDraft(_ editor: PlanTripViewModel) async -> Bool {
-        if selectedSection == .checklist {
-            guard itemDraft.commit(to: checklistViewModel), let trip = checklistViewModel.trip else { return false }
-            editor.setSelectedLuggageIDs(trip.luggageIDs)
-        } else {
-            guard await checklistViewModel.stageBags(editor.selectedLuggageIDs, available: editor.availableLuggage) else {
-                saveError = checklistViewModel.errorMessage
-                return false
-            }
-        }
+        if selectedSection == .information { return await stageEditorBags(editor) }
+        guard itemDraft.commit(to: checklistViewModel), let trip = checklistViewModel.trip else { return false }
+        editor.setSelectedLuggageIDs(trip.luggageIDs)
         return true
+    }
+
+    private func stageEditorBags(_ editor: PlanTripViewModel) async -> Bool {
+        let success = await checklistViewModel.stageBags(editor.selectedLuggageIDs, available: editor.availableLuggage)
+        if !success { saveError = checklistViewModel.errorMessage }
+        return success
     }
 
     private func confirm() {
@@ -172,7 +219,7 @@ struct TripDetailView: View {
         isWorking = true
         Task {
             defer { isWorking = false }
-            guard await syncDraft(editor) else { return }
+            guard await syncDraft(editor), checklistViewModel.recoveryOffer == nil else { return }
             if editor.hasPlanChanges {
                 guard let saved = await editor.generateList(checklistEdits: checklistViewModel.pendingEdits) else {
                     if !editor.visibleValidationErrors.isEmpty {

@@ -52,6 +52,26 @@ struct SwiftDataTripRepositoryTests {
         )
     }
     
+    @Test("It should persist the last deleted luggage information")
+    func lastDeletedLuggagePersists() async throws {
+        let (repository, container) = try makeSUT()
+        let context = ModelContext(container)
+
+        let model = TripMapper.toModel(makeTrip())
+        let luggageID = UUID()
+        
+        model.lastDeletedLuggageID = luggageID
+        model.lastDeletedLuggageName = "Mala Azul"
+
+        context.insert(model)
+        try context.save()
+        
+        let trips = try await repository.get()
+        let savedTrip = try #require(trips.first)
+        
+        #expect(savedTrip.lastDeletedLuggageID == luggageID)
+        #expect(savedTrip.lastDeletedLuggageName == "Mala Azul")
+    }
     
     @Test("The reminder switch survives a reload and older trips infer it from saved reminders")
     func remindersEnabledPersists() async throws {
